@@ -9,6 +9,7 @@ import {
   Department,
   Location,
   Rack,
+  RackRow,
   Pallet,
   Equipment,
   Binder,
@@ -46,8 +47,8 @@ export const SEED_DEPARTMENTS: Department[] = [
 ];
 
 export const SEED_LOCATIONS: Location[] = [
-  { id: "cr-01", code: "CR-01", name: "Cold Room Chamber 01 (+2°C to +8°C)", type: "COLD_ROOM", departmentId: "dept-packing", active: true },
-  { id: "cr-02", code: "CR-02", name: "Cold Room Chamber 02 (+2°C to +8°C)", type: "COLD_ROOM", departmentId: "dept-packing", active: true },
+  { id: "cr-01", code: "CR-01", name: "Cold Room Chamber 01 (+2°C to +8°C)", type: "COLD_ROOM", departmentId: "dept-packing", active: true, peakCrateCount: 0 },
+  { id: "cr-02", code: "CR-02", name: "Cold Room Chamber 02 (+2°C to +8°C)", type: "COLD_ROOM", departmentId: "dept-packing", active: true, peakCrateCount: 0 },
   { id: "area-filling", code: "AREA-FILL", name: "Sterile Filling Line A", type: "AREA", departmentId: "dept-packing", active: true },
   { id: "area-vi", code: "AREA-VI", name: "Visual Inspection Cleanroom Area", type: "AREA", departmentId: "dept-vi", active: true },
   { id: "area-packing", code: "AREA-PKG", name: "Primary & Secondary Packing Line 2", type: "AREA", departmentId: "dept-packing", active: true },
@@ -62,13 +63,28 @@ export const SEED_EQUIPMENT: Equipment[] = [
 ];
 
 export const SEED_RACKS: Rack[] = [
-  { id: "rk-cr01-001", code: "RK-CR01-001", barcode: "RK-CR01-001", coldRoomId: "cr-01", active: true },
-  { id: "rk-cr01-002", code: "RK-CR01-002", barcode: "RK-CR01-002", coldRoomId: "cr-01", active: true },
-  { id: "rk-cr01-003", code: "RK-CR01-003", barcode: "RK-CR01-003", coldRoomId: "cr-01", active: true },
-  { id: "rk-cr02-001", code: "RK-CR02-001", barcode: "RK-CR02-001", coldRoomId: "cr-02", active: true },
-  { id: "rk-cr02-002", code: "RK-CR02-002", barcode: "RK-CR02-002", coldRoomId: "cr-02", active: true },
-  { id: "rk-cr02-003", code: "RK-CR02-003", barcode: "RK-CR02-003", coldRoomId: "cr-02", active: true },
+  { id: "rk-cr01-001", code: "RK-CR01-001", barcode: "RK-CR01-001", coldRoomId: "cr-01", rowCount: 3, active: true },
+  { id: "rk-cr01-002", code: "RK-CR01-002", barcode: "RK-CR01-002", coldRoomId: "cr-01", rowCount: 3, active: true },
+  { id: "rk-cr01-003", code: "RK-CR01-003", barcode: "RK-CR01-003", coldRoomId: "cr-01", rowCount: 3, active: true },
+  { id: "rk-cr02-001", code: "RK-CR02-001", barcode: "RK-CR02-001", coldRoomId: "cr-02", rowCount: 3, active: true },
+  { id: "rk-cr02-002", code: "RK-CR02-002", barcode: "RK-CR02-002", coldRoomId: "cr-02", rowCount: 3, active: true },
+  { id: "rk-cr02-003", code: "RK-CR02-003", barcode: "RK-CR02-003", coldRoomId: "cr-02", rowCount: 3, active: true },
 ];
+
+function createRowsForRack(rack: Rack): RackRow[] {
+  return Array.from({ length: rack.rowCount || 3 }, (_, index) => {
+    const rowNumber = index + 1;
+    const code = `${rack.code}-ROW-${String(rowNumber).padStart(2, "0")}`;
+    return {
+      id: `${rack.id}-row-${rowNumber}`,
+      rackId: rack.id,
+      rowNumber,
+      code,
+      barcode: `ROW-${code}`,
+      active: true,
+    };
+  });
+}
 
 export const SEED_PALLETS: Pallet[] = [
   { id: "pl-101", code: "PL-26-000101", barcode: "PL-26-000101", rackId: "rk-cr01-001", active: true },
@@ -167,6 +183,25 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
       if (fillingLocation) {
         await Storage.setItem("locations", [...storedLocations, fillingLocation]);
       }
+      const racks = (await Storage.getItem<Rack[]>("racks")) || [];
+      const storedRows = (await Storage.getItem<RackRow[]>("rack_rows")) || [];
+      const missingRows = racks.flatMap((rack) => {
+        const rackRows = storedRows.filter((row) => row.rackId === rack.id);
+        if (rackRows.length) return [];
+        return createRowsForRack(rack);
+      });
+      if (missingRows.length) {
+        await Storage.setItem("rack_rows", [...storedRows, ...missingRows]);
+        await AuditService.appendEntry({
+          userId: "SYSTEM",
+          fullName: "PTS System",
+          action: "STORAGE_ROWS_MIGRATED",
+          entityType: "RACK",
+          entityId: "EXISTING_RACKS",
+          reason: "Provisioned barcode-labelled rack rows for existing demo racks.",
+          newValue: missingRows,
+        });
+      }
     }
 
     const groups = (await Storage.getItem<Group[]>("groups")) || [];
@@ -237,6 +272,7 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
   await Storage.setItem("departments", SEED_DEPARTMENTS);
   await Storage.setItem("locations", SEED_LOCATIONS);
   await Storage.setItem("racks", SEED_RACKS);
+  await Storage.setItem("rack_rows", SEED_RACKS.flatMap(createRowsForRack));
   await Storage.setItem("pallets", SEED_PALLETS);
   await Storage.setItem("equipment", SEED_EQUIPMENT);
   await Storage.setItem("groups", SEED_GROUPS);

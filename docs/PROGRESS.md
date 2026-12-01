@@ -154,6 +154,13 @@
      - Save Format modal with mandatory regulatory reason and immutability notice.
      - Batch generator card (1–500 codes) with clipboard copy.
      - Cleanroom thermal label print card with 50 × 25 mm and 100 × 50 mm presets.
+     - Storage barcode registry creates cold-room/process-area labels, rack and row labels (rack creation requires an active cold room), and unplaced pallet/crate labels. It lists existing locations, rack assignments, crate contents, summed tray quantity, and placement.
+     - Registry entries have per-location/rack/row/pallet label PDF downloads with a required print reason; each printed storage label has Code 128 and QR encoding the same ID, and omits tray counts, product quantity, and tray IDs.
+     - Moving a crate requires at least one contained tray; the storage map reports the API validation error when an empty crate is moved.
+     - Scanning a room, rack, or crate resolves its current storage hierarchy; crate/location results include contained tray counts and summed product quantity.
+     - Dashboard crate scans open an in-place staged contents dialog, with manual/scanner input and device-camera QR scanning for trays; additions, reassignment, and removals are submitted together.
+     - Dashboard crate results show contained tray count and total product quantity, and can move a non-empty pallet directly into an active cold-room rack row; contained trays inherit the updated location.
+     - Moving a tray to another phase while it is in a pallet requires explicit confirmation; confirming detaches only that tray and records the pallet removal in movement/audit data. Tray search results link directly to the tray's editable quantity, date, and inspection fields.
 4. **Self-Test Diagnostics**:
    - Automated tests added to `selftest.ts` (19/19 passing):
      - R10 Immutability: changing RACK format affects only newly created racks; existing issued racks retain their barcodes.
@@ -201,10 +208,38 @@
 
 ---
 
+## Cold-room, rack, row, crate & tray trace
+**Status: IMPLEMENTED** · 30/11/2026
+
+### What Was Built:
+1. **Persisted hierarchy**: Cold Room → Rack → barcode-labelled Row → barcode-labelled Crate → individually barcoded Tray. Racks store their configured row count; new racks generate one static barcode per row.
+2. **Per-tray records**: Creation date, optional expiration date, product quantity, inspection state (Uninspected by default), and crate assignment are stored with each tray. Tray edits require a reason and are audited.
+3. **Crate custody**: Crates can hold multiple trays and move between rack rows. A crate move updates the location and movement history of its trays, and requires a reason.
+4. **Cold-room inventory & lookup**: Replaced the static chamber mock with a live hierarchy dashboard. Search supports product/batch details and barcodes for trays, crates, rows, racks, and cold rooms; matching ancestors and nested contents are shown.
+5. **Compatibility**: Existing demo racks receive three labelled rows during one-time startup migration. Demo data remains in encrypted browser storage with the existing in-memory fallback.
+6. **Access and audit**: Rack/crate setup requires `master.manage`; tray editing and crate movement require their existing operational permissions. Changes are recorded in the append-only audit log.
+7. **Incremental tray labels**: Batch tray count is a maximum capacity. Tray barcode labels are generated only when requested, in repeated batches up to the remaining capacity; generated codes continue sequentially and issued codes are immutable.
+8. **Binder-list scanner**: Added a keyboard-wedge/code lookup to the binder list. Tray scans open and highlight that tray's barcode label; batch codes open binder detail; crate, row, rack, and cold-room codes open the matching storage contents.
+9. **Admin tray metadata**: `barcode.manage` administrators can edit quantity, dates, inspection state, and crate assignment with an audited reason; barcode text remains read-only.
+10. **Tray label details**: On-screen and A4 tray labels display quantity, inspection state, creation date, and expiration date beside the scannable barcode.
+11. **Rack search and inventory totals**: Connected the S10 route to the live hierarchy instead of the static map mock. Rack searches ignore spaces and punctuation, scroll to the matching hierarchy, and report visible matches. Room, rack, row, and VI/area summaries show crate counts, tray counts, product names, and summed product quantities without implying an unknown rack capacity.
+12. **Single-product pallets**: Crate content updates and direct tray assignment reject mixed-product pallets; the crate editor also warns when a scanned tray conflicts. Server-side validation remains authoritative.
+13. **Cold-room lookup and occupancy**: Scanning a room code such as `CR-01` returns its racks, rows, crates, and trays as a nested detail view. Room occupancy is current active crates divided by the persisted highest crate count recorded; crate moves and rack reassignment maintain the high-water mark.
+14. **Focused self-tests**: Verify room lookup returns nested rack/occupancy data and occupancy reports 100% at the peak and 50% when current crates fall to half the recorded peak.
+15. **Validation**: `npx tsc --noEmit` passes.
+
+### Demo walkthrough:
+1. Sign in as `admin1` / `Demo@1234`; create rooms under **Admin → Masters Catalog → Locations**. Open **Cold Room Map**, create a rack with a chosen number of rows, then create a crate. Room barcode values use the room code; rack, row, and crate barcodes are generated on creation.
+2. Sign in as `init1` / `Demo@1234`; create a batch with a maximum tray capacity, then issue smaller barcode batches from **Binder Detail** (for example 10, then 1, then 11). Update tray details and save with a reason.
+3. Return to **Cold Room Map**, select a row for the crate and move it with a reason.
+4. In **Binder List**, scan/type a tray barcode to open its highlighted label, or enter a crate, row, rack, or cold-room code to view its nested contents.
+
+---
+
 ### What is Pending:
 - **Phase 1**: Login, passwords, and idle lock (S01 Login logic, S02 Change password rules & checklist, S03 Session lock & re-authentication).
 - **Phase 6**: Binders: list, form, detail, hold-time engine (S06, S07, S08, real-time hold clocks).
-- **Phase 7**: Movements, scan, alerts (S09 movement dialogs, S10 cold room chamber map, S11 scan lookup, alert notifications).
+- **Phase 7**: Movements, scan, alerts (S09 movement dialogs, S11 scan lookup, alert notifications; S10 hierarchy is implemented above).
 - **Phase 8**: E-signatures and sign-off (S04 electronic signature dialog, 21 CFR Part 11 manifestation).
 - **Phase 9**: Reports and PDFs (S12 hub, S15 batch report PDF with checksum, inventory & movement reports).
 - **Phase 10**: Security policy, backup/restore, system status (S23 policy editor, S24 snapshots and network recovery).

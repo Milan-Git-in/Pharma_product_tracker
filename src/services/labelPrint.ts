@@ -16,6 +16,7 @@ export interface LabelPrintItem {
   code: string;
   entityType: "RACK" | "PALLET" | "BINDER" | string;
   symbology?: "CODE128" | "QR";
+  includeQrCode?: boolean;
   title?: string;
   location?: string;
   date?: string;
@@ -35,6 +36,10 @@ export interface TrayLabelPdfItem {
   strength: string;
   lotNo: string;
   batchNo: string;
+  quantity: number;
+  inspectionStatus: "INSPECTED" | "UNINSPECTED";
+  creationDate: string;
+  expirationDate?: string;
 }
 
 /**
@@ -140,19 +145,21 @@ export async function buildLabelsPdf(
           doc.text(item.title.slice(0, 24), 19, 17.5);
         }
       } else {
-        // CODE 128
         const barcodeUrl = generateBarcodeDataUrl(item.code, 50);
-        if (barcodeUrl) {
+        if (item.includeQrCode) {
+          const qrUrl = await generateQrDataUrl(item.code, 120);
+          if (qrUrl) doc.addImage(qrUrl, "PNG", 3, 6, 12, 12);
+          if (barcodeUrl) doc.addImage(barcodeUrl, "PNG", 17, 6, 30, 10);
+        } else if (barcodeUrl) {
           doc.addImage(barcodeUrl, "PNG", 3, 5, 44, 11);
         }
 
-        // Monospace text
         doc.setFont("courier", "bold");
         doc.setFontSize(7);
         doc.setTextColor(0, 0, 0);
         doc.text(item.code, 25, 18.5, { align: "center" });
 
-        if (item.location || item.title) {
+        if (!item.includeQrCode && (item.location || item.title)) {
           doc.setFont("helvetica", "normal");
           doc.setFontSize(4.5);
           doc.setTextColor(90, 90, 90);
@@ -205,21 +212,24 @@ export async function buildLabelsPdf(
         }
         doc.text(`Issued: ${new Date().toLocaleDateString()}`, 36, 38);
       } else {
-        // CODE 128
         doc.setFont("helvetica", "bold");
         doc.setFontSize(8);
         doc.setTextColor(0, 50, 120);
         doc.text(`TARGET: ${item.entityType.toUpperCase()}`, 5, 12);
 
         const barcodeUrl = generateBarcodeDataUrl(item.code, 80);
-        if (barcodeUrl) {
+        if (item.includeQrCode) {
+          const qrUrl = await generateQrDataUrl(item.code, 240);
+          if (qrUrl) doc.addImage(qrUrl, "PNG", 5, 15, 22, 22);
+          if (barcodeUrl) doc.addImage(barcodeUrl, "PNG", 30, 15, 65, 20);
+        } else if (barcodeUrl) {
           doc.addImage(barcodeUrl, "PNG", 5, 14, 90, 21);
         }
 
         doc.setFont("courier", "bold");
         doc.setFontSize(12);
         doc.setTextColor(0, 0, 0);
-        doc.text(item.code, 50, 39, { align: "center" });
+        doc.text(item.code, item.includeQrCode ? 62.5 : 50, 39, { align: "center" });
 
         doc.setFont("helvetica", "normal");
         doc.setFontSize(7);
@@ -300,11 +310,25 @@ export async function downloadTrayLabelsA4Pdf(
     doc.setFontSize(4.5);
     doc.text(doc.splitTextToSize(`LOT ${item.lotNo}  ·  BATCH ${item.batchNo}`, labelWidth - 4).slice(0, 1), x + 2, y + 10);
 
-    doc.addImage(qrUrl, "PNG", x + 2, y + 12, 16, 16);
-    doc.addImage(barcodeUrl, "PNG", x + 20, y + 13, labelWidth - 22, 10);
+    doc.addImage(qrUrl, "PNG", x + 2, y + 11.5, 14.5, 14.5);
+    doc.addImage(barcodeUrl, "PNG", x + 18, y + 12, labelWidth - 20, 8.5);
     doc.setFont("courier", "bold");
     doc.setFontSize(5.5);
-    doc.text(item.code, x + 20, y + 27);
+    doc.text(item.code, x + 18, y + 23.5);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(4.2);
+    doc.setTextColor(45, 45, 45);
+    doc.text(
+      `Qty: ${item.quantity}  ·  Inspection: ${item.inspectionStatus === "INSPECTED" ? "Inspected" : "Uninspected"}`,
+      x + 2,
+      y + 29
+    );
+    doc.text(
+      `Created: ${item.creationDate}  ·  Expires: ${item.expirationDate || "Not set"}`,
+      x + 2,
+      y + 32
+    );
   }
 
   doc.save(filename || `${items[0].batchNo}-tray-labels.pdf`);

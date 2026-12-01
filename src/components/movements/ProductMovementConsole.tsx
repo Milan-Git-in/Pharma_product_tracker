@@ -1,13 +1,16 @@
 "use client";
 
 import React, { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import QRCode from "qrcode";
+import JsBarcode from "jsbarcode";
 import { BrowserQRCodeReader, IScannerControls } from "@zxing/browser";
 import { ChecksumException, FormatException, NotFoundException } from "@zxing/library";
-import { Binder, Equipment, Location, MovementEvent, ProductTray, Role, WorkflowStage } from "@/domain/types";
+import { Binder, Equipment, Location, MovementEvent, ProductTray, Rack, RackRow, Role, StorageCrate, WorkflowStage } from "@/domain/types";
 import { mockApi } from "@/api";
 import { can } from "@/services/permission";
 import { useSession } from "@/services/session";
+import Modal from "@/components/ui/Modal";
 
 interface ProductTrace {
   binder: Binder;
@@ -15,6 +18,36 @@ interface ProductTrace {
   events: MovementEvent[];
   stages: WorkflowStage[];
   actors: Array<{ userId: string; fullName: string }>;
+}
+
+interface StorageTrace {
+  locations: Location[];
+  racks: Rack[];
+  rows: RackRow[];
+  crates: StorageCrate[];
+  trays: ProductTray[];
+  binders: Binder[];
+}
+
+interface StorageScanResult {
+  entityType: "LOCATION" | "RACK" | "ROW";
+  details: string;
+  mapHref: string;
+}
+
+function Code128Preview({ value }: { value: string }) {
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  useEffect(() => {
+    if (!svgRef.current) return;
+    try {
+      JsBarcode(svgRef.current, value, { format: "CODE128", displayValue: false, height: 44, margin: 4 });
+    } catch (barcodeError) {
+      console.error("Could not render tray Code 128 barcode:", barcodeError);
+    }
+  }, [value]);
+
+  return <svg ref={svgRef} role="img" aria-label={`Code 128 barcode ${value}`} className="mx-auto mt-2 max-w-full" />;
 }
 
 function formatElapsed(milliseconds: number): string {
@@ -33,17 +66,39 @@ export default function ProductMovementConsole() {
   const { currentUser, currentRole } = useSession();
   const videoRef = useRef<HTMLVideoElement>(null);
   const scannerControlsRef = useRef<IScannerControls | null>(null);
+  const crateVideoRef = useRef<HTMLVideoElement>(null);
+  const crateScannerControlsRef = useRef<IScannerControls | null>(null);
   const [barcode, setBarcode] = useState("");
   const [trace, setTrace] = useState<ProductTrace | null>(null);
+  const [storageScanResult, setStorageScanResult] = useState<StorageScanResult | null>(null);
+  const [scannedCrate, setScannedCrate] = useState<StorageCrate | null>(null);
+  const [crateEditor, setCrateEditor] = useState<StorageCrate | null>(null);
+  const [trayScan, setTrayScan] = useState("");
+  const [pendingTrayAdds, setPendingTrayAdds] = useState<ProductTray[]>([]);
+  const [pendingTrayRemovals, setPendingTrayRemovals] = useState<ProductTray[]>([]);
+  const [crateChangeReason, setCrateChangeReason] = useState("");
+  const [crateModalError, setCrateModalError] = useState("");
+  const [crateModalBusy, setCrateModalBusy] = useState(false);
+  const [crateCameraStatus, setCrateCameraStatus] = useState<"idle" | "starting" | "scanning">("idle");
+  const [crateCameraError, setCrateCameraError] = useState("");
+  const [crateNotice, setCrateNotice] = useState("");
+  const [crateMoveOpen, setCrateMoveOpen] = useState(false);
+  const [crateDestinationRowId, setCrateDestinationRowId] = useState("");
+  const [crateMoveReason, setCrateMoveReason] = useState("");
+  const [crateMoveError, setCrateMoveError] = useState("");
+  const [crateMoveBusy, setCrateMoveBusy] = useState(false);
   const [selectedTrayId, setSelectedTrayId] = useState("");
   const [demoBinders, setDemoBinders] = useState<Binder[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
+  const [storageTrace, setStorageTrace] = useState<StorageTrace | null>(null);
   const [equipment, setEquipment] = useState<Equipment[]>([]);
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [nextStageId, setNextStageId] = useState("");
   const [locationId, setLocationId] = useState("");
   const [equipmentId, setEquipmentId] = useState("");
   const [remarks, setRemarks] = useState("");
+  const [crateDetachmentConfirmOpen, setCrateDetachmentConfirmOpen] = useState(false);
+  const [crateDetachmentConfirmError, setCrateDetachmentConfirmError] = useState("");
   const [error, setError] = useState("");
   const [cameraError, setCameraError] = useState("");
   const [cameraStatus, setCameraStatus] = useState<"idle" | "starting" | "scanning">("idle");
@@ -64,6 +119,46 @@ export default function ProductMovementConsole() {
   );
   const equipmentOptions = equipment.filter((item) => item.active && item.locationId === locationId);
   const selectedTray = trace?.trays.find((tray) => tray.id === selectedTrayId);
+  const selectedCrate = selectedTray?.crateId
+    ? storageTrace?.crates.find((crate) => crate.id === selectedTray.crateId)
+    : undefined;
+  const selectedCrateRow = selectedCrate?.rowId
+    ? storageTrace?.rows.find((row) => row.id === selectedCrate.rowId)
+    : undefined;
+  const selectedCrateRack = selectedCrateRow
+    ? storageTrace?.racks.find((rack) => rack.id === selectedCrateRow.rackId)
+    : undefined;
+  const selectedStorageLocation = selectedTray
+    ? storageTrace?.locations.find((location) =>
+        location.id === (selectedCrateRack?.coldRoomId || selectedCrate?.locationId || selectedTray.locationId)
+      )
+    : undefined;
+  const searchedCrateRow = scannedCrate?.rowId
+    ? storageTrace?.rows.find((row) => row.id === scannedCrate.rowId)
+    : undefined;
+  const searchedCrateRack = searchedCrateRow
+    ? storageTrace?.racks.find((rack) => rack.id === searchedCrateRow.rackId)
+    : undefined;
+  const searchedCrateLocation = scannedCrate
+    ? storageTrace?.locations.find((location) =>
+        location.id === (searchedCrateRack?.coldRoomId || scannedCrate.locationId)
+      )
+    : undefined;
+  const scannedCrateTrays = scannedCrate
+    ? storageTrace?.trays.filter((tray) => tray.crateId === scannedCrate.id) || []
+    : [];
+  const scannedCrateProductQuantity = scannedCrateTrays.reduce((total, tray) => total + (tray.quantity || 0), 0);
+  const crateRowOptions = useMemo(() => (storageTrace?.rows || []).flatMap((row) => {
+    if (!row.active) return [];
+    const rack = storageTrace?.racks.find((item) => item.id === row.rackId);
+    const location = storageTrace?.locations.find((item) => item.id === rack?.coldRoomId);
+    if (!rack?.active || !location?.active || location.type !== "COLD_ROOM") return [];
+    return [{ row, rack, location }];
+  }), [storageTrace]);
+  const scannedCrateBinders = useMemo(
+    () => new Map((storageTrace?.binders || []).map((binder) => [binder.id, binder])),
+    [storageTrace?.binders]
+  );
   const currentStage = selectedTray && trace
     ? trace.stages.find((stage) => stage.id === selectedTray.stageId)
     : undefined;
@@ -75,8 +170,12 @@ export default function ProductMovementConsole() {
     !!currentUser &&
     (currentRole === "ADMIN" || currentRole === "INITIATOR") &&
     can(currentUser, "movement.perform");
+  const canManageCrateContents =
+    !!currentUser && (can(currentUser, "movement.perform") || can(currentUser, "master.manage"));
   const canIssueBarcode =
     !!currentUser && currentRole === "ADMIN" && can(currentUser, "barcode.manage");
+  const canEditTrayDetails =
+    !!currentUser && (can(currentUser, "binder.edit") || can(currentUser, "barcode.manage"));
 
   const lastStageEntry = trace?.events
     .filter((event) => event.trayId === selectedTrayId && event.type === "STAGE_ENTER" && event.stageId === selectedTray?.stageId)
@@ -95,6 +194,9 @@ export default function ProductMovementConsole() {
     scannerControlsRef.current?.stop();
     const stream = videoRef.current?.srcObject as MediaStream | null;
     stream?.getTracks().forEach((track) => track.stop());
+    crateScannerControlsRef.current?.stop();
+    const crateStream = crateVideoRef.current?.srcObject as MediaStream | null;
+    crateStream?.getTracks().forEach((track) => track.stop());
   }, []);
 
   useEffect(() => {
@@ -136,7 +238,7 @@ export default function ProductMovementConsole() {
 
   useEffect(() => {
     let active = true;
-    const barcodeToRender = selectedTray?.barcode || trace?.binder.barcode;
+    const barcodeToRender = selectedTray?.barcode || scannedCrate?.barcode || trace?.binder.barcode;
     if (!barcodeToRender) {
       setQrDataUrl("");
       return;
@@ -154,9 +256,10 @@ export default function ProductMovementConsole() {
     return () => {
       active = false;
     };
-  }, [selectedTray?.barcode, trace?.binder.barcode]);
+  }, [scannedCrate?.barcode, selectedTray?.barcode, trace?.binder.barcode]);
 
   const loadTrace = async (binderId: string, trayId?: string) => {
+    setScannedCrate(null);
     const response = await mockApi.getBinderTrace(binderId);
     if (!response.ok || !response.data) {
       setTrace(null);
@@ -194,27 +297,58 @@ export default function ProductMovementConsole() {
     );
     setRemarks("");
     setError("");
+    const storageResponse = await mockApi.getStorageHierarchy();
+    if (storageResponse.ok && storageResponse.data) {
+      setStorageTrace(storageResponse.data);
+    } else {
+      setStorageTrace(null);
+      setError(storageResponse.error?.message || "Could not load the tray's crate and rack location.");
+    }
   };
 
   const findProductByCode = async (scannedCode: string) => {
     if (!scannedCode) {
-      setError("Scan or enter a product QR/barcode first.");
+      setError("Scan or enter a tray, crate, rack, row, cold-room, or product barcode.");
       return;
     }
 
     setBusy(true);
     setError("");
+    setStorageScanResult(null);
+    setCrateNotice("");
+    setScannedCrate(null);
     try {
       const response = await mockApi.resolveBarcode(scannedCode);
       if (!response.ok || !response.data?.found) {
         setTrace(null);
+        setScannedCrate(null);
         setSelectedTrayId("");
         setError(response.error?.message || `No product matches "${scannedCode}".`);
         return;
       }
 
       let binder: Binder | undefined;
-      if (response.data.entityType === "TRAY") {
+      if (response.data.entityType === "CRATE") {
+        const hierarchyResponse = await mockApi.getStorageHierarchy();
+        if (!hierarchyResponse.ok || !hierarchyResponse.data) {
+          setTrace(null);
+          setError(hierarchyResponse.error?.message || "Could not load crate contents.");
+          return;
+        }
+        const crate = hierarchyResponse.data.crates.find(
+          (item) => item.id === response.data?.entity?.id
+        );
+        if (!crate) {
+          setTrace(null);
+          setError("The scanned crate barcode is not linked to an active crate.");
+          return;
+        }
+        setStorageTrace(hierarchyResponse.data);
+        setScannedCrate(crate);
+        setTrace(null);
+        setSelectedTrayId("");
+        return;
+      } else if (response.data.entityType === "TRAY") {
         const tray = response.data.entity as ProductTray;
         if (!tray?.id || !tray.binderId) {
           setTrace(null);
@@ -230,10 +364,27 @@ export default function ProductMovementConsole() {
         if (binders.ok && binders.data) {
           binder = binders.data.find((item) => item.palletId === response.data?.entity?.id);
         }
+      } else if (
+        response.data.entityType === "LOCATION" ||
+        response.data.entityType === "RACK" ||
+        response.data.entityType === "ROW"
+      ) {
+        const entity = response.data.entity;
+        const storageCode = entity?.barcode || entity?.code || scannedCode;
+        setTrace(null);
+        setSelectedTrayId("");
+        setStorageTrace(null);
+        setStorageScanResult({
+          entityType: response.data.entityType,
+          details: response.data.details || storageCode,
+          mapHref: `/cold-room-map?search=${encodeURIComponent(storageCode)}`,
+        });
+        return;
       }
 
       if (!binder) {
         setTrace(null);
+        setScannedCrate(null);
         setSelectedTrayId("");
         setError("This code is not linked to one product batch. Scan its product label instead.");
         return;
@@ -253,6 +404,245 @@ export default function ProductMovementConsole() {
   const handleScan = async (event: FormEvent) => {
     event.preventDefault();
     await findProductByCode(barcode.trim());
+  };
+
+  const openCrateEditor = () => {
+    if (!scannedCrate) return;
+    setCrateEditor(scannedCrate);
+    setTrayScan("");
+    setPendingTrayAdds([]);
+    setPendingTrayRemovals([]);
+    setCrateChangeReason("");
+    setCrateModalError("");
+    setCrateCameraError("");
+    setCrateNotice("");
+  };
+
+  const stageTrayByCode = async (code: string): Promise<boolean> => {
+    if (!crateEditor) return false;
+    const value = code.trim();
+    if (!value) {
+      setCrateModalError("Scan or enter a tray QR/barcode first.");
+      return false;
+    }
+
+    const response = await mockApi.resolveBarcode(value);
+    if (!response.ok || !response.data?.found) {
+      setCrateModalError(response.error?.message || `No tray matches "${value}".`);
+      return false;
+    }
+    if (response.data.entityType !== "TRAY" || !response.data.entity?.id) {
+      setCrateModalError("That code is not an individual tray barcode.");
+      return false;
+    }
+
+    const tray = response.data.entity as ProductTray;
+    const alreadyInThisCrate = storageTrace?.trays.some(
+      (item) => item.id === tray.id && item.crateId === crateEditor.id
+    );
+    if (alreadyInThisCrate) {
+      if (pendingTrayRemovals.some((item) => item.id === tray.id)) {
+        setPendingTrayRemovals((current) => current.filter((item) => item.id !== tray.id));
+        setCrateModalError("");
+        return true;
+      }
+      setCrateModalError(`${tray.barcode} is already in ${crateEditor.code}.`);
+      return false;
+    }
+    if (pendingTrayAdds.some((item) => item.id === tray.id)) {
+      setCrateModalError(`${tray.barcode} is already in the pending list.`);
+      return false;
+    }
+
+    setPendingTrayAdds((current) => [...current, tray]);
+    setCrateModalError("");
+    return true;
+  };
+
+  const addScannedTray = async (event: FormEvent) => {
+    event.preventDefault();
+    if (await stageTrayByCode(trayScan)) setTrayScan("");
+  };
+
+  const stopCrateCameraScan = () => {
+    crateScannerControlsRef.current?.stop();
+    crateScannerControlsRef.current = null;
+    const stream = crateVideoRef.current?.srcObject as MediaStream | null;
+    stream?.getTracks().forEach((track) => track.stop());
+    if (crateVideoRef.current) crateVideoRef.current.srcObject = null;
+    setCrateCameraStatus("idle");
+  };
+
+  const startCrateCameraScan = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCrateCameraError("Camera scanning requires camera access on HTTPS or localhost.");
+      return;
+    }
+    if (!crateVideoRef.current) {
+      setCrateCameraError("The tray camera preview is unavailable. Close and reopen the dialog.");
+      return;
+    }
+
+    setCrateCameraError("");
+    setCrateModalError("");
+    setCrateCameraStatus("starting");
+    let scanCompleted = false;
+    try {
+      const reader = new BrowserQRCodeReader();
+      const controls = await reader.decodeFromVideoDevice(
+        undefined,
+        crateVideoRef.current,
+        (result, scanError, callbackControls) => {
+          if (result && !scanCompleted) {
+            scanCompleted = true;
+            callbackControls.stop();
+            crateScannerControlsRef.current = null;
+            setCrateCameraStatus("idle");
+            const scannedCode = result.getText().trim();
+            setTrayScan(scannedCode);
+            void stageTrayByCode(scannedCode).then((staged) => {
+              if (staged) setTrayScan("");
+            });
+            return;
+          }
+
+          const isExpectedDecodeMiss =
+            scanError instanceof NotFoundException ||
+            scanError instanceof ChecksumException ||
+            scanError instanceof FormatException;
+          if (scanError && !isExpectedDecodeMiss && !scanCompleted) {
+            scanCompleted = true;
+            console.error("Tray camera scanning stopped unexpectedly:", scanError);
+            callbackControls.stop();
+            crateScannerControlsRef.current = null;
+            setCrateCameraStatus("idle");
+            setCrateCameraError("Camera scanning stopped unexpectedly. Check the camera permission and try again.");
+          }
+        }
+      );
+      if (scanCompleted) controls.stop();
+      else {
+        crateScannerControlsRef.current = controls;
+        setCrateCameraStatus("scanning");
+      }
+    } catch (cameraError) {
+      console.error("Could not start tray QR scanner:", cameraError);
+      stopCrateCameraScan();
+      const detail = cameraError instanceof Error ? cameraError.message : "Camera access was denied or unavailable.";
+      setCrateCameraError(`Could not start the camera: ${detail}`);
+    }
+  };
+
+  const closeCrateEditor = () => {
+    stopCrateCameraScan();
+    setCrateEditor(null);
+    setTrayScan("");
+    setPendingTrayAdds([]);
+    setPendingTrayRemovals([]);
+    setCrateModalError("");
+  };
+
+  const saveCrateContents = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!currentUser || !crateEditor) return;
+    setCrateModalBusy(true);
+    setCrateModalError("");
+    try {
+      const response = await mockApi.updateStorageCrateContents(
+        crateEditor.id,
+        {
+          addTrayIds: pendingTrayAdds.map((tray) => tray.id),
+          removeTrayIds: pendingTrayRemovals.map((tray) => tray.id),
+        },
+        currentUser,
+        crateChangeReason
+      );
+      if (!response.ok || !response.data) {
+        setCrateModalError(response.error?.message || "Could not update crate contents.");
+        return;
+      }
+
+      stopCrateCameraScan();
+      setCrateEditor(null);
+      const hierarchyResponse = await mockApi.getStorageHierarchy();
+      if (!hierarchyResponse.ok || !hierarchyResponse.data) {
+        setError(`Crate contents were saved, but the dashboard could not refresh: ${hierarchyResponse.error?.message || "reload the crate scan to see the latest contents."}`);
+        return;
+      }
+      setStorageTrace(hierarchyResponse.data);
+      const refreshedCrate = hierarchyResponse.data.crates.find((item) => item.id === crateEditor.id);
+      if (refreshedCrate) setScannedCrate(refreshedCrate);
+      setCrateNotice(`${crateEditor.code} updated: ${response.data.added.length} tray(s) added and ${response.data.removed.length} removed.`);
+      setPendingTrayAdds([]);
+      setPendingTrayRemovals([]);
+      setCrateChangeReason("");
+      setError("");
+    } catch (updateError) {
+      console.error("Crate contents update failed:", updateError);
+      setCrateModalError("Could not save the crate contents. Please try again.");
+    } finally {
+      setCrateModalBusy(false);
+    }
+  };
+
+  const openCrateMoveDialog = () => {
+    if (!scannedCrate) return;
+    setCrateDestinationRowId("");
+    setCrateMoveReason("");
+    setCrateMoveError("");
+    setCrateMoveOpen(true);
+  };
+
+  const moveScannedCrate = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!currentUser || !scannedCrate) return;
+    if (!scannedCrateTrays.length) {
+      setCrateMoveError("Add at least one tray to this pallet before placing it in a rack.");
+      return;
+    }
+    if (!crateDestinationRowId) {
+      setCrateMoveError("Select a rack row as the pallet destination.");
+      return;
+    }
+    if (crateMoveReason.trim().length < 5) {
+      setCrateMoveError("Enter a movement reason of at least 5 characters.");
+      return;
+    }
+
+    setCrateMoveBusy(true);
+    setCrateMoveError("");
+    try {
+      const response = await mockApi.moveStorageCrate(
+        scannedCrate.id,
+        { rowId: crateDestinationRowId },
+        currentUser,
+        crateMoveReason
+      );
+      if (!response.ok || !response.data) {
+        setCrateMoveError(response.error?.message || "Could not move the pallet.");
+        return;
+      }
+
+      const hierarchyResponse = await mockApi.getStorageHierarchy();
+      if (!hierarchyResponse.ok || !hierarchyResponse.data) {
+        setCrateMoveOpen(false);
+        setError(`Pallet moved, but the dashboard could not refresh: ${hierarchyResponse.error?.message || "rescan the pallet to see its new location."}`);
+        return;
+      }
+
+      setStorageTrace(hierarchyResponse.data);
+      setScannedCrate(response.data.crate);
+      const destination = crateRowOptions.find((option) => option.row.id === crateDestinationRowId);
+      setCrateNotice(`${scannedCrate.code} moved to ${destination?.location.name || "cold room"} / ${destination?.rack.code || "rack"} / Row ${destination?.row.rowNumber}. Contained trays were updated.`);
+      setCrateMoveOpen(false);
+      setCrateMoveReason("");
+      setError("");
+    } catch (moveError) {
+      console.error("Pallet movement failed:", moveError);
+      setCrateMoveError("The pallet could not be moved. Please try again.");
+    } finally {
+      setCrateMoveBusy(false);
+    }
   };
 
   const stopCameraScan = () => {
@@ -326,6 +716,55 @@ export default function ProductMovementConsole() {
     }
   };
 
+  const performTrayPhaseMove = async (): Promise<boolean> => {
+    if (!trace || !currentUser || !canMove) return false;
+    if (!selectedTray) {
+      setError("Scan an individual tray barcode before recording a movement.");
+      return false;
+    }
+    if (!nextStageId) {
+      setError("Select a valid next product phase.");
+      return false;
+    }
+    if (!locationId || !equipmentId) {
+      setError("Select the movement location and equipment.");
+      return false;
+    }
+
+    setBusy(true);
+    setError("");
+    setCrateDetachmentConfirmError("");
+    try {
+      const response = await mockApi.moveTray(
+        selectedTray.id,
+        nextStageId,
+        currentUser,
+        currentRole as Role,
+        remarks,
+        locationId,
+        equipmentId,
+        selectedTray.crateId
+      );
+      if (!response.ok || !response.data) {
+        const message = response.error?.message || "The product movement was not saved.";
+        setError(message);
+        setCrateDetachmentConfirmError(message);
+        return false;
+      }
+      await loadTrace(trace.binder.id, selectedTray.id);
+      setCrateDetachmentConfirmOpen(false);
+      return true;
+    } catch (moveError) {
+      console.error("Product movement failed:", moveError);
+      const message = "The movement could not be saved. Please try again.";
+      setError(message);
+      setCrateDetachmentConfirmError(message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleMove = async (event: FormEvent) => {
     event.preventDefault();
     if (!trace || !currentUser || !canMove) return;
@@ -342,29 +781,16 @@ export default function ProductMovementConsole() {
       return;
     }
 
-    setBusy(true);
-    setError("");
-    try {
-      const response = await mockApi.moveTray(
-        selectedTray.id,
-        nextStageId,
-        currentUser,
-        currentRole as Role,
-        remarks,
-        locationId,
-        equipmentId
-      );
-      if (!response.ok || !response.data) {
-        setError(response.error?.message || "The product movement was not saved.");
-        return;
-      }
-      await loadTrace(trace.binder.id, selectedTray.id);
-    } catch (moveError) {
-      console.error("Product movement failed:", moveError);
-      setError("The movement could not be saved. Please try again.");
-    } finally {
-      setBusy(false);
+    if (selectedTray.crateId) {
+      setCrateDetachmentConfirmError("");
+      setCrateDetachmentConfirmOpen(true);
+      return;
     }
+    await performTrayPhaseMove();
+  };
+
+  const confirmCratedTrayPhaseMove = async () => {
+    await performTrayPhaseMove();
   };
 
   const handleIssueBarcode = async () => {
@@ -404,7 +830,7 @@ export default function ProductMovementConsole() {
             Scan &amp; Track Product
           </h2>
           <p className="mt-1 text-sm text-on-surface-variant">
-            Scan a QR code with your camera or USB reader, or enter a product code to open its live batch trace.
+              Scan a tray or crate to view its contents, a product code for its batch trace, or a room, rack, or row to open its storage map.
           </p>
         </div>
         <span className="rounded-full bg-secondary-container/50 px-3 py-1 text-xs font-semibold text-on-secondary-container">
@@ -417,9 +843,12 @@ export default function ProductMovementConsole() {
           autoComplete="off"
           autoFocus
           value={barcode}
-          onChange={(event) => setBarcode(event.target.value)}
-          aria-label="Product QR or barcode"
-          placeholder="Scan or enter a product barcode, e.g. BND-26-00001"
+          aria-label="Product or storage QR/barcode"
+          placeholder="Scan tray, crate, rack, row, or room code (e.g. BND-26-00001, RACK-Z1, ROOM-CCR-1)"
+          onChange={(event) => {
+            setBarcode(event.target.value);
+            setStorageScanResult(null);
+          }}
           className="min-h-12 flex-1 rounded-lg border border-outline-variant/60 bg-surface-container-low px-4 font-mono text-sm font-semibold text-on-surface focus:border-primary focus:outline-none"
         />
         <button
@@ -427,7 +856,7 @@ export default function ProductMovementConsole() {
           disabled={busy}
           className="min-h-12 rounded-lg bg-primary-container px-5 font-semibold text-on-primary-container disabled:opacity-50"
         >
-          {busy ? "Working..." : "Find Product"}
+          {busy ? "Searching..." : "Find Code"}
         </button>
       </form>
 
@@ -493,6 +922,21 @@ export default function ProductMovementConsole() {
         </p>
       )}
 
+      {storageScanResult && (
+        <div role="status" className="mt-5 flex flex-col gap-3 rounded-lg border border-primary/20 bg-primary-container/20 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary">{storageScanResult.entityType} matched</p>
+            <p className="mt-1 text-sm text-on-surface">{storageScanResult.details}</p>
+          </div>
+          <Link
+            href={storageScanResult.mapHref}
+            className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary"
+          >
+            View contents on Cold Room Map
+          </Link>
+        </div>
+      )}
+
       {trace && (
         <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(240px,0.6fr)]">
           <div className="min-w-0">
@@ -508,6 +952,14 @@ export default function ProductMovementConsole() {
                     <p className="mt-1 font-mono text-xs font-semibold text-primary">
                       Tray {selectedTray.trayNumber} of {trace.trays.length} · {selectedTray.barcode}
                     </p>
+                  )}
+                  {selectedTray && canEditTrayDetails && (
+                    <Link
+                      href={`/binders/${trace.binder.id}?tray=${encodeURIComponent(selectedTray.id)}`}
+                      className="mt-2 inline-flex min-h-9 items-center rounded-lg border border-primary px-3 text-xs font-semibold text-primary"
+                    >
+                      Edit tray quantity, dates &amp; inspection
+                    </Link>
                   )}
                 </div>
                 <span className="rounded-full bg-primary-container/20 px-3 py-1 text-sm font-semibold text-primary">
@@ -532,7 +984,7 @@ export default function ProductMovementConsole() {
                   <strong className="mt-1 block text-sm text-on-surface">{formatTimestamp(trace.binder.updatedAt)}</strong>
                 </div>
                 <div className="rounded-md bg-surface-container-lowest p-3 sm:col-span-3">
-                  <span className="block text-xs text-on-surface-variant">Current location · equipment</span>
+                  <span className="block text-xs text-on-surface-variant">Current custody · equipment · crate · rack · row · room</span>
                   <strong className="mt-1 block text-sm text-on-surface">
                     {selectedTray ? (
                       <>
@@ -550,6 +1002,26 @@ export default function ProductMovementConsole() {
                       </>
                     )}
                   </strong>
+                  {selectedTray && (
+                    <div className="mt-2 grid gap-1 text-xs text-on-surface-variant sm:grid-cols-2">
+                      <p>Crate: {selectedCrate ? `${selectedCrate.code} · ${selectedCrate.barcode}` : "Not in a crate"}</p>
+                      <p>
+                        Rack / row: {selectedCrateRow && selectedCrateRack
+                          ? `${selectedCrateRack.code} · Row ${selectedCrateRow.rowNumber}`
+                          : "Not on a rack row"}
+                      </p>
+                      <p>
+                        Room / location: {selectedStorageLocation?.name ||
+                          locations.find((item) => item.id === selectedTray.locationId)?.name ||
+                          "Not recorded"}
+                      </p>
+                      <p>
+                        Quantity {selectedTray.quantity ?? 0} · {selectedTray.inspectionStatus || "UNINSPECTED"} ·
+                        {" "}Created {selectedTray.creationDate || selectedTray.createdAt.slice(0, 10)} ·
+                        {" "}Expires {selectedTray.expirationDate || "not set"}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -623,6 +1095,7 @@ export default function ProductMovementConsole() {
                       Creating QR code...
                     </div>
                   )}
+                  <Code128Preview value={selectedTray?.barcode || trace.binder.barcode || ""} />
                   <p className="font-mono text-sm font-bold text-on-surface">{selectedTray?.barcode || trace.binder.barcode}</p>
                   {qrDataUrl && (
                     <a
@@ -725,7 +1198,7 @@ export default function ProductMovementConsole() {
                       disabled={busy || remarks.trim().length < 5}
                       className="min-h-11 rounded-lg bg-primary px-4 font-semibold text-on-primary disabled:opacity-50"
                     >
-                      {busy ? "Recording movement..." : "Confirm phase movement"}
+                      {busy ? "Recording movement..." : selectedTray?.crateId ? "Review phase movement" : "Confirm phase movement"}
                     </button>
                   </form>
                 ) : (
@@ -739,6 +1212,288 @@ export default function ProductMovementConsole() {
             </div>
           </aside>
         </div>
+      )}
+      {scannedCrate && storageTrace && (
+        <section className="mt-5 rounded-lg border border-outline-variant/50 bg-surface-container-low p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-primary">Crate barcode found</p>
+              <h3 className="mt-1 text-lg font-bold text-on-surface">{scannedCrate.code}</h3>
+              <p className="mt-1 font-mono text-sm text-on-surface-variant">{scannedCrate.barcode}</p>
+              <p className="mt-2 text-sm text-on-surface-variant">
+                Location: {searchedCrateLocation?.name || "Unplaced"}
+                {searchedCrateRack && searchedCrateRow
+                  ? ` · Rack ${searchedCrateRack.code} · Row ${searchedCrateRow.rowNumber}`
+                  : ""}
+              </p>
+            </div>
+            {canManageCrateContents && (
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={openCrateEditor}
+                  className="inline-flex min-h-10 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary">
+                  Manage contents
+                </button>
+                <button type="button" onClick={openCrateMoveDialog}
+                  className="inline-flex min-h-10 items-center rounded-lg border border-primary px-4 text-sm font-semibold text-primary">
+                  Move pallet
+                </button>
+              </div>
+            )}
+          </div>
+          {crateNotice && <p role="status" className="mt-3 rounded-lg bg-secondary-container/50 p-3 text-sm text-on-secondary-container">{crateNotice}</p>}
+          {!canManageCrateContents && <p className="mt-3 text-xs text-on-surface-variant">You do not have permission to change crate contents.</p>}
+          {qrDataUrl && <img src={qrDataUrl} alt={`QR code for ${scannedCrate.barcode}`} className="mt-3 h-28 w-28" />}
+          <Code128Preview value={scannedCrate.barcode} />
+          <div className="mt-4 overflow-x-auto rounded-lg border border-outline-variant/40 bg-surface-container-lowest">
+            <table className="w-full min-w-[620px] text-left text-sm">
+              <thead className="bg-surface-container-low text-xs uppercase tracking-wide text-on-surface-variant">
+                <tr>
+                  <th className="px-3 py-2">Tray barcode / ID</th>
+                  <th className="px-3 py-2">Product / batch</th>
+                  <th className="px-3 py-2">Quantity</th>
+                  <th className="px-3 py-2">Inspection</th>
+                  <th className="px-3 py-2">Location</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-outline-variant/30">
+                {scannedCrateTrays.map((tray) => {
+                  const binder = scannedCrateBinders.get(tray.binderId);
+                  return (
+                    <tr key={tray.id}>
+                      <td className="px-3 py-2">
+                        <p className="font-mono font-semibold text-primary">{tray.barcode}</p>
+                        <p className="mt-1 text-[10px] text-on-surface-variant">{tray.id}</p>
+                      </td>
+                      <td className="px-3 py-2">{binder?.productName || "Product"} · Tray {tray.trayNumber}</td>
+                      <td className="px-3 py-2">{tray.quantity ?? 0}</td>
+                      <td className="px-3 py-2">{tray.inspectionStatus || "UNINSPECTED"}</td>
+                      <td className="px-3 py-2">{searchedCrateLocation?.name || "Unplaced"}</td>
+                    </tr>
+                  );
+                })}
+                {!scannedCrateTrays.length && (
+                  <tr><td colSpan={5} className="px-3 py-4 text-center text-sm text-on-surface-variant">No trays in this crate.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+      <Modal
+        isOpen={crateDetachmentConfirmOpen}
+        onClose={() => {
+          if (!busy) {
+            setCrateDetachmentConfirmOpen(false);
+            setCrateDetachmentConfirmError("");
+          }
+        }}
+        title="Confirm tray removal from pallet"
+        subtitle="Review the storage change before the phase movement is recorded."
+        maxWidth="md"
+      >
+        <div className="space-y-4">
+          <div className="rounded-lg border border-error/40 bg-error-container/30 p-4 text-sm text-on-error-container">
+            <p className="font-semibold">This tray is currently inside pallet {selectedCrate?.code || selectedTray?.crateId || "unknown"}.</p>
+            <p className="mt-2">
+              Moving it from {currentStage?.name || "its current phase"} to {stageMap.get(nextStageId) || "the selected next phase"} will remove this tray from that pallet. Other trays in the pallet will remain there.
+            </p>
+            <p className="mt-2">
+              After confirmation, the tray will be uncrated and its movement location will become {locations.find((item) => item.id === locationId)?.name || "the selected location"}.
+            </p>
+          </div>
+          {crateDetachmentConfirmError && (
+            <p role="alert" className="rounded-lg bg-error-container/40 p-3 text-sm text-on-error-container">{crateDetachmentConfirmError}</p>
+          )}
+          <div className="flex justify-end gap-2">
+            <button type="button" disabled={busy} onClick={() => {
+              setCrateDetachmentConfirmOpen(false);
+              setCrateDetachmentConfirmError("");
+            }} className="min-h-10 rounded-lg border border-outline-variant px-4 text-sm font-semibold text-on-surface disabled:opacity-50">
+              Cancel
+            </button>
+            <button type="button" disabled={busy} onClick={() => void confirmCratedTrayPhaseMove()}
+              className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-50">
+              {busy ? "Recording movement..." : "Confirm phase change & remove tray"}
+            </button>
+          </div>
+        </div>
+      </Modal>
+      {crateEditor && (
+        <Modal
+          isOpen
+          onClose={() => {
+            if (!crateModalBusy) closeCrateEditor();
+          }}
+          title={`Manage ${crateEditor.code}`}
+          subtitle="Scan trays one at a time; changes stay staged until you submit."
+          maxWidth="2xl"
+        >
+          <div className="mb-4 grid grid-cols-2 gap-3">
+            <div className="rounded-lg bg-surface-container-low p-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Tray count</p>
+              <p className="mt-1 text-xl font-bold text-on-surface">{scannedCrateTrays.length}</p>
+            </div>
+            <div className="rounded-lg bg-surface-container-low p-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Total product quantity</p>
+              <p className="mt-1 text-xl font-bold text-on-surface">{scannedCrateProductQuantity}</p>
+            </div>
+          </div>
+          <form onSubmit={addScannedTray} className="flex flex-col gap-2 sm:flex-row">
+            <label className="sr-only" htmlFor="dashboard-crate-tray-scan">Scan tray QR or barcode</label>
+            <input
+              id="dashboard-crate-tray-scan"
+              autoFocus
+              autoComplete="off"
+              value={trayScan}
+              onChange={(event) => setTrayScan(event.target.value)}
+              placeholder="Scan tray QR/barcode or enter its code"
+              className="min-h-10 flex-1 rounded-lg border border-outline-variant bg-surface px-3 font-mono text-sm text-on-surface"
+            />
+            <button type="submit" disabled={crateModalBusy}
+              className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-50">
+              Add scanned tray
+            </button>
+          </form>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={crateCameraStatus === "scanning" ? stopCrateCameraScan : startCrateCameraScan}
+              disabled={crateCameraStatus === "starting" || crateModalBusy}
+              className="min-h-10 rounded-lg border border-primary/40 px-4 text-sm font-semibold text-primary disabled:opacity-50"
+            >
+              {crateCameraStatus === "starting" ? "Starting camera..." : crateCameraStatus === "scanning" ? "Stop camera" : "Scan tray QR with camera"}
+            </button>
+            <span className="text-xs text-on-surface-variant">Allow camera access, then hold the tray QR code in view.</span>
+          </div>
+          <div className={crateCameraStatus === "idle" ? "hidden" : "mt-3 max-w-lg rounded-lg border border-outline-variant/50 p-2"}>
+            <video ref={crateVideoRef} autoPlay muted playsInline aria-label="Live camera preview for tray QR scanning"
+              className="aspect-video w-full rounded-md bg-black object-contain" />
+          </div>
+          {crateCameraError && <p role="alert" className="mt-3 rounded-lg bg-error-container/40 p-3 text-sm text-on-error-container">{crateCameraError}</p>}
+          {crateModalError && <p role="alert" className="mt-3 rounded-lg bg-error-container/40 p-3 text-sm text-on-error-container">{crateModalError}</p>}
+
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div className="rounded-lg border border-outline-variant/50 p-3">
+              <h4 className="text-sm font-semibold text-on-surface">Current trays · {scannedCrateTrays.length}</h4>
+              <ul className="mt-2 max-h-48 space-y-2 overflow-y-auto">
+                {scannedCrateTrays.map((tray) => {
+                  const removing = pendingTrayRemovals.some((item) => item.id === tray.id);
+                  return (
+                    <li key={tray.id} className="flex items-center justify-between gap-2 text-xs">
+                      <span className={`font-mono ${removing ? "text-on-surface-variant line-through" : "text-on-surface"}`}>{tray.barcode}</span>
+                      <button type="button" onClick={() => setPendingTrayRemovals((current) =>
+                        removing ? current.filter((item) => item.id !== tray.id) : [...current, tray]
+                      )} className={`font-semibold ${removing ? "text-primary" : "text-error"}`}>
+                        {removing ? "Keep" : "Remove"}
+                      </button>
+                    </li>
+                  );
+                })}
+                {!scannedCrateTrays.length && <li className="text-xs text-on-surface-variant">No trays currently assigned.</li>}
+              </ul>
+            </div>
+            <div className="rounded-lg border border-outline-variant/50 p-3">
+              <h4 className="text-sm font-semibold text-on-surface">Pending additions · {pendingTrayAdds.length}</h4>
+              <ul className="mt-2 max-h-48 space-y-2 overflow-y-auto">
+                {pendingTrayAdds.map((tray) => (
+                  <li key={tray.id} className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-mono text-on-surface">{tray.barcode}</span>
+                    <button type="button" onClick={() => setPendingTrayAdds((current) => current.filter((item) => item.id !== tray.id))}
+                      className="font-semibold text-error">Remove from pending</button>
+                  </li>
+                ))}
+                {!pendingTrayAdds.length && <li className="text-xs text-on-surface-variant">Scan a tray QR/barcode to add it.</li>}
+              </ul>
+            </div>
+          </div>
+
+          <form onSubmit={saveCrateContents} className="mt-4 space-y-3">
+            <label className="block text-xs font-semibold text-on-surface-variant">
+              Reason for crate contents change
+              <input required minLength={5} value={crateChangeReason}
+                onChange={(event) => setCrateChangeReason(event.target.value)}
+                placeholder="At least 5 characters"
+                className="mt-1 min-h-10 w-full rounded-lg border border-outline-variant bg-surface px-3 text-sm text-on-surface" />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={closeCrateEditor} disabled={crateModalBusy}
+                className="min-h-10 rounded-lg border border-outline-variant px-4 text-sm font-semibold text-on-surface disabled:opacity-50">Cancel</button>
+              <button type="submit"
+                disabled={crateModalBusy || crateChangeReason.trim().length < 5 || (!pendingTrayAdds.length && !pendingTrayRemovals.length)}
+                className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-50">
+                {crateModalBusy ? "Saving..." : "Submit crate changes"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+      {crateMoveOpen && scannedCrate && (
+        <Modal
+          isOpen
+          onClose={() => {
+            if (!crateMoveBusy) setCrateMoveOpen(false);
+          }}
+          title={`Move ${scannedCrate.code}`}
+          subtitle="Place this pallet in an active rack row."
+          maxWidth="md"
+        >
+          <form onSubmit={moveScannedCrate} className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-lg bg-surface-container-low p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Trays inside</p>
+                <p className="mt-1 text-lg font-bold text-on-surface">{scannedCrateTrays.length}</p>
+              </div>
+              <div className="rounded-lg bg-surface-container-low p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Total product quantity</p>
+                <p className="mt-1 text-lg font-bold text-on-surface">{scannedCrateProductQuantity}</p>
+              </div>
+            </div>
+            {!scannedCrateTrays.length && (
+              <p role="alert" className="rounded-lg bg-error-container/40 p-3 text-sm text-on-error-container">
+                Add at least one tray to this pallet before placing it in a rack.
+              </p>
+            )}
+            <label className="block text-xs font-semibold text-on-surface-variant">
+              Cold room / rack / row
+              <select
+                required
+                value={crateDestinationRowId}
+                onChange={(event) => setCrateDestinationRowId(event.target.value)}
+                className="mt-1 min-h-10 w-full rounded-lg border border-outline-variant bg-surface px-3 text-sm text-on-surface"
+              >
+                <option value="">Select a rack row</option>
+                {crateRowOptions.map(({ row, rack, location }) => (
+                  <option key={row.id} value={row.id}>{location.name} / {rack.code} / Row {row.rowNumber}</option>
+                ))}
+              </select>
+            </label>
+            {!crateRowOptions.length && <p className="text-xs text-error">No active rack rows are available. Create a rack and its rows first.</p>}
+            <label className="block text-xs font-semibold text-on-surface-variant">
+              Movement reason
+              <textarea
+                required
+                minLength={5}
+                rows={2}
+                value={crateMoveReason}
+                onChange={(event) => setCrateMoveReason(event.target.value)}
+                placeholder="At least 5 characters"
+                className="mt-1 w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm text-on-surface"
+              />
+            </label>
+            {crateMoveError && <p role="alert" className="rounded-lg bg-error-container/40 p-3 text-sm text-on-error-container">{crateMoveError}</p>}
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setCrateMoveOpen(false)} disabled={crateMoveBusy}
+                className="min-h-10 rounded-lg border border-outline-variant px-4 text-sm font-semibold text-on-surface disabled:opacity-50">
+                Cancel
+              </button>
+              <button type="submit"
+                disabled={crateMoveBusy || !scannedCrateTrays.length || !crateDestinationRowId || crateMoveReason.trim().length < 5}
+                className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-50">
+                {crateMoveBusy ? "Moving pallet..." : "Move into rack row"}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
     </section>
   );

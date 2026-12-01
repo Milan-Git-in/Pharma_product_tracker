@@ -19,6 +19,7 @@ import { getTerm } from "@/config/terms";
 import { fmtDateTime, fmtDuration } from "@/services/format";
 import { User } from "@/domain/types";
 import { parseBatchUnitCount } from "@/domain/barcode";
+import { calculateCrateOccupancy } from "@/domain/storage";
 
 export interface TestResult {
   name: string;
@@ -51,6 +52,14 @@ export async function runDomainSelfTests(): Promise<TestResult[]> {
       });
     }
   };
+
+  await runTest("Storage", "Room occupancy compares current crates with the historical peak", () => {
+    const atPeak = calculateCrateOccupancy(1, 1);
+    const belowPeak = calculateCrateOccupancy(1, 2);
+    if (atPeak.percent !== 100 || belowPeak.percent !== 50 || belowPeak.peakCrates !== 2) {
+      throw new Error("Room occupancy did not reflect the current count against its recorded peak.");
+    }
+  });
 
   await runTest("Barcode", "Parses only explicit whole-unit batch quantities", () => {
     if (parseBatchUnitCount("12,000 vials") !== 12000) {
@@ -527,6 +536,19 @@ export async function runDomainSelfTests(): Promise<TestResult[]> {
     }
     if (res.data.entity?.code !== "PL-26-000101") {
       throw new Error(`Expected code PL-26-000101, got ${res.data.entity?.code}`);
+    }
+  });
+
+  await runTest("Storage", "Room barcode lookup returns nested rack and occupancy data", async () => {
+    const { mockApi } = await import("@/api");
+    const res = await mockApi.resolveBarcode("CR-01");
+    const room = res.data?.entity;
+    if (!res.ok || !res.data?.found || res.data.entityType !== "LOCATION") {
+      throw new Error(`Room lookup failed: ${res.error?.message || "CR-01 was not found."}`);
+    }
+    if (!Array.isArray(room?.racks) || typeof room.occupancy?.currentCrates !== "number" ||
+      typeof room.occupancy?.peakCrates !== "number" || typeof room.occupancy?.percent !== "number") {
+      throw new Error("Room lookup did not return nested racks and occupancy metrics.");
     }
   });
 

@@ -45,10 +45,12 @@ export type LocationType = "COLD_ROOM" | "AREA";
 export interface Location {
   id: string;
   code: string;
+  barcode?: string;
   name: string;
   type: LocationType;
   departmentId?: string;
   active: boolean;
+  peakCrateCount?: number;
 }
 
 export interface Rack {
@@ -56,6 +58,25 @@ export interface Rack {
   code: string;
   barcode: string;
   coldRoomId: string;
+  rowCount?: number;
+  active: boolean;
+}
+
+export interface RackRow {
+  id: string;
+  rackId: string;
+  rowNumber: number;
+  code: string;
+  barcode: string;
+  active: boolean;
+}
+
+export interface StorageCrate {
+  id: string;
+  code: string;
+  barcode: string;
+  rowId?: string;
+  locationId?: string;
   active: boolean;
 }
 
@@ -80,6 +101,11 @@ export interface ProductTray {
   binderId: string;
   trayNumber: number;
   barcode: string;
+  quantity?: number;
+  creationDate?: string;
+  expirationDate?: string;
+  inspectionStatus?: "INSPECTED" | "UNINSPECTED";
+  crateId?: string;
   stageId: string;
   locationId?: string;
   equipmentId?: string;
@@ -87,6 +113,33 @@ export interface ProductTray {
   updatedAt: string;
   version: number;
   locked: boolean;
+}
+
+export interface ColdRoomCrateDetail {
+  crate: StorageCrate;
+  trays: ProductTray[];
+}
+
+export interface ColdRoomRowDetail {
+  row: RackRow;
+  crates: ColdRoomCrateDetail[];
+}
+
+export interface ColdRoomRackDetail {
+  rack: Rack;
+  rows: ColdRoomRowDetail[];
+}
+
+export interface CrateOccupancy {
+  currentCrates: number;
+  peakCrates: number;
+  percent: number;
+}
+
+export interface ColdRoomDetails extends Location {
+  occupancy: CrateOccupancy;
+  racks: ColdRoomRackDetail[];
+  looseCrates: ColdRoomCrateDetail[];
 }
 
 export interface Binder {
@@ -98,6 +151,7 @@ export interface Binder {
   batchNo: string;
   batchSize?: string;
   trayCount?: number;
+  issuedTrayCount?: number;
   barcode?: string;
   unitBarcodes?: string[];
   stageSummary?: string;

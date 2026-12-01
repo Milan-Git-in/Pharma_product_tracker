@@ -24,6 +24,9 @@ import {
   Department,
   Location,
   Rack,
+  RackRow,
+  StorageCrate,
+  ColdRoomDetails,
   Pallet,
   Equipment,
   NewBinderData,
@@ -46,6 +49,7 @@ import {
   MAX_TRAYS_PER_BATCH,
   previewNextBarcodes,
 } from "@/domain/barcode";
+import { calculateCrateOccupancy, getProductIdentityKey } from "@/domain/storage";
 
 // Entity Repositories
 const userRepo = new EntityRepository<User>("users");
@@ -56,6 +60,8 @@ const eventRepo = new EntityRepository<MovementEvent>("movement_events");
 const deptRepo = new EntityRepository<Department>("departments");
 const locRepo = new EntityRepository<Location>("locations");
 const rackRepo = new EntityRepository<Rack>("racks");
+const rackRowRepo = new EntityRepository<RackRow>("rack_rows");
+const crateRepo = new EntityRepository<StorageCrate>("storage_crates");
 const palletRepo = new EntityRepository<Pallet>("pallets");
 
 async function getEquipmentCatalog(): Promise<Equipment[]> {
@@ -63,9 +69,82 @@ async function getEquipmentCatalog(): Promise<Equipment[]> {
   return equipment || [];
 }
 
+function validDateOnly(value: string): boolean {
+  const parsed = Date.parse(`${value}T00:00:00.000Z`);
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(parsed) &&
+    new Date(parsed).toISOString().slice(0, 10) === value;
+}
+
+function getCrateLocationId(crate: StorageCrate, rows: RackRow[], racks: Rack[]): string | undefined {
+  const row = rows.find((item) => item.id === crate.rowId);
+  const rack = racks.find((item) => item.id === row?.rackId);
+  return rack?.coldRoomId || crate.locationId;
+}
+
+async function updateRoomCratePeaks(
+  locations: Location[],
+  cratesBefore: StorageCrate[],
+  cratesAfter: StorageCrate[],
+  racksBefore: Rack[],
+  racksAfter: Rack[],
+  rows: RackRow[],
+  affectedRoomIds: Set<string>
+): Promise<void> {
+  if (!affectedRoomIds.size) return;
+  let changed = false;
+  const updatedLocations = locations.map((location) => {
+    if (location.type !== "COLD_ROOM" || !affectedRoomIds.has(location.id)) return location;
+    const beforeCount = cratesBefore.filter(
+      (crate) => crate.active && getCrateLocationId(crate, rows, racksBefore) === location.id
+    ).length;
+    const afterCount = cratesAfter.filter(
+      (crate) => crate.active && getCrateLocationId(crate, rows, racksAfter) === location.id
+    ).length;
+    const peakCrateCount = Math.max(location.peakCrateCount || 0, beforeCount, afterCount);
+    if (peakCrateCount === location.peakCrateCount) return location;
+    changed = true;
+    return { ...location, peakCrateCount };
+  });
+  if (changed) await locRepo.saveAll(updatedLocations);
+}
+
+function buildColdRoomDetails(
+  room: Location,
+  racks: Rack[],
+  rows: RackRow[],
+  crates: StorageCrate[],
+  trays: ProductTray[]
+): ColdRoomDetails {
+  const roomRacks = racks.filter((rack) => rack.active && rack.coldRoomId === room.id);
+  const roomRows = rows.filter((row) => row.active && roomRacks.some((rack) => rack.id === row.rackId));
+  const roomCrates = crates.filter(
+    (crate) => crate.active && getCrateLocationId(crate, rows, racks) === room.id
+  );
+  const currentCrates = roomCrates.length;
+  const occupancy = calculateCrateOccupancy(currentCrates, room.peakCrateCount || 0);
+  const crateDetails = (crate: StorageCrate) => ({
+    crate,
+    trays: trays.filter((tray) => tray.crateId === crate.id),
+  });
+
+  return {
+    ...room,
+    occupancy,
+    racks: roomRacks.map((rack) => ({
+      rack,
+      rows: roomRows.filter((row) => row.rackId === rack.id).map((row) => ({
+        row,
+        crates: roomCrates.filter((crate) => crate.rowId === row.id).map(crateDetails),
+      })),
+    })),
+    looseCrates: roomCrates.filter((crate) => !crate.rowId).map(crateDetails),
+  };
+}
+
 function addTrayStageSummary(binder: Binder, trays: ProductTray[], stages: WorkflowStage[]): Binder {
   const binderTrays = trays.filter((tray) => tray.binderId === binder.id);
-  if (!binderTrays.length) return binder;
+  if (!binderTrays.length) return { ...binder, issuedTrayCount: 0 };
 
   const counts = new Map<string, number>();
   binderTrays.forEach((tray) => counts.set(tray.stageId, (counts.get(tray.stageId) || 0) + 1));
@@ -76,7 +155,7 @@ function addTrayStageSummary(binder: Binder, trays: ProductTray[], stages: Workf
     })
     .join(" · ");
 
-  return { ...binder, stageSummary: summary };
+  return { ...binder, stageSummary: summary, issuedTrayCount: binderTrays.length };
 }
 
 export const mockApi = {
@@ -269,7 +348,7 @@ export const mockApi = {
         throw { code: "VALIDATION_ERROR", message: "Creation remarks must contain at least 5 characters." };
       }
 
-      const [binders, storedTrays, departments, locations, equipment, racks, pallets, stages] = await Promise.all([
+      const [binders, storedTrays, departments, locations, equipment, racks, pallets, rows, crates, stages] = await Promise.all([
         binderRepo.getAll(),
         trayRepo.getAll(),
         deptRepo.getAll(),
@@ -277,6 +356,8 @@ export const mockApi = {
         getEquipmentCatalog(),
         rackRepo.getAll(),
         palletRepo.getAll(),
+        rackRowRepo.getAll(),
+        crateRepo.getAll(),
         Storage.getItem<WorkflowStage[]>("workflow_stages", []),
       ]);
       const normalizedLot = payload.lotNo.trim().toLowerCase();
@@ -324,7 +405,20 @@ export const mockApi = {
         existingCodes.add(pallet.code);
         existingCodes.add(pallet.barcode);
       });
-      locations.forEach((item) => existingCodes.add(item.code));
+      rows.forEach((row) => {
+        existingCodes.add(row.id);
+        existingCodes.add(row.code);
+        existingCodes.add(row.barcode);
+      });
+      crates.forEach((crate) => {
+        existingCodes.add(crate.id);
+        existingCodes.add(crate.code);
+        existingCodes.add(crate.barcode);
+      });
+      locations.forEach((item) => {
+        existingCodes.add(item.code);
+        if (item.barcode) existingCodes.add(item.barcode);
+      });
       const counters = (await Storage.getItem<Record<string, number>>("barcode_seq_counters", {
         RACK: 6,
         PALLET: 112,
@@ -334,7 +428,7 @@ export const mockApi = {
       const id = `bnd-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const generated = generateUniqueBarcodeBatch(
         format,
-        payload.trayCount + 1,
+        1,
         (counters.BINDER || 0) + 1,
         existingCodes
       );
@@ -361,19 +455,6 @@ export const mockApi = {
         version: 1,
         locked: false,
       };
-      const trays: ProductTray[] = Array.from({ length: payload.trayCount }, (_, index) => ({
-        id: `${id}-tray-${String(index + 1).padStart(4, "0")}`,
-        binderId: id,
-        trayNumber: index + 1,
-        barcode: generated.barcodes[index + 1],
-        stageId: initialStage.id,
-        locationId: location.id,
-        equipmentId: selectedEquipment.id,
-        createdAt: at,
-        updatedAt: at,
-        version: 1,
-        locked: false,
-      }));
       const initialEvents: MovementEvent[] = [
         {
           id: `${id}-received`,
@@ -402,24 +483,9 @@ export const mockApi = {
           by: actingUser.userId,
         },
       ];
-      const trayInitialEvents: MovementEvent[] = trays.map((tray) => ({
-        id: `${tray.id}-stage-enter`,
-        binderId: id,
-        trayId: tray.id,
-        type: "STAGE_ENTER",
-        stageId: initialStage.id,
-        to: initialStage.name,
-        locationId: location.id,
-        locationName: location.name,
-        equipmentId: selectedEquipment.id,
-        remarks: payload.remarks.trim(),
-        at,
-        by: actingUser.userId,
-      }));
       const allEvents = await eventRepo.getAll();
       await binderRepo.add(binder);
-      await trayRepo.saveAll([...storedTrays, ...trays]);
-      await eventRepo.saveAll([...allEvents, ...initialEvents, ...trayInitialEvents]);
+      await eventRepo.saveAll([...allEvents, ...initialEvents]);
       counters.BINDER = generated.finalSeq - 1;
       await Storage.setItem("barcode_seq_counters", counters);
       await AuditService.appendEntry({
@@ -482,6 +548,480 @@ export const mockApi = {
           .sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
         stages: (stages || []).sort((a, b) => a.order - b.order),
         actors: users.map(({ userId, fullName }) => ({ userId, fullName })),
+      };
+    });
+  },
+
+  async updateTrayStorage(
+    id: string,
+    updates: Pick<ProductTray, "quantity" | "creationDate" | "expirationDate" | "inspectionStatus" | "crateId">,
+    actingUser: User,
+    reason: string
+  ): Promise<ApiResponse<{ tray: ProductTray }>> {
+    return Api.call(async () => {
+      if (!can(actingUser, "binder.edit") && !can(actingUser, "barcode.manage")) {
+        throw { code: "FORBIDDEN", message: "You do not have permission to update tray details." };
+      }
+      if (!reason || reason.trim().length < 5) {
+        throw { code: "VALIDATION_ERROR", message: "A reason of at least 5 characters is required." };
+      }
+      if (!Number.isSafeInteger(updates.quantity) || (updates.quantity ?? -1) < 0) {
+        throw { code: "INVALID_QUANTITY", message: "Tray quantity must be a whole number greater than or equal to zero." };
+      }
+      if (!updates.creationDate || !validDateOnly(updates.creationDate)) {
+        throw { code: "INVALID_DATE", message: "A valid tray creation date is required." };
+      }
+      if (updates.expirationDate && !validDateOnly(updates.expirationDate)) {
+        throw { code: "INVALID_DATE", message: "Enter a valid expiration date." };
+      }
+      if (updates.expirationDate && updates.expirationDate < updates.creationDate) {
+        throw { code: "INVALID_DATE", message: "Expiration date cannot be before the tray creation date." };
+      }
+      if (updates.inspectionStatus !== "INSPECTED" && updates.inspectionStatus !== "UNINSPECTED") {
+        throw { code: "INVALID_INSPECTION_STATUS", message: "Select Inspected or Uninspected." };
+      }
+      const tray = await trayRepo.getById(id);
+      if (!tray) throw { code: "NOT_FOUND", message: "Tray not found." };
+      if (updates.crateId && updates.crateId !== tray.crateId) {
+        const [crate, allTrays, binders] = await Promise.all([
+          crateRepo.getById(updates.crateId),
+          trayRepo.getAll(),
+          binderRepo.getAll(),
+        ]);
+        if (!crate?.active) throw { code: "INVALID_CRATE", message: "Select an active crate." };
+        const binderById = new Map(binders.map((item) => [item.id, item]));
+        const crateTrays = allTrays.filter(
+          (item) => item.crateId === updates.crateId && item.id !== tray.id
+        );
+        const candidateTrays = [...crateTrays, tray];
+        const productKeys = candidateTrays.map((item) => getProductIdentityKey(binderById.get(item.binderId)));
+        if (productKeys.some((key) => !key)) {
+          throw { code: "TRAY_PRODUCT_NOT_FOUND", message: "A tray's product could not be verified; pallet contents were not changed." };
+        }
+        if (new Set(productKeys).size > 1) {
+          throw { code: "MIXED_PRODUCT_CRATE", message: "A pallet can contain trays from only one product. Remove or move the other product's trays first." };
+        }
+      }
+      const updatedTray = { ...tray, ...updates, updatedAt: TimeService.now(), version: tray.version + 1 };
+      await trayRepo.update(id, updatedTray);
+      await AuditService.appendEntry({
+        userId: actingUser.userId,
+        fullName: actingUser.fullName,
+        action: "TRAY_DETAILS_UPDATED",
+        entityType: "TRAY",
+        entityId: tray.id,
+        oldValue: tray,
+        newValue: updatedTray,
+        reason: reason.trim(),
+        product: (await binderRepo.getById(tray.binderId))?.productName,
+      });
+      return { tray: updatedTray };
+    });
+  },
+
+  async getStorageHierarchy(): Promise<ApiResponse<{
+    coldRooms: Location[];
+    locations: Location[];
+    racks: Rack[];
+    rows: RackRow[];
+    crates: StorageCrate[];
+    trays: ProductTray[];
+    binders: Binder[];
+  }>> {
+    return Api.call(async () => {
+      const [locations, racks, rows, crates, trays, binders] = await Promise.all([
+        locRepo.getAll(),
+        rackRepo.getAll(),
+        rackRowRepo.getAll(),
+        crateRepo.getAll(),
+        trayRepo.getAll(),
+        binderRepo.getAll(),
+      ]);
+      return {
+        coldRooms: locations.filter((location) => location.type === "COLD_ROOM"),
+        locations,
+        racks,
+        rows,
+        crates,
+        trays,
+        binders,
+      };
+    });
+  },
+
+  async createStorageRack(
+    payload: { code: string; coldRoomId: string; rowCount: number },
+    actingUser: User,
+    reason: string
+  ): Promise<ApiResponse<{ rack: Rack; rows: RackRow[] }>> {
+    return Api.call(async () => {
+      if (!can(actingUser, "master.manage")) {
+        throw { code: "FORBIDDEN", message: "master.manage permission is required to create racks." };
+      }
+      if (!reason || reason.trim().length < 5) {
+        throw { code: "VALIDATION_ERROR", message: "A reason of at least 5 characters is required." };
+      }
+      const code = payload.code.trim().toUpperCase();
+      if (!code) throw { code: "VALIDATION_ERROR", message: "Rack code is required." };
+      if (!Number.isSafeInteger(payload.rowCount) || payload.rowCount < 1 || payload.rowCount > 100) {
+        throw { code: "INVALID_ROW_COUNT", message: "Rack row count must be between 1 and 100." };
+      }
+      const [coldRooms, racks, existingRows, crates, trays, binders, pallets] = await Promise.all([
+        locRepo.getAll(),
+        rackRepo.getAll(),
+        rackRowRepo.getAll(),
+        crateRepo.getAll(),
+        trayRepo.getAll(),
+        binderRepo.getAll(),
+        palletRepo.getAll(),
+      ]);
+      const room = coldRooms.find((location) => location.id === payload.coldRoomId && location.type === "COLD_ROOM" && location.active);
+      if (!room) throw { code: "INVALID_COLD_ROOM", message: "Select an active cold room." };
+      if (racks.some((rack) => rack.code.toLowerCase() === code.toLowerCase())) {
+        throw { code: "DUPLICATE_CODE", message: `Rack code ${code} already exists.` };
+      }
+      const rackId = `rack-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const rack: Rack = { id: rackId, code, barcode: `RACK-${code}`, coldRoomId: room.id, rowCount: payload.rowCount, active: true };
+      const rowBarcodes = Array.from({ length: payload.rowCount }, (_, index) =>
+        `ROW-${code}-ROW-${String(index + 1).padStart(2, "0")}`
+      );
+      const existingBarcodes = [
+        ...racks.map((item) => item.barcode),
+        ...existingRows.map((item) => item.barcode),
+        ...crates.map((item) => item.barcode),
+        ...trays.map((item) => item.barcode),
+        ...binders.flatMap((item) => [item.barcode, ...(item.unitBarcodes || [])]),
+        ...pallets.map((item) => item.barcode),
+        ...coldRooms.flatMap((item) => [item.barcode, item.code]),
+      ].filter((value): value is string => Boolean(value)).map((value) => value.toLowerCase());
+      if ([rack.barcode, ...rowBarcodes].some((barcode) => existingBarcodes.includes(barcode.toLowerCase()))) {
+        throw { code: "DUPLICATE_BARCODE", message: "Generated rack barcode is already in use." };
+      }
+      const rows: RackRow[] = Array.from({ length: payload.rowCount }, (_, index) => {
+        const rowNumber = index + 1;
+        const rowCode = `${code}-ROW-${String(rowNumber).padStart(2, "0")}`;
+        return {
+          id: `${rackId}-row-${rowNumber}`,
+          rackId,
+          rowNumber,
+          code: rowCode,
+          barcode: `ROW-${rowCode}`,
+          active: true,
+        };
+      });
+      await rackRepo.add(rack);
+      await rackRowRepo.saveAll([...existingRows, ...rows]);
+      await AuditService.appendEntry({
+        userId: actingUser.userId,
+        fullName: actingUser.fullName,
+        action: "STORAGE_RACK_CREATED",
+        entityType: "RACK",
+        entityId: rack.id,
+        newValue: { rack, rows },
+        reason: reason.trim(),
+      });
+      return { rack, rows };
+    });
+  },
+
+  async createStorageCrate(
+    payload: { code: string },
+    actingUser: User,
+    reason: string
+  ): Promise<ApiResponse<{ crate: StorageCrate }>> {
+    return Api.call(async () => {
+      if (!can(actingUser, "master.manage")) {
+        throw { code: "FORBIDDEN", message: "master.manage is required to create crate barcodes." };
+      }
+      if (!reason || reason.trim().length < 5) {
+        throw { code: "VALIDATION_ERROR", message: "A reason of at least 5 characters is required." };
+      }
+      const code = payload.code.trim().toUpperCase();
+      if (!code) throw { code: "VALIDATION_ERROR", message: "Crate code is required." };
+      const [crates, racks, rows, trays, binders, pallets, locations] = await Promise.all([
+        crateRepo.getAll(),
+        rackRepo.getAll(),
+        rackRowRepo.getAll(),
+        trayRepo.getAll(),
+        binderRepo.getAll(),
+        palletRepo.getAll(),
+        locRepo.getAll(),
+      ]);
+      if (crates.some((crate) => crate.code.toLowerCase() === code.toLowerCase())) {
+        throw { code: "DUPLICATE_CODE", message: `Crate code ${code} already exists.` };
+      }
+      const crate: StorageCrate = {
+        id: `crate-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        code,
+        barcode: `CRATE-${code}`,
+        active: true,
+      };
+      const existingBarcodes = [
+        ...crates.map((item) => item.barcode),
+        ...racks.map((item) => item.barcode),
+        ...rows.map((item) => item.barcode),
+        ...trays.map((item) => item.barcode),
+        ...binders.flatMap((item) => [item.barcode, ...(item.unitBarcodes || [])]),
+        ...pallets.map((item) => item.barcode),
+        ...locations.flatMap((item) => [item.barcode, item.code]),
+      ].filter((value): value is string => Boolean(value)).map((value) => value.toLowerCase());
+      if (existingBarcodes.includes(crate.barcode.toLowerCase())) {
+        throw { code: "DUPLICATE_BARCODE", message: "Crate barcode is already in use." };
+      }
+      await crateRepo.add(crate);
+      await AuditService.appendEntry({
+        userId: actingUser.userId,
+        fullName: actingUser.fullName,
+        action: "STORAGE_CRATE_CREATED",
+        entityType: "CRATE",
+        entityId: crate.id,
+        newValue: crate,
+        reason: reason.trim(),
+      });
+      return { crate };
+    });
+  },
+
+  async moveStorageCrate(
+    crateId: string,
+    destination: { rowId?: string; locationId?: string },
+    actingUser: User,
+    reason: string
+  ): Promise<ApiResponse<{ crate: StorageCrate }>> {
+    return Api.call(async () => {
+      if (!can(actingUser, "movement.perform") && !can(actingUser, "master.manage")) {
+        throw { code: "FORBIDDEN", message: "movement.perform permission is required to move a crate." };
+      }
+      if (!reason || reason.trim().length < 5) {
+        throw { code: "VALIDATION_ERROR", message: "A reason of at least 5 characters is required." };
+      }
+      const [crate, rows, racks, locations, allTrays, allEvents, allCrates] = await Promise.all([
+        crateRepo.getById(crateId),
+        rackRowRepo.getAll(),
+        rackRepo.getAll(),
+        locRepo.getAll(),
+        trayRepo.getAll(),
+        eventRepo.getAll(),
+        crateRepo.getAll(),
+      ]);
+      if (!crate?.active) throw { code: "NOT_FOUND", message: "Active crate not found." };
+      if (!allTrays.some((tray) => tray.crateId === crateId)) {
+        throw { code: "EMPTY_CRATE", message: "Add at least one tray to this crate before moving it." };
+      }
+      if (Boolean(destination.rowId) === Boolean(destination.locationId)) {
+        throw { code: "INVALID_DESTINATION", message: "Select one rack row or one location as the crate destination." };
+      }
+      const targetRow = rows.find((row) => row.id === destination.rowId && row.active);
+      if (destination.rowId && !targetRow) {
+        throw { code: "INVALID_ROW", message: "Select an active rack row." };
+      }
+      let targetLocation = locations.find((location) => location.id === destination.locationId && location.active);
+      if (destination.locationId && !targetLocation) {
+        throw { code: "INVALID_LOCATION", message: "Select an active location." };
+      }
+      if (targetRow) {
+        const targetRack = racks.find((rack) => rack.id === targetRow.rackId && rack.active);
+        targetLocation = locations.find((location) => location.id === targetRack?.coldRoomId && location.active);
+        if (!targetRack || !targetLocation) {
+          throw { code: "INVALID_ROW", message: "The selected row must belong to an active rack in an active cold room." };
+        }
+      }
+      if (targetRow?.id === crate.rowId && targetLocation?.id === crate.locationId) {
+        throw { code: "UNCHANGED_LOCATION", message: "Select a different crate destination." };
+      }
+      const oldRow = rows.find((row) => row.id === crate.rowId);
+      const oldRack = racks.find((rack) => rack.id === oldRow?.rackId);
+      const oldLocation = locations.find((location) => location.id === (oldRack?.coldRoomId || crate.locationId));
+      const newRack = racks.find((rack) => rack.id === targetRow?.rackId);
+      const position = (row: RackRow | undefined, rack: Rack | undefined, location: Location | undefined) =>
+        row && rack ? `${location?.name || "Cold Room"} / ${rack.code} / Row ${row.rowNumber}` : location?.name || "Unplaced";
+      const oldPosition = position(oldRow, oldRack, oldLocation);
+      const newPosition = position(targetRow, newRack, targetLocation);
+      const updated = { ...crate, rowId: targetRow?.id, locationId: targetLocation?.id };
+      await crateRepo.update(crateId, updated);
+      const affectedRoomIds = new Set(
+        [oldLocation, targetLocation]
+          .filter((location): location is Location => location?.type === "COLD_ROOM")
+          .map((location) => location.id)
+      );
+      await updateRoomCratePeaks(
+        locations,
+        allCrates,
+        allCrates.map((item) => item.id === crateId ? updated : item),
+        racks,
+        racks,
+        rows,
+        affectedRoomIds
+      );
+      const at = TimeService.now();
+      const containedTrays = allTrays.filter((tray) => tray.crateId === crateId);
+      const movedTrays = containedTrays.map((tray) => ({
+        ...tray,
+        locationId: targetLocation?.id,
+        equipmentId: undefined,
+        updatedAt: at,
+        version: tray.version + 1,
+      }));
+      const movedEvents: MovementEvent[] = containedTrays.map((tray, index) => ({
+        id: `${tray.id}-crate-transfer-${Date.now()}-${index}`,
+        binderId: tray.binderId,
+        trayId: tray.id,
+        type: "TRANSFER",
+        stageId: tray.stageId,
+        from: oldPosition,
+        to: newPosition,
+        locationId: targetLocation?.id,
+        locationName: targetLocation?.name,
+        remarks: reason.trim(),
+        at,
+        by: actingUser.userId,
+      }));
+      if (movedTrays.length) {
+        await trayRepo.saveAll(allTrays.map((tray) => movedTrays.find((moved) => moved.id === tray.id) || tray));
+        await eventRepo.saveAll([...allEvents, ...movedEvents]);
+      }
+      await AuditService.appendEntry({
+        userId: actingUser.userId,
+        fullName: actingUser.fullName,
+        action: "STORAGE_CRATE_MOVED",
+        entityType: "CRATE",
+        entityId: crateId,
+        oldValue: oldPosition,
+        newValue: newPosition,
+        reason: reason.trim(),
+      });
+      return { crate: updated };
+    });
+  },
+
+  async updateStorageCrateContents(
+    crateId: string,
+    changes: { addTrayIds: string[]; removeTrayIds: string[] },
+    actingUser: User,
+    reason: string
+  ): Promise<ApiResponse<{ added: ProductTray[]; removed: ProductTray[] }>> {
+    return Api.call(async () => {
+      if (!can(actingUser, "movement.perform") && !can(actingUser, "master.manage")) {
+        throw { code: "FORBIDDEN", message: "movement.perform permission is required to change crate contents." };
+      }
+      if (!reason || reason.trim().length < 5) {
+        throw { code: "VALIDATION_ERROR", message: "A reason of at least 5 characters is required." };
+      }
+      const addIds = new Set(changes.addTrayIds);
+      const removeIds = new Set(changes.removeTrayIds);
+      const addIdList = Array.from(addIds);
+      const removeIdList = Array.from(removeIds);
+      if (addIds.size !== changes.addTrayIds.length || removeIds.size !== changes.removeTrayIds.length) {
+        throw { code: "DUPLICATE_TRAY", message: "A tray can only be listed once in a crate update." };
+      }
+      if (addIds.size === 0 && removeIds.size === 0) {
+        throw { code: "EMPTY_CRATE_UPDATE", message: "Scan trays to add or select trays to remove before submitting." };
+      }
+      if (addIdList.some((id) => removeIds.has(id))) {
+        throw { code: "CONFLICTING_CRATE_UPDATE", message: "The same tray cannot be added and removed in one update." };
+      }
+
+      const [crate, crates, rows, racks, locations, allTrays, allEvents, binders] = await Promise.all([
+        crateRepo.getById(crateId),
+        crateRepo.getAll(),
+        rackRowRepo.getAll(),
+        rackRepo.getAll(),
+        locRepo.getAll(),
+        trayRepo.getAll(),
+        eventRepo.getAll(),
+        binderRepo.getAll(),
+      ]);
+      if (!crate?.active) throw { code: "NOT_FOUND", message: "Active crate not found." };
+      const trayById = new Map(allTrays.map((tray) => [tray.id, tray]));
+      const additions = addIdList.map((id) => trayById.get(id));
+      const removals = removeIdList.map((id) => trayById.get(id));
+      if (additions.some((tray) => !tray) || removals.some((tray) => !tray)) {
+        throw { code: "TRAY_NOT_FOUND", message: "One or more selected tray barcodes are not registered." };
+      }
+      const validAdditions = additions.filter((tray): tray is ProductTray => Boolean(tray));
+      if (additions.some((tray) => tray?.crateId === crateId)) {
+        throw { code: "TRAY_ALREADY_IN_CRATE", message: "A selected tray is already in this crate." };
+      }
+      if (removals.some((tray) => tray?.crateId !== crateId)) {
+        throw { code: "TRAY_NOT_IN_CRATE", message: "A selected tray is no longer in this crate." };
+      }
+      const binderById = new Map(binders.map((item) => [item.id, item]));
+      const finalCrateTrays = [
+        ...allTrays.filter((tray) => tray.crateId === crateId && !removeIds.has(tray.id)),
+        ...validAdditions,
+      ];
+      const productKeys = finalCrateTrays.map((tray) => getProductIdentityKey(binderById.get(tray.binderId)));
+      if (productKeys.some((key) => !key)) {
+        throw { code: "TRAY_PRODUCT_NOT_FOUND", message: "A tray's product could not be verified; pallet contents were not changed." };
+      }
+      if (new Set(productKeys).size > 1) {
+        throw { code: "MIXED_PRODUCT_CRATE", message: "A pallet can contain trays from only one product. Remove or move the other product's trays first." };
+      }
+
+      const crateRow = rows.find((row) => row.id === crate.rowId && row.active);
+      const crateRack = racks.find((rack) => rack.id === crateRow?.rackId && rack.active);
+      const crateLocation = locations.find((location) =>
+        location.id === (crateRack?.coldRoomId || crate.locationId) && location.active
+      );
+      if (crate.rowId && (!crateRow || !crateRack || !crateLocation)) {
+        throw { code: "INVALID_CRATE_LOCATION", message: "Move this crate to a valid row or location before changing its contents." };
+      }
+
+      const at = TimeService.now();
+      const affectedIds = new Set(addIdList.concat(removeIdList));
+      const updatedTrays = allTrays.map((tray) => {
+        if (!affectedIds.has(tray.id)) return tray;
+        const adding = addIds.has(tray.id);
+        return {
+          ...tray,
+          crateId: adding ? crate.id : undefined,
+          locationId: crateLocation?.id,
+          equipmentId: undefined,
+          updatedAt: at,
+          version: tray.version + 1,
+        };
+      });
+      const crateLocationText = crateLocation?.name || "Unplaced";
+      const events: MovementEvent[] = [...additions, ...removals].flatMap((tray, index) => {
+        if (!tray) return [];
+        const adding = addIds.has(tray.id);
+        const oldCrate = crates.find((item) => item.id === tray.crateId);
+        return [{
+          id: `${tray.id}-crate-content-${Date.now()}-${index}`,
+          binderId: tray.binderId,
+          trayId: tray.id,
+          type: "TRANSFER",
+          stageId: tray.stageId,
+          from: adding ? (oldCrate ? `Crate ${oldCrate.code}` : locations.find((item) => item.id === tray.locationId)?.name || "Uncrated") : `Crate ${crate.code}`,
+          to: adding ? `Crate ${crate.code} · ${crateLocationText}` : `Uncrated · ${crateLocationText}`,
+          locationId: crateLocation?.id,
+          locationName: crateLocation?.name,
+          remarks: reason.trim(),
+          at,
+          by: actingUser.userId,
+        }];
+      });
+      await trayRepo.saveAll(updatedTrays);
+      await eventRepo.saveAll([...allEvents, ...events]);
+      await AuditService.appendEntry({
+        userId: actingUser.userId,
+        fullName: actingUser.fullName,
+        action: "STORAGE_CRATE_CONTENTS_UPDATED",
+        entityType: "CRATE",
+        entityId: crateId,
+        oldValue: {
+          added: additions.map((tray) => ({ barcode: tray?.barcode, previousCrateId: tray?.crateId })),
+          removed: removals.map((tray) => ({ barcode: tray?.barcode, crateId: crate.id })),
+        },
+        newValue: {
+          added: additions.map((tray) => ({ barcode: tray?.barcode, crateId: crate.id })),
+          removed: removals.map((tray) => ({ barcode: tray?.barcode, crateId: undefined })),
+        },
+        reason: reason.trim(),
+      });
+      return {
+        added: updatedTrays.filter((tray) => addIds.has(tray.id)),
+        removed: allTrays.filter((tray) => removeIds.has(tray.id)),
       };
     });
   },
@@ -623,7 +1163,8 @@ export const mockApi = {
     actingRole: Role,
     remarks: string,
     locationId: string,
-    equipmentId: string
+    equipmentId: string,
+    confirmedCrateId?: string
   ): Promise<ApiResponse<{ binder: Binder; tray: ProductTray; events: MovementEvent[]; durationMs: number }>> {
     return Api.call(async () => {
       const groups = await groupRepo.getAll();
@@ -652,11 +1193,24 @@ export const mockApi = {
 
       const tray = await trayRepo.getById(trayId);
       if (!tray) throw { code: "NOT_FOUND", message: `Tray ${trayId} was not found.` };
+      if (tray.crateId && confirmedCrateId !== tray.crateId) {
+        throw {
+          code: "CRATE_REMOVAL_CONFIRMATION_REQUIRED",
+          message: "Confirm removal of this tray from its current pallet before moving it to another phase.",
+        };
+      }
+      if (!tray.crateId && confirmedCrateId) {
+        throw { code: "CRATE_STATE_CHANGED", message: "The tray's pallet assignment changed. Scan the tray again before moving it." };
+      }
       const binder = await binderRepo.getById(tray.binderId);
       if (!binder) throw { code: "NOT_FOUND", message: `Batch ${tray.binderId} for this tray was not found.` };
       if (binder.locked || tray.locked) {
         throw { code: "BINDER_LOCKED", message: "This batch or tray is locked and cannot be moved." };
       }
+      const currentCrate = tray.crateId ? await crateRepo.getById(tray.crateId) : undefined;
+      const removedFromCrate = tray.crateId
+        ? currentCrate?.code || tray.crateId
+        : undefined;
 
       const stages = (await Storage.getItem<WorkflowStage[]>("workflow_stages", [])) || [];
       const currentStage = stages.find((stage) => stage.id === tray.stageId);
@@ -692,7 +1246,9 @@ export const mockApi = {
           locationId: location.id,
           locationName: location.name,
           equipmentId: selectedEquipment.id,
-          remarks: remarks.trim(),
+          remarks: removedFromCrate
+            ? `${remarks.trim()} · Removed from pallet ${removedFromCrate} during phase movement.`
+            : remarks.trim(),
           at,
           by: actingUser.userId,
           durationMs,
@@ -708,7 +1264,9 @@ export const mockApi = {
           locationId: location.id,
           locationName: location.name,
           equipmentId: selectedEquipment.id,
-          remarks: remarks.trim(),
+          remarks: removedFromCrate
+            ? `${remarks.trim()} · Removed from pallet ${removedFromCrate} during phase movement.`
+            : remarks.trim(),
           at,
           by: actingUser.userId,
         },
@@ -718,6 +1276,7 @@ export const mockApi = {
         stageId: nextStage.id,
         locationId: location.id,
         equipmentId: selectedEquipment.id,
+        crateId: tray.crateId ? undefined : tray.crateId,
         updatedAt: at,
         version: tray.version + 1,
       };
@@ -744,6 +1303,8 @@ export const mockApi = {
           stageId: currentStage.id,
           locationId: tray.locationId,
           equipmentId: tray.equipmentId,
+          crateId: tray.crateId,
+          crateCode: removedFromCrate,
         },
         newValue: {
           trayNumber: tray.trayNumber,
@@ -751,6 +1312,8 @@ export const mockApi = {
           durationMs,
           locationId: location.id,
           equipmentId: selectedEquipment.id,
+          crateId: undefined,
+          removedFromCrate,
         },
         reason: remarks.trim(),
       });
@@ -780,11 +1343,13 @@ export const mockApi = {
 
       const formats = (await Storage.getItem<BarcodeFormat[]>("barcode_formats", SEED_BARCODE_FORMATS)) || SEED_BARCODE_FORMATS;
       const format = formats.find((item) => item.entity === "BINDER") || SEED_BARCODE_FORMATS.find((item) => item.entity === "BINDER")!;
-      const [binders, racks, pallets, locations] = await Promise.all([
+      const [binders, racks, pallets, locations, rows, crates] = await Promise.all([
         binderRepo.getAll(),
         rackRepo.getAll(),
         palletRepo.getAll(),
         locRepo.getAll(),
+        rackRowRepo.getAll(),
+        crateRepo.getAll(),
       ]);
       const existingCodes = new Set<string>([
         ...binders.flatMap((item) =>
@@ -792,7 +1357,9 @@ export const mockApi = {
             .filter((value): value is string => Boolean(value))),
         ...racks.flatMap((item) => [item.id, item.code, item.barcode]),
         ...pallets.flatMap((item) => [item.id, item.code, item.barcode]),
-        ...locations.map((item) => item.code),
+        ...rows.flatMap((item) => [item.id, item.code, item.barcode]),
+        ...crates.flatMap((item) => [item.id, item.code, item.barcode]),
+        ...locations.flatMap((item) => [item.code, item.barcode].filter((value): value is string => Boolean(value))),
       ]);
       const counters = (await Storage.getItem<Record<string, number>>("barcode_seq_counters", { RACK: 6, PALLET: 112, BINDER: 6 })) || { RACK: 6, PALLET: 112, BINDER: 6 };
       const startSeq = (counters.BINDER || 0) + 1;
@@ -821,7 +1388,8 @@ export const mockApi = {
     id: string,
     trayCount: number,
     actingUser: User,
-    reason: string
+    reason: string,
+    capacity?: number
   ): Promise<ApiResponse<{ binder: Binder; trays: ProductTray[] }>> {
     return Api.call(async () => {
       if (
@@ -845,16 +1413,20 @@ export const mockApi = {
       if (binder.locked) {
         throw { code: "BINDER_LOCKED", message: "This product record is locked and cannot be assigned trays." };
       }
-      if (binder.trayCount !== undefined && binder.trayCount !== trayCount) {
-        throw {
-          code: "TRAY_COUNT_MISMATCH",
-          message: `This batch was recorded with ${binder.trayCount} trays. The tray count cannot be changed after batch creation.`,
-        };
-      }
-
       const currentTrays = await trayRepo.getAll();
-      if (currentTrays.some((tray) => tray.binderId === id)) {
-        throw { code: "TRAYS_ALREADY_ISSUED", message: "Tray labels have already been issued for this batch." };
+      const binderTrays = currentTrays.filter((tray) => tray.binderId === id);
+      const maxTrayCount = binder.trayCount ?? capacity;
+      if (!Number.isSafeInteger(maxTrayCount) || !maxTrayCount || maxTrayCount < 1 || maxTrayCount > MAX_TRAYS_PER_BATCH) {
+        throw { code: "INVALID_TRAY_CAPACITY", message: `Set a maximum tray capacity between 1 and ${MAX_TRAYS_PER_BATCH}.` };
+      }
+      if (binder.trayCount !== undefined && capacity !== undefined && capacity !== binder.trayCount) {
+        throw { code: "TRAY_CAPACITY_FIXED", message: "The maximum tray capacity is fixed after batch creation." };
+      }
+      if (binderTrays.length + trayCount > maxTrayCount) {
+        throw {
+          code: "TRAY_CAPACITY_EXCEEDED",
+          message: `This batch has ${maxTrayCount - binderTrays.length} tray barcode slots remaining.`,
+        };
       }
       const stageList = (await Storage.getItem<WorkflowStage[]>("workflow_stages", [])) || [];
       const currentStage = stageList.find((stage) => stage.id === binder.stageId);
@@ -864,11 +1436,13 @@ export const mockApi = {
 
       const formats = (await Storage.getItem<BarcodeFormat[]>("barcode_formats", SEED_BARCODE_FORMATS)) || SEED_BARCODE_FORMATS;
       const format = formats.find((item) => item.entity === "BINDER") || SEED_BARCODE_FORMATS.find((item) => item.entity === "BINDER")!;
-      const [binders, racks, pallets, locations] = await Promise.all([
+      const [binders, racks, pallets, locations, rows, crates] = await Promise.all([
         binderRepo.getAll(),
         rackRepo.getAll(),
         palletRepo.getAll(),
         locRepo.getAll(),
+        rackRowRepo.getAll(),
+        crateRepo.getAll(),
       ]);
       const existingCodes = new Set<string>([
         ...binders.flatMap((item) =>
@@ -877,7 +1451,9 @@ export const mockApi = {
         ...currentTrays.map((tray) => tray.barcode),
         ...racks.flatMap((item) => [item.id, item.code, item.barcode]),
         ...pallets.flatMap((item) => [item.id, item.code, item.barcode]),
-        ...locations.map((item) => item.code),
+        ...rows.flatMap((item) => [item.id, item.code, item.barcode]),
+        ...crates.flatMap((item) => [item.id, item.code, item.barcode]),
+        ...locations.flatMap((item) => [item.code, item.barcode].filter((value): value is string => Boolean(value))),
       ]);
       const counters = (await Storage.getItem<Record<string, number>>("barcode_seq_counters", {
         RACK: 6,
@@ -893,11 +1469,15 @@ export const mockApi = {
       const at = TimeService.now();
       const locationId = binder.locationId || binder.coldRoomId || binder.areaId;
       const location = locations.find((item) => item.id === locationId);
+      const firstTrayNumber = binderTrays.reduce((last, tray) => Math.max(last, tray.trayNumber), 0) + 1;
       const issuedTrays: ProductTray[] = generated.barcodes.map((barcode, index) => ({
-        id: `${binder.id}-tray-${String(index + 1).padStart(4, "0")}`,
+        id: `${binder.id}-tray-${String(firstTrayNumber + index).padStart(4, "0")}`,
         binderId: binder.id,
-        trayNumber: index + 1,
+        trayNumber: firstTrayNumber + index,
         barcode,
+        quantity: 0,
+        creationDate: at.slice(0, 10),
+        inspectionStatus: "UNINSPECTED",
         stageId: binder.stageId,
         locationId,
         equipmentId: binder.equipmentId,
@@ -924,7 +1504,7 @@ export const mockApi = {
       }));
       const updatedBinder = {
         ...binder,
-        trayCount,
+        trayCount: maxTrayCount,
         updatedAt: at,
         version: binder.version + 1,
       };
@@ -943,7 +1523,10 @@ export const mockApi = {
         entityType: "BINDER",
         entityId: id,
         newValue: {
-          trayCount,
+          trayCapacity: maxTrayCount,
+          issuedThisRequest: issuedTrays.length,
+          issuedTotal: binderTrays.length + issuedTrays.length,
+          remaining: maxTrayCount - binderTrays.length - issuedTrays.length,
           firstBarcode: issuedTrays[0].barcode,
           lastBarcode: issuedTrays[issuedTrays.length - 1].barcode,
         },
@@ -1041,13 +1624,44 @@ export const mockApi = {
         if (existing.some((l) => l.code.toUpperCase() === cleanCode)) {
           throw { code: "DUPLICATE_CODE", message: `Location code "${cleanCode}" already exists.` };
         }
+        const locationType = payload.type || "COLD_ROOM";
+        if (locationType !== "COLD_ROOM" && locationType !== "AREA") {
+          throw { code: "INVALID_LOCATION_TYPE", message: "Select a cold room or process area." };
+        }
+        const name = typeof payload.name === "string" ? payload.name.trim() : "";
+        if (!name) throw { code: "VALIDATION_ERROR", message: "Location name is required." };
+        const barcode = typeof payload.barcode === "string" && payload.barcode.trim()
+          ? payload.barcode.trim().toUpperCase()
+          : `${locationType === "COLD_ROOM" ? "ROOM" : "AREA"}-${cleanCode}`;
+        const [racks, rows, crates, trays, binders, pallets] = await Promise.all([
+          rackRepo.getAll(),
+          rackRowRepo.getAll(),
+          crateRepo.getAll(),
+          trayRepo.getAll(),
+          binderRepo.getAll(),
+          palletRepo.getAll(),
+        ]);
+        const existingBarcodes = [
+          ...existing.flatMap((item) => [item.code, item.barcode]),
+          ...racks.flatMap((item) => [item.code, item.barcode]),
+          ...rows.flatMap((item) => [item.code, item.barcode]),
+          ...crates.flatMap((item) => [item.code, item.barcode]),
+          ...trays.map((item) => item.barcode),
+          ...binders.flatMap((item) => [item.productCode, item.barcode, ...(item.unitBarcodes || [])]),
+          ...pallets.flatMap((item) => [item.code, item.barcode]),
+        ].filter((value): value is string => Boolean(value)).map((value) => value.toLowerCase());
+        if (existingBarcodes.includes(barcode.toLowerCase())) {
+          throw { code: "DUPLICATE_BARCODE", message: `Location barcode "${barcode}" is already assigned.` };
+        }
         const newLoc: Location = {
           id: payload.id || `loc-${cleanCode.toLowerCase().replace(/[^a-z0-9]/g, "-")}`,
           code: cleanCode,
-          name: payload.name.trim(),
-          type: payload.type || "COLD_ROOM",
+          barcode,
+          name,
+          type: locationType,
           departmentId: payload.departmentId,
           active: payload.active !== undefined ? payload.active : true,
+          ...(locationType === "COLD_ROOM" ? { peakCrateCount: 0 } : {}),
         };
         await locRepo.add(newLoc);
         await AuditService.appendEntry({
@@ -1067,6 +1681,10 @@ export const mockApi = {
         if (existing.some((r) => r.code.toUpperCase() === cleanCode)) {
           throw { code: "DUPLICATE_CODE", message: `Rack code "${cleanCode}" already exists.` };
         }
+        const coldRoom = (await locRepo.getAll()).find(
+          (location) => location.id === payload.coldRoomId && location.type === "COLD_ROOM" && location.active
+        );
+        if (!coldRoom) throw { code: "INVALID_COLD_ROOM", message: "Select an active cold room for this rack." };
         let barcode = payload.barcode ? payload.barcode.trim() : "";
         if (!barcode) {
           // Auto-generate barcode using active RACK format
@@ -1085,7 +1703,7 @@ export const mockApi = {
           id: payload.id || `rk-${cleanCode.toLowerCase().replace(/[^a-z0-9]/g, "-")}`,
           code: cleanCode,
           barcode,
-          coldRoomId: payload.coldRoomId || "cr-01",
+          coldRoomId: coldRoom.id,
           active: payload.active !== undefined ? payload.active : true,
         };
         await rackRepo.add(newRack);
@@ -1171,6 +1789,38 @@ export const mockApi = {
       if (!entity) throw { code: "NOT_FOUND", message: `${type} with ID ${id} not found.` };
 
       const oldVal = { ...entity };
+      let rackLocationChange: {
+        locations: Location[];
+        racksBefore: Rack[];
+        rows: RackRow[];
+        crates: StorageCrate[];
+        newColdRoomId: string;
+      } | undefined;
+      if (type === "racks") {
+        const coldRoomId = updates.coldRoomId ?? entity.coldRoomId;
+        const locations = await locRepo.getAll();
+        const coldRoom = locations.find(
+          (location) => location.id === coldRoomId && location.type === "COLD_ROOM" && location.active
+        );
+        if (!coldRoom) throw { code: "INVALID_COLD_ROOM", message: "A rack must belong to an active cold room." };
+        if (coldRoomId !== entity.coldRoomId) {
+          const [racksBefore, rows, crates] = await Promise.all([
+            rackRepo.getAll(),
+            rackRowRepo.getAll(),
+            crateRepo.getAll(),
+          ]);
+          rackLocationChange = { locations, racksBefore, rows, crates, newColdRoomId: coldRoomId };
+        }
+      }
+      if (type === "locations" && updates.type !== undefined && updates.type !== "COLD_ROOM" && updates.type !== "AREA") {
+        throw { code: "INVALID_LOCATION_TYPE", message: "Select a cold room or process area." };
+      }
+      if (type === "locations" && updates.type === "AREA" && entity.type === "COLD_ROOM") {
+        const assignedRacks = (await rackRepo.getAll()).some((rack) => rack.coldRoomId === id);
+        if (assignedRacks) {
+          throw { code: "LOCATION_HAS_RACKS", message: "Move all racks out of this room before changing it to a process area." };
+        }
+      }
 
       // Validate code uniqueness if changing code
       if (updates.code && updates.code.toUpperCase() !== entity.code.toUpperCase()) {
@@ -1189,6 +1839,20 @@ export const mockApi = {
       }
 
       const updated = await repo.update(id, updates);
+      if (rackLocationChange) {
+        const racksAfter = rackLocationChange.racksBefore.map((rack) =>
+          rack.id === id ? { ...rack, coldRoomId: rackLocationChange.newColdRoomId } : rack
+        );
+        await updateRoomCratePeaks(
+          rackLocationChange.locations,
+          rackLocationChange.crates,
+          rackLocationChange.crates,
+          rackLocationChange.racksBefore,
+          racksAfter,
+          rackLocationChange.rows,
+          new Set([entity.coldRoomId, rackLocationChange.newColdRoomId])
+        );
+      }
 
       await AuditService.appendEntry({
         userId: actingUser.userId,
@@ -1326,7 +1990,7 @@ export const mockApi = {
   async resolveBarcode(code: string): Promise<
     ApiResponse<{
       found: boolean;
-      entityType?: "PALLET" | "RACK" | "LOCATION" | "BINDER" | "TRAY";
+      entityType?: "PALLET" | "RACK" | "ROW" | "CRATE" | "LOCATION" | "BINDER" | "TRAY";
       entity?: any;
       details?: string;
     }>
@@ -1337,9 +2001,11 @@ export const mockApi = {
         return { found: false };
       }
 
-      const [pallets, racks, locations, binders, trays] = await Promise.all([
+      const [pallets, racks, rows, crates, locations, binders, trays] = await Promise.all([
         palletRepo.getAll(),
         rackRepo.getAll(),
+        rackRowRepo.getAll(),
+        crateRepo.getAll(),
         locRepo.getAll(),
         binderRepo.getAll(),
         trayRepo.getAll(),
@@ -1363,33 +2029,108 @@ export const mockApi = {
         (r) => r.barcode.toLowerCase() === q.toLowerCase() || r.code.toLowerCase() === q.toLowerCase()
       );
       if (rack) {
+        const room = locations.find((location) => location.id === rack.coldRoomId);
+        const rackRows = rows.filter((item) => item.rackId === rack.id);
+        const rackCrates = crates.filter((item) => rackRows.some((rackRow) => rackRow.id === item.rowId));
+        const rackTrays = trays.filter((tray) => rackCrates.some((item) => item.id === tray.crateId));
         return {
           found: true,
           entityType: "RACK",
           entity: rack,
-          details: `Rack ${rack.code} in Chamber ${rack.coldRoomId}`,
+          details: `Rack ${rack.code} · ${room?.name || "Cold room"} · ${rackRows.length} rows · ${rackCrates.length} crates · ${rackTrays.length} trays`,
         };
       }
 
-      // 3. Location search
-      const location = locations.find((l) => l.code.toLowerCase() === q.toLowerCase());
+      const row = rows.find((item) =>
+        item.barcode.toLowerCase() === q.toLowerCase() || item.code.toLowerCase() === q.toLowerCase()
+      );
+      if (row) {
+        const rackForRow = racks.find((item) => item.id === row.rackId);
+        const room = locations.find((item) => item.id === rackForRow?.coldRoomId);
+        const rowCrates = crates.filter((item) => item.rowId === row.id);
+        const rowTrays = trays.filter((tray) => rowCrates.some((item) => item.id === tray.crateId));
+        return {
+          found: true,
+          entityType: "ROW",
+          entity: row,
+          details: `${row.code} · ${rackForRow?.code || "Rack"} · ${room?.name || "Cold room"} · ${rowCrates.length} crates · ${rowTrays.length} trays`,
+        };
+      }
+
+      const crate = crates.find((item) =>
+        item.barcode.toLowerCase() === q.toLowerCase() || item.code.toLowerCase() === q.toLowerCase()
+      );
+      if (crate) {
+        const crateTrays = trays.filter((tray) => tray.crateId === crate.id);
+        const productQuantity = crateTrays.reduce((total, tray) => total + (tray.quantity || 0), 0);
+        const crateRow = rows.find((item) => item.id === crate.rowId);
+        const rackForCrate = racks.find((item) => item.id === crateRow?.rackId);
+        const room = locations.find((item) => item.id === (rackForCrate?.coldRoomId || crate.locationId));
+        const position = crateRow && rackForCrate
+          ? `${room?.name || "Cold Room"} / ${rackForCrate.code} / Row ${crateRow.rowNumber}`
+          : room?.name || "Unplaced";
+        const crateTrayDetails = crateTrays.map((tray) => {
+          const binder = binders.find((item) => item.id === tray.binderId);
+          return `${tray.barcode} (${binder?.productName || "Product"}, Tray ${tray.trayNumber})`;
+        });
+        return {
+          found: true,
+          entityType: "CRATE",
+          entity: crate,
+          details: `${crate.code} · ${crate.barcode} · ${crateTrays.length === 0 ? "NEW" : "LOADED"} · ${crateTrays.length} trays · Product quantity ${productQuantity} · ${position} · Trays: ${crateTrayDetails.join(", ") || "none"}`,
+        };
+      }
+
+      // Cold room labels use the location code as their stable barcode unless a label is stored.
+      const location = locations.find((l) =>
+        l.code.toLowerCase() === q.toLowerCase() ||
+        l.barcode?.toLowerCase() === q.toLowerCase() ||
+        l.name.toLowerCase() === q.toLowerCase()
+      );
       if (location) {
+        if (location.type === "COLD_ROOM") {
+          const roomDetails = buildColdRoomDetails(location, racks, rows, crates, trays);
+          const roomCrates = crates.filter(
+            (item) => item.active && getCrateLocationId(item, rows, racks) === location.id
+          );
+          const roomTrays = trays.filter((tray) => roomCrates.some((item) => item.id === tray.crateId));
+          const productQuantity = roomTrays.reduce((total, tray) => total + (tray.quantity || 0), 0);
+          return {
+            found: true,
+            entityType: "LOCATION",
+            entity: roomDetails,
+            details: `${location.code} · Occupancy ${roomDetails.occupancy.currentCrates}/${roomDetails.occupancy.peakCrates} crates (${roomDetails.occupancy.percent}%) · ${roomDetails.racks.length} racks · ${roomTrays.length} trays · Product quantity ${productQuantity}`,
+          };
+        }
+        const roomRacks = racks.filter((item) => item.coldRoomId === location.id);
+        const roomRowIds = rows.filter((item) => roomRacks.some((rackItem) => rackItem.id === item.rackId)).map((item) => item.id);
+        const roomCrates = crates.filter((item) =>
+          item.locationId === location.id || Boolean(item.rowId && roomRowIds.includes(item.rowId))
+        );
+        const roomTrays = trays.filter((tray) => roomCrates.some((item) => item.id === tray.crateId));
         return {
           found: true,
           entityType: "LOCATION",
           entity: location,
-          details: `${location.name} (${location.type})`,
+          details: `${location.name} (${location.type}) · ${roomRacks.length} racks · ${roomCrates.length} crates · ${roomTrays.length} trays · Product quantity ${roomTrays.reduce((total, tray) => total + (tray.quantity || 0), 0)}`,
         };
       }
 
       const tray = trays.find((item) => item.barcode.toLowerCase() === q.toLowerCase());
       if (tray) {
         const binder = binders.find((item) => item.id === tray.binderId);
+        const trayCrate = crates.find((item) => item.id === tray.crateId);
+        const trayRow = rows.find((item) => item.id === trayCrate?.rowId);
+        const trayRack = racks.find((item) => item.id === trayRow?.rackId);
+        const location = locations.find((item) => item.id === (trayRack?.coldRoomId || trayCrate?.locationId || tray.locationId));
+        const storagePosition = trayCrate
+          ? `${trayCrate.code} (${trayCrate.barcode})${trayRow && trayRack ? ` · ${trayRack.code} / Row ${trayRow.rowNumber}` : ""} · ${location?.name || "Unplaced"}`
+          : location?.name || "Unplaced";
         return {
           found: true,
           entityType: "TRAY",
           entity: tray,
-          details: `${binder?.productName || "Product"} — Batch ${binder?.batchNo || tray.binderId} · Tray ${tray.trayNumber} of ${binder?.trayCount || "?"}`,
+          details: `${binder?.productName || "Product"} — Batch ${binder?.batchNo || tray.binderId} · Tray ${tray.trayNumber} · ${tray.barcode} · Crate/location: ${storagePosition} · Quantity ${tray.quantity ?? 0} · ${tray.inspectionStatus || "UNINSPECTED"} · Created ${tray.creationDate || tray.createdAt.slice(0, 10)} · Expires ${tray.expirationDate || "not set"}`,
         };
       }
 
@@ -1400,7 +2141,9 @@ export const mockApi = {
           b.barcode?.toLowerCase() === q.toLowerCase() ||
           b.unitBarcodes?.some((barcode) => barcode.toLowerCase() === q.toLowerCase()) ||
           b.lotNo.toLowerCase() === q.toLowerCase() ||
-          b.batchNo.toLowerCase() === q.toLowerCase()
+          b.batchNo.toLowerCase() === q.toLowerCase() ||
+          b.productName.toLowerCase().includes(q.toLowerCase()) ||
+          b.productCode?.toLowerCase() === q.toLowerCase()
       );
       if (binder) {
         return {
@@ -1417,7 +2160,7 @@ export const mockApi = {
 
   async reprintBarcode(
     id: string,
-    entityType: "RACK" | "PALLET" | "BINDER",
+    entityType: "RACK" | "PALLET" | "BINDER" | "LOCATION" | "CRATE" | "ROW" | "AREA",
     labelSize: "50x25" | "100x50",
     actingUser: User,
     reason: string

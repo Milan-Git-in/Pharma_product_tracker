@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
-import { BarcodeFormat, BarcodeSegment, Symbology } from "@/domain/types";
+import { BarcodeFormat, BarcodeSegment, Location, ProductTray, Rack, RackRow, StorageCrate, Symbology } from "@/domain/types";
 import { mockApi } from "@/api";
 import { useSession } from "@/services/session";
 import { can } from "@/services/permission";
@@ -15,9 +15,44 @@ import {
   previewNextBarcodes,
   calculateLuhnCheckDigit,
 } from "@/domain/barcode";
-import { downloadLabelsPdf, LabelPresetSize } from "@/services/labelPrint";
+import { downloadLabelsPdf, LabelPresetSize, LabelPrintItem } from "@/services/labelPrint";
 import JsBarcode from "jsbarcode";
 import QRCode from "qrcode";
+
+type StorageHierarchy = {
+  coldRooms: Location[];
+  locations: Location[];
+  racks: Rack[];
+  rows: RackRow[];
+  crates: StorageCrate[];
+  trays: ProductTray[];
+};
+
+const StorageBarcode: React.FC<{ value: string }> = ({ value }) => {
+  const ref = useRef<SVGSVGElement | null>(null);
+  const qrRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    if (ref.current) {
+      try {
+        JsBarcode(ref.current, value, { format: "CODE128", displayValue: false, height: 36, margin: 2 });
+      } catch (error) {
+        console.error("Could not render storage barcode:", error);
+      }
+    }
+    if (qrRef.current) {
+      QRCode.toCanvas(qrRef.current, value, { width: 84, margin: 1, errorCorrectionLevel: "M" })
+        .catch((error) => console.error("Could not render storage QR code:", error));
+    }
+  }, [value]);
+
+  return (
+    <div className="flex items-center gap-2">
+      <svg ref={ref} role="img" aria-label={`Code 128 barcode ${value}`} className="max-w-[220px]" />
+      <canvas ref={qrRef} role="img" aria-label={`QR code ${value}`} className="h-[68px] w-[68px]" />
+    </div>
+  );
+};
 
 export default function BarcodeDesignerLabelPrintPage() {
   const { currentUser } = useSession();
@@ -61,6 +96,21 @@ export default function BarcodeDesignerLabelPrintPage() {
   const [batchReason, setBatchReason] = useState("");
   const [batchGenerating, setBatchGenerating] = useState(false);
   const [generatedCodes, setGeneratedCodes] = useState<string[]>([]);
+  const [storageHierarchy, setStorageHierarchy] = useState<StorageHierarchy | null>(null);
+  const [storageBusy, setStorageBusy] = useState(false);
+  const [locationCode, setLocationCode] = useState("");
+  const [locationName, setLocationName] = useState("");
+  const [locationType, setLocationType] = useState<"COLD_ROOM" | "AREA">("COLD_ROOM");
+  const [locationReason, setLocationReason] = useState("");
+  const [storageRackCode, setStorageRackCode] = useState("");
+  const [storageRackRoomId, setStorageRackRoomId] = useState("");
+  const [storageRackRows, setStorageRackRows] = useState("3");
+  const [storageRackReason, setStorageRackReason] = useState("");
+  const [storageCrateCode, setStorageCrateCode] = useState("");
+  const [storageCrateReason, setStorageCrateReason] = useState("");
+  const [storageLabelRequest, setStorageLabelRequest] = useState<{ items: LabelPrintItem[]; filename: string } | null>(null);
+  const [storageLabelReason, setStorageLabelReason] = useState("");
+  const [storageLabelPrinting, setStorageLabelPrinting] = useState(false);
 
   const [printModalOpen, setPrintModalOpen] = useState(false);
   const [printReason, setPrintReason] = useState("");
@@ -74,6 +124,7 @@ export default function BarcodeDesignerLabelPrintPage() {
   const qrCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const canManage = can(currentUser, "barcode.manage");
+  const canManageStorage = can(currentUser, "master.manage");
 
   // Load formats from API
   const loadFormats = async () => {
@@ -87,9 +138,124 @@ export default function BarcodeDesignerLabelPrintPage() {
     }
   };
 
+  const loadStorageHierarchy = async () => {
+    const response = await mockApi.getStorageHierarchy();
+    if (!response.ok || !response.data) {
+      showToast("error", "Storage Setup", response.error?.message || "Could not load rooms and storage barcodes.");
+      return;
+    }
+    setStorageHierarchy(response.data);
+    setStorageRackRoomId((current) =>
+      current && response.data!.coldRooms.some((room) => room.id === current && room.active)
+        ? current
+        : response.data!.coldRooms.find((room) => room.active)?.id || ""
+    );
+  };
+
   useEffect(() => {
     loadFormats();
+    void loadStorageHierarchy();
   }, []);
+
+  const createStorageLocation = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!currentUser || storageBusy) return;
+    setStorageBusy(true);
+    const response = await mockApi.createMasterEntity(
+      "locations",
+      { code: locationCode, name: locationName, type: locationType },
+      currentUser,
+      locationReason
+    );
+    setStorageBusy(false);
+    if (!response.ok) {
+      showToast("error", "Room Creation Failed", response.error?.message || "Could not create location barcode.");
+      return;
+    }
+    showToast("success", "Location Barcode Created", `${response.data!.entity.name} · ${response.data!.entity.barcode}`);
+    if (locationType === "COLD_ROOM") setStorageRackRoomId(response.data!.entity.id);
+    setLocationCode("");
+    setLocationName("");
+    setLocationReason("");
+    await loadStorageHierarchy();
+  };
+
+  const createStorageRackBarcode = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!currentUser || storageBusy) return;
+    setStorageBusy(true);
+    const response = await mockApi.createStorageRack(
+      { code: storageRackCode, coldRoomId: storageRackRoomId, rowCount: Number(storageRackRows) },
+      currentUser,
+      storageRackReason
+    );
+    setStorageBusy(false);
+    if (!response.ok) {
+      showToast("error", "Rack Creation Failed", response.error?.message || "Could not create rack barcodes.");
+      return;
+    }
+    showToast("success", "Rack Barcodes Created", `${response.data!.rack.barcode} · ${response.data!.rows.length} row barcodes`);
+    setStorageRackCode("");
+    setStorageRackReason("");
+    await loadStorageHierarchy();
+  };
+
+  const createStorageCrateBarcode = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!currentUser || storageBusy) return;
+    setStorageBusy(true);
+    const response = await mockApi.createStorageCrate({ code: storageCrateCode }, currentUser, storageCrateReason);
+    setStorageBusy(false);
+    if (!response.ok) {
+      showToast("error", "Pallet / Crate Creation Failed", response.error?.message || "Could not create pallet barcode.");
+      return;
+    }
+    showToast("success", "Pallet / Crate Barcode Created", `${response.data!.crate.barcode} · New · 0 trays · Unplaced`);
+    setStorageCrateCode("");
+    setStorageCrateReason("");
+    await loadStorageHierarchy();
+  };
+
+  const openStorageLabelDownload = (items: LabelPrintItem[], filename: string) => {
+    setStorageLabelRequest({ items, filename });
+    setStorageLabelReason("");
+  };
+
+  const downloadStorageLabels = async () => {
+    if (!currentUser || !storageLabelRequest || storageLabelPrinting) return;
+    if (storageLabelReason.trim().length < 5) {
+      showToast("error", "Validation Error", "Enter a print reason of at least 5 characters.");
+      return;
+    }
+
+    setStorageLabelPrinting(true);
+    try {
+      for (const item of storageLabelRequest.items) {
+        const entityType = item.entityType as "RACK" | "PALLET" | "BINDER" | "LOCATION" | "CRATE" | "ROW" | "AREA";
+        const response = await mockApi.reprintBarcode(
+          item.code,
+          entityType,
+          selectedSize,
+          currentUser,
+          storageLabelReason
+        );
+        if (!response.ok) throw new Error(response.error?.message || `Could not log printing for ${item.code}.`);
+      }
+
+      const printableItems = storageLabelRequest.items.map((item) => ({
+        ...item,
+        symbology: "CODE128" as const,
+        includeQrCode: true,
+      }));
+      await downloadLabelsPdf(printableItems, { size: selectedSize }, storageLabelRequest.filename);
+      showToast("success", "Label PDF Downloaded", `${printableItems.length} labels with Code 128 and QR codes downloaded.`);
+      setStorageLabelRequest(null);
+    } catch (error) {
+      showToast("error", "Label Download Failed", error instanceof Error ? error.message : "Could not download storage barcode labels.");
+    } finally {
+      setStorageLabelPrinting(false);
+    }
+  };
 
   // When active entity changes, load its format configuration
   useEffect(() => {
@@ -373,7 +539,7 @@ export default function BarcodeDesignerLabelPrintPage() {
               S21 Barcode Designer &amp; Label Print
             </h1>
             <p className="font-body-md text-sm text-on-surface-variant max-w-2xl">
-              Configure GMP-compliant barcode formats, generate sequential lot &amp; container batches, and print validated cleanroom labels.
+              Configure barcode formats, print validated labels, and create the rooms, racks, rows, and pallets used by storage tracking.
             </p>
           </div>
 
@@ -809,6 +975,205 @@ export default function BarcodeDesignerLabelPrintPage() {
           </div>
         </div>
 
+        <section className="space-y-4 rounded-xl border border-outline-variant/30 bg-surface-container-low p-4 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-on-surface">Storage locations &amp; barcode registry</h2>
+              <p className="mt-1 max-w-3xl text-sm text-on-surface-variant">
+                Create room and process-area labels, assign each rack to one existing cold room, and issue unplaced pallet/crate barcodes. Newly created locations are available to storage movement and rack assignment.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadStorageHierarchy()}
+              className="min-h-10 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 text-sm font-semibold text-on-surface"
+            >
+              Refresh registry
+            </button>
+            <a href="/cold-room-map" className="min-h-10 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-on-primary">
+              Open storage map to place pallets
+            </a>
+          </div>
+
+          {canManageStorage ? (
+            <div className="grid gap-4 xl:grid-cols-3">
+              <form onSubmit={createStorageLocation} className="space-y-3 rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4">
+                <h3 className="font-semibold text-on-surface">Create room / area barcode</h3>
+                <label className="block text-xs font-semibold text-on-surface-variant">
+                  Name
+                  <input required value={locationName} onChange={(event) => setLocationName(event.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-outline-variant bg-surface px-3 text-sm text-on-surface" placeholder="Cold Room 1 or VI" />
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block text-xs font-semibold text-on-surface-variant">
+                    Code
+                    <input required value={locationCode} onChange={(event) => setLocationCode(event.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-outline-variant bg-surface px-3 text-sm text-on-surface" placeholder="CR-01" />
+                  </label>
+                  <label className="block text-xs font-semibold text-on-surface-variant">
+                    Location kind
+                    <select value={locationType} onChange={(event) => setLocationType(event.target.value as "COLD_ROOM" | "AREA")} className="mt-1 min-h-10 w-full rounded-lg border border-outline-variant bg-surface px-3 text-sm text-on-surface">
+                      <option value="COLD_ROOM">Cold room</option>
+                      <option value="AREA">Process area (VI, etc.)</option>
+                    </select>
+                  </label>
+                </div>
+                <label className="block text-xs font-semibold text-on-surface-variant">
+                  Reason
+                  <input required minLength={5} value={locationReason} onChange={(event) => setLocationReason(event.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-outline-variant bg-surface px-3 text-sm text-on-surface" placeholder="At least 5 characters" />
+                </label>
+                <button disabled={storageBusy} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-50">Create location barcode</button>
+              </form>
+
+              <form onSubmit={createStorageRackBarcode} className="space-y-3 rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4">
+                <h3 className="font-semibold text-on-surface">Create rack + row barcodes</h3>
+                <label className="block text-xs font-semibold text-on-surface-variant">
+                  Rack code
+                  <input required value={storageRackCode} onChange={(event) => setStorageRackCode(event.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-outline-variant bg-surface px-3 text-sm text-on-surface" placeholder="RACK-A" />
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block text-xs font-semibold text-on-surface-variant">
+                    Cold room
+                    <select required value={storageRackRoomId} onChange={(event) => setStorageRackRoomId(event.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-outline-variant bg-surface px-3 text-sm text-on-surface">
+                      <option value="">Select a cold room</option>
+                      {(storageHierarchy?.coldRooms || []).filter((room) => room.active).map((room) => <option key={room.id} value={room.id}>{room.code} · {room.name}</option>)}
+                    </select>
+                  </label>
+                  <label className="block text-xs font-semibold text-on-surface-variant">
+                    Rows
+                    <input required type="number" min={1} max={100} value={storageRackRows} onChange={(event) => setStorageRackRows(event.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-outline-variant bg-surface px-3 text-sm text-on-surface" />
+                  </label>
+                </div>
+                {!(storageHierarchy?.coldRooms || []).some((room) => room.active) && <p className="text-xs text-error">Create an active cold room before creating a rack.</p>}
+                <label className="block text-xs font-semibold text-on-surface-variant">
+                  Reason
+                  <input required minLength={5} value={storageRackReason} onChange={(event) => setStorageRackReason(event.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-outline-variant bg-surface px-3 text-sm text-on-surface" placeholder="At least 5 characters" />
+                </label>
+                <button disabled={storageBusy || !storageRackRoomId} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-50">Create rack and rows</button>
+              </form>
+
+              <form onSubmit={createStorageCrateBarcode} className="space-y-3 rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4">
+                <h3 className="font-semibold text-on-surface">Create pallet / crate barcode</h3>
+                <p className="text-xs text-on-surface-variant">New pallets are unplaced and contain zero trays. Add trays before assigning a location.</p>
+                <label className="block text-xs font-semibold text-on-surface-variant">
+                  Pallet / crate code
+                  <input required value={storageCrateCode} onChange={(event) => setStorageCrateCode(event.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-outline-variant bg-surface px-3 text-sm text-on-surface" placeholder="PALLET-001" />
+                </label>
+                <label className="block text-xs font-semibold text-on-surface-variant">
+                  Reason
+                  <input required minLength={5} value={storageCrateReason} onChange={(event) => setStorageCrateReason(event.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-outline-variant bg-surface px-3 text-sm text-on-surface" placeholder="At least 5 characters" />
+                </label>
+                <button disabled={storageBusy} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-50">Create unplaced pallet</button>
+              </form>
+            </div>
+          ) : (
+            <p className="rounded-lg bg-surface-container-lowest p-3 text-sm text-on-surface-variant">Storage barcode creation requires master-management permission.</p>
+          )}
+
+          <div className="grid gap-4 xl:grid-cols-3">
+            <div className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4">
+              <h3 className="font-semibold text-on-surface">Rooms and process areas</h3>
+              <div className="mt-3 space-y-3">
+                {(storageHierarchy?.locations || []).filter((location) => location.active).map((location) => (
+                  <div key={location.id} className="rounded-lg border border-outline-variant/40 p-3">
+                    <p className="font-semibold text-on-surface">{location.name} <span className="text-xs font-normal text-on-surface-variant">({location.type === "COLD_ROOM" ? "Cold room" : "Process area"})</span></p>
+                    <p className="mt-1 font-mono text-xs text-on-surface-variant">{location.code} · {location.barcode || location.code}</p>
+                    <StorageBarcode value={location.barcode || location.code} />
+                    <button
+                      type="button"
+                      onClick={() => openStorageLabelDownload(
+                        [{ code: location.barcode || location.code, entityType: location.type === "COLD_ROOM" ? "LOCATION" : "AREA" }],
+                        `${location.code}-label-${selectedSize}.pdf`
+                      )}
+                      className="mt-2 min-h-9 rounded-lg border border-outline-variant px-3 text-xs font-semibold text-on-surface"
+                    >
+                      Download label PDF · {selectedSize}
+                    </button>
+                    {location.type === "COLD_ROOM" && <p className="mt-1 text-xs text-on-surface-variant">{storageHierarchy?.racks.filter((rack) => rack.coldRoomId === location.id && rack.active).length || 0} racks assigned</p>}
+                  </div>
+                ))}
+                {!(storageHierarchy?.locations || []).some((location) => location.active) && <p className="text-sm text-on-surface-variant">No active locations yet.</p>}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4">
+              <h3 className="font-semibold text-on-surface">Racks</h3>
+              <div className="mt-3 space-y-3">
+                {(storageHierarchy?.racks || []).filter((rack) => rack.active).map((rack) => {
+                  const room = storageHierarchy?.coldRooms.find((location) => location.id === rack.coldRoomId);
+                  const rows = storageHierarchy?.rows.filter((row) => row.rackId === rack.id && row.active) || [];
+                  return (
+                    <div key={rack.id} className="rounded-lg border border-outline-variant/40 p-3">
+                      <p className="font-semibold text-on-surface">{rack.code} · {room?.name || "Cold room unavailable"}</p>
+                      <p className="mt-1 font-mono text-xs text-on-surface-variant">{rack.barcode} · {rows.length || rack.rowCount || 0} rows</p>
+                      <StorageBarcode value={rack.barcode} />
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openStorageLabelDownload(
+                            [{ code: rack.barcode, entityType: "RACK" }],
+                            `${rack.code}-label-${selectedSize}.pdf`
+                          )}
+                          className="min-h-9 rounded-lg border border-outline-variant px-3 text-xs font-semibold text-on-surface"
+                        >
+                          Download rack label · {selectedSize}
+                        </button>
+                        {!!rows.length && <button
+                          type="button"
+                          onClick={() => openStorageLabelDownload(
+                            rows.map((row) => ({ code: row.barcode, entityType: "ROW" })),
+                            `${rack.code}-row-labels-${selectedSize}.pdf`
+                          )}
+                          className="min-h-9 rounded-lg border border-outline-variant px-3 text-xs font-semibold text-on-surface"
+                        >
+                          Download row labels · {selectedSize}
+                        </button>}
+                      </div>
+                      {!!rows.length && <p className="mt-1 break-words text-xs text-on-surface-variant">Rows: {rows.map((row) => `${row.code} (${row.barcode})`).join(", ")}</p>}
+                    </div>
+                  );
+                })}
+                {!(storageHierarchy?.racks || []).some((rack) => rack.active) && <p className="text-sm text-on-surface-variant">No active racks yet.</p>}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4">
+              <h3 className="font-semibold text-on-surface">Pallets / crates</h3>
+              <div className="mt-3 space-y-3">
+                {(storageHierarchy?.crates || []).filter((crate) => crate.active).map((crate) => {
+                  const trays = storageHierarchy?.trays.filter((tray) => tray.crateId === crate.id) || [];
+                  const row = storageHierarchy?.rows.find((item) => item.id === crate.rowId);
+                  const rack = storageHierarchy?.racks.find((item) => item.id === row?.rackId);
+                  const location = storageHierarchy?.locations.find((item) => item.id === (rack?.coldRoomId || crate.locationId));
+                  const position = row && rack
+                    ? `${location?.name || "Cold room"} / ${rack.code} / Row ${row.rowNumber}`
+                    : location?.name || "Unplaced";
+                  const quantity = trays.reduce((total, tray) => total + (tray.quantity || 0), 0);
+                  const status = trays.length === 0 ? "NEW" : location ? "IN STORAGE" : "LOADED · UNPLACED";
+                  return (
+                    <div key={crate.id} className="rounded-lg border border-outline-variant/40 p-3">
+                      <p className="font-semibold text-on-surface">{crate.code} <span className="text-xs font-normal text-on-surface-variant">· {status}</span></p>
+                      <p className="mt-1 font-mono text-xs text-on-surface-variant">{crate.barcode}</p>
+                      <StorageBarcode value={crate.barcode} />
+                      <button
+                        type="button"
+                        onClick={() => openStorageLabelDownload(
+                          [{ code: crate.barcode, entityType: "CRATE" }],
+                          `${crate.code}-label-${selectedSize}.pdf`
+                        )}
+                        className="mt-2 min-h-9 rounded-lg border border-outline-variant px-3 text-xs font-semibold text-on-surface"
+                      >
+                        Download pallet label · {selectedSize}
+                      </button>
+                      <p className="mt-1 text-xs text-on-surface-variant">{trays.length} trays · {quantity} total product quantity · {position}</p>
+                      <p className="mt-1 break-words text-xs text-on-surface-variant">Tray IDs: {trays.map((tray) => tray.barcode).join(", ") || "None"}</p>
+                    </div>
+                  );
+                })}
+                {!(storageHierarchy?.crates || []).some((crate) => crate.active) && <p className="text-sm text-on-surface-variant">No active pallets / crates yet.</p>}
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Modal: Save Format Definition */}
         <Modal
           isOpen={saveModalOpen}
@@ -953,6 +1318,44 @@ export default function BarcodeDesignerLabelPrintPage() {
                 loading={printing}
                 icon="print"
               >
+                Download PDF
+              </Button>
+            </div>
+          </div>
+        </Modal>
+
+        <Modal
+          isOpen={storageLabelRequest !== null}
+          onClose={() => {
+            if (!storageLabelPrinting) setStorageLabelRequest(null);
+          }}
+          title={`Download Storage Label PDF (${selectedSize})`}
+          maxWidth="sm"
+        >
+          <div className="flex flex-col gap-3 text-left">
+            <p className="text-xs text-on-surface-variant">
+              Each label prints both a Code 128 barcode and a QR code for the same ID. Tray counts, product quantity, and tray IDs are not printed.
+            </p>
+            <div className="max-h-28 overflow-y-auto rounded-lg bg-surface-container-low p-2 font-mono text-xs text-on-surface">
+              {storageLabelRequest?.items.map((item) => <div key={`${item.entityType}-${item.code}`}>{item.entityType}: {item.code}</div>)}
+            </div>
+            <label className="block text-xs font-semibold text-on-surface">
+              Reason for printing <span className="text-error">*</span>
+              <textarea
+                required
+                minLength={5}
+                value={storageLabelReason}
+                onChange={(event) => setStorageLabelReason(event.target.value)}
+                rows={2}
+                placeholder="At least 5 characters"
+                className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-container-low p-2.5 text-xs"
+              />
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="secondary" size="sm" onClick={() => setStorageLabelRequest(null)} disabled={storageLabelPrinting}>
+                Cancel
+              </Button>
+              <Button variant="primary" size="sm" onClick={downloadStorageLabels} loading={storageLabelPrinting} icon="download">
                 Download PDF
               </Button>
             </div>

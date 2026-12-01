@@ -6,11 +6,12 @@ import JsBarcode from "jsbarcode";
 import QRCode from "qrcode";
 import AppLayout from "@/components/layout/AppLayout";
 import { mockApi } from "@/api";
-import { Binder, BarcodeFormat, MovementEvent, ProductTray, WorkflowStage } from "@/domain/types";
+import { Binder, BarcodeFormat, MovementEvent, ProductTray, StorageCrate, WorkflowStage } from "@/domain/types";
 import { MAX_TRAYS_PER_BATCH } from "@/domain/barcode";
 import { downloadTrayLabelsA4Pdf } from "@/services/labelPrint";
 import { useSession } from "@/services/session";
 import { can } from "@/services/permission";
+import { getProductIdentityKey } from "@/domain/storage";
 
 interface BinderTrace {
   binder: Binder;
@@ -18,6 +19,14 @@ interface BinderTrace {
   events: MovementEvent[];
   stages: WorkflowStage[];
   actors: Array<{ userId: string; fullName: string }>;
+}
+
+interface CrateProductSummary {
+  trayCount: number;
+  productKey?: string;
+  productNames: Set<string>;
+  hasMixedProducts: boolean;
+  hasUnverifiedProduct: boolean;
 }
 
 function getRouteBinderId(): string | null {
@@ -29,6 +38,13 @@ function getRouteBinderId(): string | null {
   const id = match?.[1];
   if (id && id !== "detail" && id !== "new") return id;
   return new URLSearchParams(window.location.search).get("binder");
+}
+
+function getRouteTrayId(): string | null {
+  if (typeof window === "undefined") return null;
+  const hashQuery = window.location.hash.split("?")[1] || "";
+  return new URLSearchParams(window.location.search).get("tray") ||
+    new URLSearchParams(hashQuery).get("tray");
 }
 
 const BarcodePreview: React.FC<{ value: string; symbology: BarcodeFormat["symbology"] }> = ({
@@ -72,18 +88,102 @@ export default function BinderDetailPage() {
   const [trace, setTrace] = useState<BinderTrace | null>(null);
   const [symbology, setSymbology] = useState<BarcodeFormat["symbology"]>("CODE128");
   const [trayCountInput, setTrayCountInput] = useState("");
+  const [capacityInput, setCapacityInput] = useState("");
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(true);
   const [issuing, setIssuing] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [feedback, setFeedback] = useState<{ type: "error" | "success"; message: string } | null>(null);
+  const [crates, setCrates] = useState<StorageCrate[]>([]);
+  const [storageTrays, setStorageTrays] = useState<ProductTray[]>([]);
+  const [trayDrafts, setTrayDrafts] = useState<Record<string, {
+    quantity: string;
+    creationDate: string;
+    expirationDate: string;
+    inspectionStatus: "INSPECTED" | "UNINSPECTED";
+    crateId: string;
+    reason: string;
+  }>>({});
   const canIssueTrays = can(currentUser, "binder.create") || can(currentUser, "barcode.manage");
+  const canEditTray = can(currentUser, "binder.edit") || can(currentUser, "barcode.manage");
+  const binderById = useMemo(
+    () => new Map(binders.map((binder) => [binder.id, binder])),
+    [binders]
+  );
+  const crateProducts = useMemo(() => {
+    const summaries = new Map<string, CrateProductSummary>(
+      crates.map((crate) => [crate.id, {
+        trayCount: 0,
+        productNames: new Set<string>(),
+        hasMixedProducts: false,
+        hasUnverifiedProduct: false,
+      }])
+    );
+    storageTrays.forEach((tray) => {
+      if (!tray.crateId) return;
+      const summary = summaries.get(tray.crateId);
+      if (!summary) return;
+      summary.trayCount += 1;
+      const binder = binderById.get(tray.binderId);
+      const productKey = getProductIdentityKey(binder);
+      if (!productKey) {
+        summary.hasUnverifiedProduct = true;
+      } else if (!summary.productKey) {
+        summary.productKey = productKey;
+      } else if (summary.productKey !== productKey) {
+        summary.hasMixedProducts = true;
+      }
+      if (binder?.productName) summary.productNames.add(binder.productName);
+    });
+    return summaries;
+  }, [binders, binderById, crates, storageTrays]);
+
+  const updateTrayDraft = (tray: ProductTray, patch: Partial<NonNullable<typeof trayDrafts[string]>>) => {
+    setTrayDrafts((current) => {
+      const previous = current[tray.id] || {
+        quantity: String(tray.quantity ?? 0),
+        creationDate: tray.creationDate || tray.createdAt.slice(0, 10),
+        expirationDate: tray.expirationDate || "",
+        inspectionStatus: tray.inspectionStatus || "UNINSPECTED",
+        crateId: tray.crateId || "",
+        reason: "",
+      };
+      return { ...current, [tray.id]: { ...previous, ...patch } };
+    });
+  };
+
+  const saveTrayDetails = async (tray: ProductTray) => {
+    if (!currentUser) return;
+    const draft = trayDrafts[tray.id] || {
+      quantity: String(tray.quantity ?? 0),
+      creationDate: tray.creationDate || tray.createdAt.slice(0, 10),
+      expirationDate: tray.expirationDate || "",
+      inspectionStatus: tray.inspectionStatus || "UNINSPECTED",
+      crateId: tray.crateId || "",
+      reason: "",
+    };
+    const response = await mockApi.updateTrayStorage(tray.id, {
+      quantity: Number(draft.quantity),
+      creationDate: draft.creationDate,
+      expirationDate: draft.expirationDate || undefined,
+      inspectionStatus: draft.inspectionStatus,
+      crateId: draft.crateId || undefined,
+    }, currentUser, draft.reason);
+    if (!response.ok || !response.data) {
+      setFeedback({ type: "error", message: response.error?.message || "Could not save tray details." });
+      return;
+    }
+    const updatedTray = response.data.tray;
+    setStorageTrays((current) => current.map((item) => item.id === tray.id ? updatedTray : item));
+    setFeedback({ type: "success", message: `Tray ${tray.trayNumber} details saved.` });
+    setRefreshVersion((version) => version + 1);
+  };
 
   useEffect(() => {
     let active = true;
-    Promise.all([mockApi.getBinders(), mockApi.getBarcodeFormats()])
-      .then(([binderResponse, formatResponse]) => {
+    Promise.all([mockApi.getBinders(), mockApi.getBarcodeFormats(), mockApi.getStorageHierarchy()])
+      .then(([binderResponse, formatResponse, hierarchyResponse]) => {
         if (!active) return;
         if (!binderResponse.ok || !binderResponse.data) {
           throw new Error(binderResponse.error?.message || "Unable to load binders.");
@@ -101,6 +201,10 @@ export default function BinderDetailPage() {
             type: "error",
             message: formatResponse.error?.message || "Could not load barcode format configuration.",
           });
+        }
+        if (hierarchyResponse.ok && hierarchyResponse.data) {
+          setCrates(hierarchyResponse.data.crates.filter((crate) => crate.active));
+          setStorageTrays(hierarchyResponse.data.trays);
         }
       })
       .catch((error: unknown) => {
@@ -129,7 +233,11 @@ export default function BinderDetailPage() {
           throw new Error(response.error?.message || "Unable to load batch and tray history.");
         }
         setTrace(response.data);
-        setTrayCountInput(String(response.data.binder.trayCount || ""));
+        setTrayCountInput("");
+        setCapacityInput(String(
+          response.data.binder.trayCount ||
+          Math.max(response.data.trays.length + 1, 1)
+        ));
         setFeedback(null);
       })
       .catch((error: unknown) => {
@@ -139,6 +247,20 @@ export default function BinderDetailPage() {
       active = false;
     };
   }, [selectedId, refreshVersion]);
+
+  const targetTrayId = getRouteTrayId();
+  const trayCapacity = trace?.binder.trayCount ?? Number(capacityInput);
+  const remainingTraySlots = trace ? Math.max(0, trayCapacity - trace.trays.length) : 0;
+  const trayProductKey = trace ? getProductIdentityKey(trace.binder) : undefined;
+
+  useEffect(() => {
+    if (!trace || !targetTrayId) return;
+    if (!trace.trays.some((tray) => tray.id === targetTrayId)) {
+      setFeedback({ type: "error", message: "The requested tray is not issued for this batch." });
+      return;
+    }
+    document.getElementById(`tray-card-${targetTrayId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [trace, targetTrayId]);
 
   const actorNames = useMemo(
     () => new Map(trace?.actors.map((actor) => [actor.userId, actor.fullName]) || []),
@@ -155,7 +277,8 @@ export default function BinderDetailPage() {
         trace.binder.id,
         Number(trayCountInput),
         currentUser,
-        reason
+        reason,
+        Number(capacityInput)
       );
       if (!response.ok || !response.data) {
         setFeedback({ type: "error", message: response.error?.message || "Could not issue tray labels." });
@@ -192,6 +315,10 @@ export default function BinderDetailPage() {
           strength: trace.binder.strength,
           lotNo: trace.binder.lotNo,
           batchNo: trace.binder.batchNo,
+          quantity: tray.quantity ?? 0,
+          inspectionStatus: tray.inspectionStatus ?? "UNINSPECTED",
+          creationDate: tray.creationDate || tray.createdAt.slice(0, 10),
+          expirationDate: tray.expirationDate,
         })),
         `${trace.binder.batchNo}-tray-labels.pdf`
       );
@@ -248,7 +375,7 @@ export default function BinderDetailPage() {
           </section>
         ) : !trace ? (
           <section className="rounded-xl bg-surface-container-lowest p-6 text-on-surface-variant">
-            No binder is available. Create a batch first to register its trays.
+            No binder is available. Create a batch first, then issue tray labels in batches up to its configured capacity.
           </section>
         ) : (
           <>
@@ -264,9 +391,9 @@ export default function BinderDetailPage() {
                 <p className="text-sm text-on-surface-variant">{trace.binder.batchNo}</p>
               </div>
               <div>
-                <p className="text-xs uppercase tracking-wide text-on-surface-variant">Tray count</p>
-                <p className="mt-1 font-semibold text-on-surface">{trace.trays.length || trace.binder.trayCount || "Not recorded"}</p>
-                <p className="text-sm text-on-surface-variant">Each tray moves as an individual record</p>
+                <p className="text-xs uppercase tracking-wide text-on-surface-variant">Tray barcode issuance</p>
+                <p className="mt-1 font-semibold text-on-surface">{trace.trays.length} of {trace.binder.trayCount ?? "—"} labels issued</p>
+                <p className="text-sm text-on-surface-variant">{remainingTraySlots} capacity remaining</p>
               </div>
               <div>
                 <p className="text-xs uppercase tracking-wide text-on-surface-variant">Batch phase summary</p>
@@ -285,8 +412,14 @@ export default function BinderDetailPage() {
                   <h2 className="text-lg font-semibold text-on-surface">Tray barcode labels</h2>
                   <p className="mt-1 max-w-2xl text-sm text-on-surface-variant">
                     The A4 PDF has one label per tray with both a camera-readable QR code and a Code 128 barcode.
-                    The tray count is recorded once; no unit-level movement or quantity calculation is performed.
+                    Quantity, creation and expiration dates, inspection status, and crate assignment are maintained per tray.
+                    Barcode values are read-only after issuance; admins can edit tray metadata with a reason.
                   </p>
+                  {canEditTray && (
+                    <p className="mt-2 text-xs text-on-surface-variant">
+                      Crates show their current tray count and product. Empty crates or crates holding this same product can be selected; incompatible crates are disabled.
+                    </p>
+                  )}
                 </div>
                 {trace.trays.length > 0 && (
                   <button
@@ -300,7 +433,7 @@ export default function BinderDetailPage() {
                 )}
               </div>
 
-              {trace.trays.length > 0 ? (
+              {trace.trays.length > 0 && (
                 <>
                   {trace.binder.unitBarcodes?.length ? (
                     <p className="mt-3 text-xs text-on-surface-variant">
@@ -311,11 +444,21 @@ export default function BinderDetailPage() {
                     {trace.trays.map((tray) => {
                       const stage = trace.stages.find((item) => item.id === tray.stageId);
                       const trayEvents = trace.events.filter((event) => event.trayId === tray.id);
+                      const draft = trayDrafts[tray.id];
+                      const creationDate = draft?.creationDate ?? tray.creationDate ?? tray.createdAt.slice(0, 10);
+                      const expirationDate = draft?.expirationDate ?? tray.expirationDate ?? "";
+                      const inspectionStatus = draft?.inspectionStatus ?? tray.inspectionStatus ?? "UNINSPECTED";
+                      const crateId = draft?.crateId ?? tray.crateId ?? "";
+                      const quantity = draft?.quantity ?? String(tray.quantity ?? 0);
                       return (
-                        <article key={tray.id} className="rounded-lg border border-outline-variant p-4">
+                        <article
+                          id={`tray-card-${tray.id}`}
+                          key={tray.id}
+                          className={`rounded-lg border p-4 ${targetTrayId === tray.id ? "border-primary ring-2 ring-primary/30" : "border-outline-variant"}`}
+                        >
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <h3 className="font-semibold text-on-surface">Tray {tray.trayNumber} of {trace.trays.length}</h3>
+                              <h3 className="font-semibold text-on-surface">Tray {tray.trayNumber} of {trace.binder.trayCount ?? trace.trays.length}</h3>
                               <p className="mt-1 font-mono text-xs text-on-surface-variant">{tray.barcode}</p>
                             </div>
                             <span className="rounded-full bg-primary-container/20 px-2 py-1 text-xs font-medium text-primary">
@@ -326,8 +469,90 @@ export default function BinderDetailPage() {
                             <BarcodePreview value={tray.barcode} symbology={symbology} />
                           </div>
                           <p className="mt-2 text-xs text-on-surface-variant">
+                            Quantity {quantity} · {inspectionStatus === "INSPECTED" ? "Inspected" : "Uninspected"} ·
+                            {" "}Created {creationDate} · Expires {expirationDate || "not set"}
+                          </p>
+                          <p className="mt-2 text-xs text-on-surface-variant">
                             Location {tray.locationId || "not recorded"} · Equipment {tray.equipmentId || "not recorded"}
                           </p>
+                          <div className="mt-3 space-y-3 rounded-lg bg-surface-container-low p-3">
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                  <label className="text-xs font-semibold text-on-surface-variant">
+                                    Product quantity in tray
+                                    <input type="number" min={0} step={1} value={quantity}
+                                      onChange={(event) => updateTrayDraft(tray, { quantity: event.target.value })}
+                                      disabled={!canEditTray}
+                                      className="mt-1 min-h-10 w-full rounded border border-outline-variant bg-surface px-2 text-sm text-on-surface" />
+                                  </label>
+                                  <label className="text-xs font-semibold text-on-surface-variant">
+                                    Inspection
+                                    <select value={inspectionStatus}
+                                      onChange={(event) => updateTrayDraft(tray, { inspectionStatus: event.target.value as "INSPECTED" | "UNINSPECTED" })}
+                                      disabled={!canEditTray}
+                                      className="mt-1 min-h-10 w-full rounded border border-outline-variant bg-surface px-2 text-sm text-on-surface">
+                                      <option value="UNINSPECTED">Uninspected</option>
+                                      <option value="INSPECTED">Inspected</option>
+                                    </select>
+                                  </label>
+                                  <label className="text-xs font-semibold text-on-surface-variant">
+                                    Creation date
+                                    <input type="date" value={creationDate}
+                                      onChange={(event) => updateTrayDraft(tray, { creationDate: event.target.value })}
+                                      disabled={!canEditTray}
+                                      className="mt-1 min-h-10 w-full rounded border border-outline-variant bg-surface px-2 text-sm text-on-surface" />
+                                  </label>
+                                  <label className="text-xs font-semibold text-on-surface-variant">
+                                    Expiration date
+                                    <input type="date" value={expirationDate}
+                                      onChange={(event) => updateTrayDraft(tray, { expirationDate: event.target.value })}
+                                      disabled={!canEditTray}
+                                      className="mt-1 min-h-10 w-full rounded border border-outline-variant bg-surface px-2 text-sm text-on-surface" />
+                                  </label>
+                                  <label className="text-xs font-semibold text-on-surface-variant sm:col-span-2">
+                                    Crate
+                                    <select value={crateId}
+                                      onChange={(event) => updateTrayDraft(tray, { crateId: event.target.value })}
+                                      disabled={!canEditTray}
+                                      className="mt-1 min-h-10 w-full rounded border border-outline-variant bg-surface px-2 text-sm text-on-surface">
+                                      <option value="">Not in a crate</option>
+                                      {crates.map((crate) => {
+                                        const summary = crateProducts.get(crate.id);
+                                        const compatible = Boolean(trayProductKey)
+                                          && !summary?.hasMixedProducts
+                                          && !summary?.hasUnverifiedProduct
+                                          && (!summary?.productKey || summary.productKey === trayProductKey);
+                                        const isCurrentCrate = crate.id === tray.crateId;
+                                        const contents = !summary?.trayCount
+                                          ? "Empty"
+                                          : summary.hasMixedProducts
+                                            ? "Mixed products"
+                                            : summary.hasUnverifiedProduct
+                                              ? "Unverified product"
+                                              : Array.from(summary.productNames).join(", ") || "Product unavailable";
+                                        return (
+                                          <option key={crate.id} value={crate.id} disabled={!compatible && !isCurrentCrate}>
+                                            {crate.code} · {crate.barcode} · {summary?.trayCount ?? 0} tray(s) · {contents}{compatible ? "" : " · incompatible"}
+                                          </option>
+                                        );
+                                      })}
+                                    </select>
+                                  </label>
+                                </div>
+                                {canEditTray && (
+                                  <div className="flex flex-col gap-2 sm:flex-row">
+                                    <input aria-label="Reason for tray change" minLength={5}
+                                      placeholder="Reason for change (at least 5 characters)"
+                                      value={draft?.reason ?? ""}
+                                      onChange={(event) => updateTrayDraft(tray, { reason: event.target.value })}
+                                      className="min-h-10 flex-1 rounded border border-outline-variant bg-surface px-3 text-sm text-on-surface" />
+                                    <button type="button" onClick={() => void saveTrayDetails(tray)}
+                                      disabled={(draft?.reason || "").trim().length < 5}
+                                      className="min-h-10 rounded bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-50">
+                                      Save tray
+                                    </button>
+                                  </div>
+                                )}
+                          </div>
                           <details className="mt-3 border-t border-outline-variant pt-2">
                             <summary className="cursor-pointer text-sm font-medium text-primary">
                               {trayEvents.length} tray movement events
@@ -356,28 +581,42 @@ export default function BinderDetailPage() {
                     })}
                   </div>
                 </>
-              ) : canIssueTrays ? (
-                <div className="mt-5 max-w-2xl rounded-lg bg-surface-container-low p-4">
-                  <p className="text-sm text-on-surface-variant">
-                    This legacy batch has no tray records. Enter its tray count to assign individual barcodes.
-                    Individual tray history will begin now; earlier batch history will remain available separately.
+              )}
+              {canIssueTrays && (remainingTraySlots > 0 || trace.binder.trayCount === undefined) && (
+                <div className="mt-5 max-w-3xl rounded-lg bg-surface-container-low p-4">
+                  <p className="font-semibold text-on-surface">Issue tray barcodes</p>
+                  <p className="mt-1 text-sm text-on-surface-variant">
+                    Create any number of labels up to the remaining capacity. Existing barcode values never change.
                   </p>
+                  {trace.binder.trayCount === undefined && (
+                    <label className="mt-3 flex max-w-sm flex-col gap-1 text-sm font-medium text-on-surface">
+                      Maximum tray capacity
+                      <input
+                        type="number"
+                        value={capacityInput}
+                        onChange={(event) => setCapacityInput(event.target.value)}
+                        min={Math.max(1, trace.trays.length + 1)}
+                        max={MAX_TRAYS_PER_BATCH}
+                        step={1}
+                        className="min-h-10 rounded-lg border border-outline-variant bg-surface px-3"
+                      />
+                    </label>
+                  )}
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <label className="flex flex-col gap-1 text-sm font-medium text-on-surface">
-                      Number of trays
+                      Barcodes to create now
                       <input
                         type="number"
                         value={trayCountInput}
                         onChange={(event) => setTrayCountInput(event.target.value)}
                         min={1}
-                        max={MAX_TRAYS_PER_BATCH}
+                        max={remainingTraySlots}
                         step={1}
-                        disabled={trace.binder.trayCount !== undefined}
                         className="min-h-10 rounded-lg border border-outline-variant bg-surface px-3"
                       />
                     </label>
                     <label className="flex flex-col gap-1 text-sm font-medium text-on-surface">
-                      Reason for starting tray tracking
+                      Reason for issuance
                       <input
                         value={reason}
                         onChange={(event) => setReason(event.target.value)}
@@ -390,15 +629,21 @@ export default function BinderDetailPage() {
                   <button
                     type="button"
                     onClick={issueTrayLabels}
-                    disabled={issuing || !Number.isSafeInteger(Number(trayCountInput)) || Number(trayCountInput) < 1 || Number(trayCountInput) > MAX_TRAYS_PER_BATCH || reason.trim().length < 5}
+                    disabled={issuing || !Number.isSafeInteger(Number(trayCountInput)) || Number(trayCountInput) < 1 || Number(trayCountInput) > remainingTraySlots || (trace.binder.trayCount === undefined && (!Number.isSafeInteger(Number(capacityInput)) || Number(capacityInput) < trace.trays.length + 1 || Number(capacityInput) > MAX_TRAYS_PER_BATCH)) || reason.trim().length < 5}
                     className="mt-3 min-h-10 rounded-lg bg-primary px-4 font-semibold text-on-primary disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {issuing ? "Registering trays…" : "Register trays and issue barcodes"}
+                    {issuing ? "Creating labels…" : `Create ${Number(trayCountInput) || 0} tray barcode(s)`}
                   </button>
                 </div>
-              ) : (
+              )}
+              {trace.binder.trayCount !== undefined && remainingTraySlots === 0 && (
                 <p className="mt-5 rounded-lg bg-surface-container-low p-4 text-sm text-on-surface-variant">
-                  No trays have been registered, and your permissions do not allow issuing tray labels.
+                  The configured tray capacity is fully issued.
+                </p>
+              )}
+              {!canIssueTrays && trace.trays.length === 0 && (
+                <p className="mt-5 rounded-lg bg-surface-container-low p-4 text-sm text-on-surface-variant">
+                  No tray labels have been created, and your permissions do not allow issuing barcode labels.
                 </p>
               )}
             </section>

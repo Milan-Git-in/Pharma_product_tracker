@@ -1,0 +1,11 @@
+NOT FOR AI | COPILOT | CLAUDE | AI CODE ASSISTANTS | DEVELOPER USE ONLY 
+
+If you only lose the PDF, **the barcode isn’t gone**: the room, rack, crate, pallet, and tray records retain their codes, so the label can be recovered and reprinted.
+
+The bigger risk is that this demo stores both records and audit history in the browser. If that browser’s storage is cleared, lost, or unavailable, the data may be lost too; the audit trail shares that same storage, so it isn’t an independent backup. See `storage.ts`.
+
+I agree audit history should be part of the solution, but **not the only recovery mechanism**. Keep the full list out of the main view; provide a searchable, paginated barcode register, with audit events that open the original record and let an authorized user reprint the same code. That’s better than making people scroll through thousands of labels.
+
+There’s already some groundwork: creation and print/reprint actions are logged. But the current audit experience needs work for this use: tray issuance records the batch’s first and last barcode rather than every issued code, and the audit page doesn’t offer dedicated barcode-event filters. See `index.ts` and `AuditTrailPage.tsx`.
+
+**My recommendation:** make barcode recovery and audit history the next focus, including complete code-to-entity records, searchable barcode events, and reprinting from the event or record. For production, the records and audit log must also live in durable server-side storage with backups—not only in this browser demo.

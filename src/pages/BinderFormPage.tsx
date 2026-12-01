@@ -167,7 +167,7 @@ export default function CreateEditBinderPage() {
             <p className="mt-1 text-sm text-on-surface-variant">
               Created {new Date(createdBinder.createdAt).toLocaleString()}
               {createdBinder.barcode ? ` · Batch label ${createdBinder.barcode}` : ""}
-              {` · ${createdBinder.trayCount} trays registered`}
+              {` · capacity for ${createdBinder.trayCount} trays; labels can be issued in batches`}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Link
@@ -207,7 +207,7 @@ export default function CreateEditBinderPage() {
                 <input className={inputClass} value={form.batchSize} onChange={(event) => updateField("batchSize", event.target.value)} required />
               </label>
               <label className={labelClass}>
-                Number of physical trays
+                Maximum physical tray capacity
                 <input
                   type="number"
                   className={inputClass}
@@ -219,7 +219,7 @@ export default function CreateEditBinderPage() {
                   required
                 />
                 <span className="mt-1 block normal-case tracking-normal text-on-surface-variant">
-                  Each tray is tracked and moved separately. Enter 1–{MAX_TRAYS_PER_BATCH}; this is not calculated from batch units.
+                  This is the batch maximum. Tray barcodes can be issued later in smaller batches up to this limit.
                 </span>
               </label>
               <label className={labelClass}>
