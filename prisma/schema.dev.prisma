@@ -1,0 +1,15 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider          = "postgresql"
+  url               = env("MIGRATE_DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+}
+
+/// REMOVABLE: Setup-only model for validating runtime DML permissions.
+model SetupCheck {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+}

@@ -1,0 +1,13 @@
+node_modules
+.next
+.git
+.env*
+!.env.example
+*.md
+docker-compose*.yml
+backups
+logs
+.vscode
+stitch_pharma_product_tracking_system
+stitch_pharma_product_tracking_system.zip
+coverage
