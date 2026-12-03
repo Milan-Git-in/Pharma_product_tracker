@@ -5,14 +5,12 @@
  * groups are written.
  */
 
-import React, { createContext, useContext, useState, useEffect, useRef } from "react";
-import { Role, User, Group } from "@/domain/types";
-import { Storage } from "./storage";
+import React, { createContext, useContext, useState, useEffect } from "react";
+import { Role, User } from "@/domain/types";
 import { initializeSeedData } from "@/config/seed";
 import { TimeService } from "./time";
 import { fmtDateTime } from "./format";
-import { rolesForUser } from "./permission";
-import { mockApi } from "@/api";
+import { authClient } from "./auth-client";
 
 import { getAllTerms, subscribeTerms, TermsDictionary } from "@/config/terms";
 
@@ -33,13 +31,6 @@ interface SessionContextType {
 
 const SessionContext = createContext<SessionContextType | null>(null);
 
-const CANONICAL_USER_ID: Record<Role, string> = {
-  ADMIN: "u-admin1",
-  INITIATOR: "u-init1",
-  HOD: "u-hod1",
-  QA: "u-qa1",
-};
-
 const ROLES: Role[] = ["ADMIN", "INITIATOR", "HOD", "QA"];
 
 function readStoredRole(): Role | null {
@@ -48,59 +39,19 @@ function readStoredRole(): Role | null {
   return ROLES.includes(saved) ? saved : null;
 }
 
-function readStoredUserId(): string | null {
-  if (typeof window === "undefined") return null;
-  if (window.localStorage.getItem("pts_signed_out") === "1") return null;
-  const id = window.localStorage.getItem("pts_active_user_id");
-  if (id) return id;
-  const legacy = window.localStorage.getItem("pts_active_user");
-  if (!legacy) return null;
-  try {
-    const parsed = JSON.parse(legacy);
-    return typeof parsed?.id === "string" ? parsed.id : null;
-  } catch {
-    return null;
-  }
-}
-
-function persistSession(user: User | null, role: Role) {
+function persistRole(role: Role | null) {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem("pts_active_role", role);
-  if (user) {
-    window.localStorage.setItem("pts_active_user_id", user.id);
-    window.localStorage.removeItem("pts_signed_out");
-    window.localStorage.removeItem("pts_active_user");
-  } else {
-    window.localStorage.removeItem("pts_active_user_id");
-    window.localStorage.removeItem("pts_active_user");
-    window.localStorage.setItem("pts_signed_out", "1");
-  }
-}
-
-function userForRole(users: User[], groups: Group[], role: Role): User | null {
-  const groupIds = new Set(
-    groups.filter((group) => group.active && group.role === role).map((group) => group.id)
-  );
-  const holdsRole = (user: User) =>
-    user.status === "ACTIVE" && user.groupIds.some((id) => groupIds.has(id));
-
-  return (
-    users.find((user) => user.id === CANONICAL_USER_ID[role] && holdsRole(user)) ||
-    users.find(holdsRole) ||
-    null
-  );
+  if (role) window.localStorage.setItem("pts_active_role", role);
+  else window.localStorage.removeItem("pts_active_role");
 }
 
 export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentRole, setCurrentRole] = useState<Role>("ADMIN");
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
-  const [isDevMode, setIsDevMode] = useState(true);
+  const [isDevMode, setIsDevMode] = useState(process.env.NODE_ENV !== "production");
   const [serverTimeStr, setServerTimeStr] = useState("26/02/2025 14:30");
   const [terms, setTermsState] = useState<TermsDictionary>(getAllTerms());
-
-  const userIdRef = useRef<string | null>(null);
-  const roleRef = useRef<Role>("ADMIN");
 
   useEffect(() => {
     return subscribeTerms((latest) => {
@@ -112,7 +63,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (typeof window === "undefined") return;
     const searchParams = new URLSearchParams(window.location.search);
     const hashParams = window.location.hash.includes("dev=1");
-    if (searchParams.get("dev") === "1" || hashParams) {
+    if (process.env.NODE_ENV !== "production" && (searchParams.get("dev") === "1" || hashParams)) {
       setIsDevMode(true);
     }
   }, []);
@@ -127,111 +78,73 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, []);
 
   const commit = (user: User | null, role: Role) => {
-    userIdRef.current = user?.id ?? null;
-    roleRef.current = role;
     setCurrentUser(user ? { ...user } : null);
     setCurrentRole(role);
-    persistSession(user, role);
-  };
-
-  const syncFromDirectory = () => {
-    const id = userIdRef.current;
-    if (!id) return;
-    const users = Storage.getMemItem<User[]>("users");
-    const groups = Storage.getMemItem<Group[]>("groups");
-    if (!users || !groups) return;
-
-    const fresh = users.find((user) => user.id === id);
-    if (!fresh || fresh.status !== "ACTIVE") {
-      commit(null, roleRef.current);
-      return;
-    }
-
-    const roles = rolesForUser(fresh, groups);
-    if (roles.length === 0) {
-      commit(null, roleRef.current);
-      return;
-    }
-    const nextRole = roles.includes(roleRef.current) ? roleRef.current : roles[0];
-    commit(fresh, nextRole);
+    persistRole(user ? role : null);
   };
 
   useEffect(() => {
     let cancelled = false;
 
     const init = async () => {
-      await initializeSeedData(false);
-      await Storage.getItem<Group[]>("groups");
-      await Storage.getItem<User[]>("users");
-      if (cancelled) return;
-
-      const storedId = readStoredUserId();
-      userIdRef.current = storedId;
-      const storedRole = readStoredRole();
-      if (storedRole) roleRef.current = storedRole;
-
-      if (storedId) {
-        syncFromDirectory();
+      try {
+        await initializeSeedData(false);
+        if (cancelled) return;
+        const storedRole = readStoredRole();
+        const session = await authClient.session();
+        if (cancelled) return;
+        if (session.ok && session.data) {
+          const user = session.data.user;
+          const userRoles = user.roles ?? [];
+          if (user.status === "ACTIVE" && userRoles.length > 0) {
+            const role = storedRole && userRoles.includes(storedRole) ? storedRole : userRoles[0];
+            commit(user, role);
+          }
+        } else if (session.status !== 401) {
+          console.error("Could not restore the PostgreSQL-backed auth session.", session.error);
+        }
+      } catch (error) {
+        console.error("Could not initialize the application session.", error);
+      } finally {
+        if (!cancelled) setReady(true);
       }
-      setReady(true);
     };
 
-    init();
-
-    const unsubscribe = Storage.subscribe((key) => {
-      if (key === "users" || key === "groups") {
-        syncFromDirectory();
-      }
-    });
+    void init();
 
     return () => {
       cancelled = true;
-      unsubscribe();
     };
   }, []);
 
   const login = async (user: User): Promise<boolean> => {
-    const users = (await Storage.getItem<User[]>("users")) || [];
-    const groups = (await Storage.getItem<Group[]>("groups")) || [];
-    const freshUser = users.find((candidate) => candidate.id === user.id);
-    const roles = rolesForUser(freshUser, groups);
-    if (!freshUser || freshUser.status !== "ACTIVE" || roles.length === 0) {
-      commit(null, roleRef.current);
+    const roles = user.roles ?? [];
+    if (user.status !== "ACTIVE" || roles.length === 0) {
       return false;
     }
-    commit(freshUser, roles[0]);
+    const storedRole = readStoredRole();
+    const role = storedRole && roles.includes(storedRole) ? storedRole : roles[0];
+    commit(user, role);
     return true;
   };
 
   const logout = async () => {
-    const user = currentUser;
-    commit(null, roleRef.current);
-    if (user) {
-      try {
-        await mockApi.logout(user);
-      } catch {
-        // Session is already cleared locally if the audit write fails.
-      }
+    if (!currentUser) return;
+    const result = await authClient.logout();
+    if (!result.ok) {
+      throw new Error(result.error?.message || "Could not end the server session.");
     }
+    commit(null, currentRole);
   };
 
   const handleSetRole = async (role: Role): Promise<boolean> => {
-    const users = (await Storage.getItem<User[]>("users")) || [];
-    const groups = (await Storage.getItem<Group[]>("groups")) || [];
-    const match = userForRole(users, groups, role);
-    if (!match) return false;
-    commit(match, role);
+    if (!currentUser || !(currentUser.roles ?? []).includes(role)) return false;
+    commit(currentUser, role);
     return true;
   };
 
   const handleResetData = async () => {
     await initializeSeedData(true);
-    await Storage.getItem<Group[]>("groups");
-    await Storage.getItem<User[]>("users");
-    const restored = await handleSetRole(roleRef.current);
-    if (!restored) {
-      await handleSetRole("ADMIN");
-    }
   };
 
   const term = (key: keyof TermsDictionary) => {

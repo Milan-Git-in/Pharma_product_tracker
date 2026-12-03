@@ -7,7 +7,7 @@ import StatusPill from "@/components/ui/StatusPill";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import { Group, User, Role } from "@/domain/types";
-import { mockApi } from "@/api";
+import { directoryClient } from "@/services/directory-client";
 import { useSession } from "@/services/session";
 import { can } from "@/services/permission";
 import { useToast } from "@/components/ui/Toast";
@@ -209,20 +209,17 @@ export default function GroupsAccessPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [groupsRes, usersRes] = await Promise.all([
-        mockApi.getGroups(),
-        mockApi.getUsers(),
-      ]);
+      const response = await directoryClient.getGroupAccessBootstrap();
+      if (!response.ok || !response.data) {
+        showToast("error", "Error", response.error?.message || "Failed to load role groups.");
+        return;
+      }
 
-      if (groupsRes.ok && groupsRes.data) {
-        setGroups(groupsRes.data);
-        if (!selectedGroupId && groupsRes.data.length > 0) {
-          setSelectedGroupId(groupsRes.data[0].id);
-        }
+      setGroups(response.data.groups);
+      if (!selectedGroupId && response.data.groups.length > 0) {
+        setSelectedGroupId(response.data.groups[0].id);
       }
-      if (usersRes.ok && usersRes.data) {
-        setUsers(usersRes.data);
-      }
+      setUsers(response.data.users);
     } catch (err) {
       console.error("Failed to load groups:", err);
       showToast("error", "Error", "Failed to load role groups.");
@@ -297,10 +294,14 @@ export default function GroupsAccessPage() {
 
     setSaving(true);
     try {
-      const res = await mockApi.updateGroupPermissions(
+      if (typeof activeGroup.version !== "number") {
+        showToast("error", "Save Failed", "The selected group version is unavailable. Reload the directory and retry.");
+        return;
+      }
+      const res = await directoryClient.updateGroupPermissions(
         activeGroup.id,
         draftPermissions,
-        currentUser,
+        activeGroup.version,
         policyReason.trim()
       );
 
@@ -355,14 +356,13 @@ export default function GroupsAccessPage() {
     setSaving(true);
     try {
       if (groupModalMode === "CREATE") {
-        const res = await mockApi.createGroup(
+        const res = await directoryClient.createGroup(
           {
             name: groupFormName.trim(),
             role: groupFormRole,
             permissions: ["binder.view", "report.view"],
             active: groupFormActive,
           },
-          currentUser,
           groupFormReason.trim()
         );
         if (res.ok && res.data) {
@@ -374,14 +374,18 @@ export default function GroupsAccessPage() {
           showToast("error", "Creation Failed", res.error.message);
         }
       } else if (groupModalMode === "EDIT" && activeGroup) {
-        const res = await mockApi.updateGroup(
+        if (typeof activeGroup.version !== "number") {
+          showToast("error", "Update Failed", "The selected group version is unavailable. Reload the directory and retry.");
+          return;
+        }
+        const res = await directoryClient.updateGroup(
           activeGroup.id,
           {
             name: groupFormName.trim(),
             role: groupFormRole,
             active: groupFormActive,
           },
-          currentUser,
+          activeGroup.version,
           groupFormReason.trim()
         );
         if (res.ok && res.data) {

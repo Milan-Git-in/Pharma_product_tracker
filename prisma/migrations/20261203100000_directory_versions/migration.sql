@@ -1,0 +1,7 @@
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+
+ALTER TABLE "AppGroup"
+ADD COLUMN "version" INTEGER NOT NULL DEFAULT 0;
+
+COMMIT;

@@ -1,9 +1,7 @@
 /**
- * Mock API Layer (SPEC §3 Architecture & §9 Mock API)
- * The UI talks ONLY to /src/api. /src/api is the ONLY layer that touches storage.
- * Every endpoint is async (150–400 ms simulated latency) and returns:
- * { ok: true, data } or { ok: false, error: { code, message } }
- * Every mutating endpoint: check permission → validate → write → append audit entry → return.
+ * Legacy mock API for business modules that have not yet moved to PostgreSQL.
+ * The server-backed auth and directory flows use their typed service clients instead.
+ * Mock endpoints retain simulated latency and return the shared ApiResponse shape.
  */
 
 import { Api } from "@/services/api";
@@ -11,7 +9,7 @@ import { Storage, EntityRepository } from "@/services/storage";
 import { TimeService } from "@/services/time";
 import { AuditService } from "@/services/audit";
 import { can, rolesForUser } from "@/services/permission";
-import { verifyPassword, hashPassword } from "@/services/crypto";
+import { verifyPassword, hashPassword, generateSalt } from "@/services/crypto";
 import {
   User,
   Group,
@@ -50,6 +48,7 @@ import {
   previewNextBarcodes,
 } from "@/domain/barcode";
 import { calculateCrateOccupancy, getProductIdentityKey } from "@/domain/storage";
+import { addTrayStageSummaries } from "@/domain/binder-summary";
 
 // Entity Repositories
 const userRepo = new EntityRepository<User>("users");
@@ -63,6 +62,16 @@ const rackRepo = new EntityRepository<Rack>("racks");
 const rackRowRepo = new EntityRepository<RackRow>("rack_rows");
 const crateRepo = new EntityRepository<StorageCrate>("storage_crates");
 const palletRepo = new EntityRepository<Pallet>("pallets");
+
+function toSafeUser(user: User): User {
+  return {
+    ...user,
+    passwordHash: "",
+    salt: "",
+    passwordHistory: [],
+    passwordChangedAt: "",
+  };
+}
 
 async function getEquipmentCatalog(): Promise<Equipment[]> {
   const equipment = await Storage.getItem<Equipment[]>("equipment", SEED_EQUIPMENT);
@@ -142,20 +151,33 @@ function buildColdRoomDetails(
   };
 }
 
-function addTrayStageSummary(binder: Binder, trays: ProductTray[], stages: WorkflowStage[]): Binder {
-  const binderTrays = trays.filter((tray) => tray.binderId === binder.id);
-  if (!binderTrays.length) return { ...binder, issuedTrayCount: 0 };
+type BinderTraceData = {
+  binder: Binder;
+  trays: ProductTray[];
+  events: MovementEvent[];
+  stages: WorkflowStage[];
+  actors: Array<{ userId: string; fullName: string }>;
+};
 
-  const counts = new Map<string, number>();
-  binderTrays.forEach((tray) => counts.set(tray.stageId, (counts.get(tray.stageId) || 0) + 1));
-  const summary = Array.from(counts.entries())
-    .map(([stageId, count]) => {
-      const name = stages.find((stage) => stage.id === stageId)?.name || stageId;
-      return `${name}: ${count}/${binderTrays.length} trays`;
-    })
-    .join(" · ");
-
-  return { ...binder, stageSummary: summary, issuedTrayCount: binderTrays.length };
+function buildBinderTrace(
+  binder: Binder,
+  id: string,
+  allTrays: ProductTray[],
+  allEvents: MovementEvent[],
+  stages: WorkflowStage[],
+  users: User[],
+): BinderTraceData {
+  return {
+    binder: addTrayStageSummaries([binder], allTrays, stages)[0],
+    trays: allTrays
+      .filter((tray) => tray.binderId === id)
+      .sort((a, b) => a.trayNumber - b.trayNumber),
+    events: allEvents
+      .filter((event) => event.binderId === id)
+      .sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
+    stages: [...stages].sort((a, b) => a.order - b.order),
+    actors: users.map(({ userId, fullName }) => ({ userId, fullName })),
+  };
 }
 
 export const mockApi = {
@@ -300,7 +322,33 @@ export const mockApi = {
         trayRepo.getAll(),
         Storage.getItem<WorkflowStage[]>("workflow_stages", []),
       ]);
-      return binders.map((binder) => addTrayStageSummary(binder, trays, stages || []));
+      return addTrayStageSummaries(binders, trays, stages || []);
+    });
+  },
+
+  async getBinderDetailBootstrap(preferredBinderId?: string): Promise<ApiResponse<{
+    binders: Binder[];
+    trace: BinderTraceData | null;
+  }>> {
+    return Api.call(async () => {
+      const [allBinders, allTrays, configuredStages] = await Promise.all([
+        binderRepo.getAll(),
+        trayRepo.getAll(),
+        Storage.getItem<WorkflowStage[]>("workflow_stages", []),
+      ]);
+      const stages = configuredStages || [];
+      const binders = addTrayStageSummaries(allBinders, allTrays, stages);
+      const selectedBinder = allBinders.find((binder) => binder.id === preferredBinderId) || allBinders[0];
+      if (!selectedBinder) return { binders, trace: null };
+
+      const [allEvents, users] = await Promise.all([
+        eventRepo.getAll(),
+        userRepo.getAll(),
+      ]);
+      return {
+        binders,
+        trace: buildBinderTrace(selectedBinder, selectedBinder.id, allTrays, allEvents, stages, users),
+      };
     });
   },
 
@@ -522,13 +570,7 @@ export const mockApi = {
     });
   },
 
-  async getBinderTrace(id: string): Promise<ApiResponse<{
-    binder: Binder;
-    trays: ProductTray[];
-    events: MovementEvent[];
-    stages: WorkflowStage[];
-    actors: Array<{ userId: string; fullName: string }>;
-  }>> {
+  async getBinderTrace(id: string): Promise<ApiResponse<BinderTraceData>> {
     return Api.call(async () => {
       const binder = await binderRepo.getById(id);
       if (!binder) throw { code: "NOT_FOUND", message: `Binder with ID ${id} not found.` };
@@ -540,15 +582,7 @@ export const mockApi = {
         trayRepo.getAll(),
       ]);
 
-      return {
-        binder: addTrayStageSummary(binder, allTrays, stages || []),
-        trays: allTrays.filter((tray) => tray.binderId === id).sort((a, b) => a.trayNumber - b.trayNumber),
-        events: allEvents
-          .filter((event) => event.binderId === id)
-          .sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
-        stages: (stages || []).sort((a, b) => a.order - b.order),
-        actors: users.map(({ userId, fullName }) => ({ userId, fullName })),
-      };
+      return buildBinderTrace(binder, id, allTrays, allEvents, stages || [], users);
     });
   },
 
@@ -2185,10 +2219,10 @@ export const mockApi = {
     });
   },
 
-  // --- Users & Groups Endpoints (SPEC §9 & Phase 3) ---
+  // --- Local self-test user/group fixtures; admin screens use directoryClient ---
   async getUsers(): Promise<ApiResponse<User[]>> {
     return Api.call(async () => {
-      return userRepo.getAll();
+      return (await userRepo.getAll()).map(toSafeUser);
     });
   },
 
@@ -2203,7 +2237,7 @@ export const mockApi = {
     },
     actingUser: User,
     reason: string
-  ): Promise<ApiResponse<{ user: User }>> {
+  ): Promise<ApiResponse<{ user: User; temporaryPassword: string }>> {
     return Api.call(async () => {
       if (!can(actingUser, "user.manage")) {
         throw { code: "FORBIDDEN", message: "Access Denied: user.manage permission required to provision users." };
@@ -2227,7 +2261,7 @@ export const mockApi = {
         };
       }
 
-      const initialPassword = payload.password || "Demo@1234";
+      const initialPassword = payload.password || `Temp#9${generateSalt(16)}`;
       const { hash: passwordHash, salt } = await hashPassword(initialPassword);
       const nowIso = TimeService.now();
 
@@ -2266,7 +2300,7 @@ export const mockApi = {
         },
       });
 
-      return { user: newUser };
+      return { user: toSafeUser(newUser), temporaryPassword: initialPassword };
     });
   },
 
@@ -2326,7 +2360,7 @@ export const mockApi = {
         reason,
       });
 
-      return { user };
+      return { user: toSafeUser(user) };
     });
   },
 
@@ -2357,7 +2391,7 @@ export const mockApi = {
         reason,
       });
 
-      return { user };
+      return { user: toSafeUser(user) };
     });
   },
 
@@ -2389,7 +2423,7 @@ export const mockApi = {
         reason,
       });
 
-      return { user };
+      return { user: toSafeUser(user) };
     });
   },
 
@@ -2420,7 +2454,7 @@ export const mockApi = {
         reason,
       });
 
-      return { user };
+      return { user: toSafeUser(user) };
     });
   },
 
@@ -2451,7 +2485,7 @@ export const mockApi = {
         reason,
       });
 
-      return { user };
+      return { user: toSafeUser(user) };
     });
   },
 
@@ -2470,9 +2504,7 @@ export const mockApi = {
       const user = await userRepo.getById(id);
       if (!user) throw { code: "NOT_FOUND", message: `User ${id} not found.` };
 
-      // Generate compliant temporary password (Upper, lower, number, special, >= 8 chars)
-      const randomSuffix = Math.floor(100000 + Math.random() * 900000);
-      const temporaryPassword = `Temp#${randomSuffix}`;
+      const temporaryPassword = `Temp#9${generateSalt(16)}`;
       const { hash, salt } = await hashPassword(temporaryPassword);
 
       user.passwordHash = hash;
@@ -2496,7 +2528,7 @@ export const mockApi = {
         reason,
       });
 
-      return { temporaryPassword, user };
+      return { temporaryPassword, user: toSafeUser(user) };
     });
   },
 

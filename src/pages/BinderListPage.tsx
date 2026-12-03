@@ -3,7 +3,8 @@
 import React, { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import AppLayout from "@/components/layout/AppLayout";
-import { mockApi } from "@/api";
+import { bindersClient } from "@/services/binders-client";
+import { mastersClient } from "@/services/masters-client";
 import { Binder } from "@/domain/types";
 
 interface LookupResult {
@@ -26,7 +27,7 @@ export default function BinderListPage() {
 
   useEffect(() => {
     let active = true;
-    mockApi.getBinders()
+    bindersClient.getBinders()
       .then((response) => {
         if (!active) return;
         if (!response.ok || !response.data) {
@@ -66,7 +67,7 @@ export default function BinderListPage() {
 
     setLookingUp(true);
     try {
-      const response = await mockApi.resolveBarcode(code);
+      const response = await mastersClient.resolveBarcode(code);
       if (!response.ok) {
         setError(response.error?.message || "Barcode lookup failed.");
         return;

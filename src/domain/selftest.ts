@@ -8,6 +8,7 @@ import {
   sha256,
   hashPassword,
   verifyPassword,
+  generateSalt,
   canonicalJson,
   encryptEnvelope,
   decryptEnvelope,
@@ -111,7 +112,7 @@ export async function runDomainSelfTests(): Promise<TestResult[]> {
   });
 
   await runTest("Crypto", "Salted password hashing and verification succeeds", async () => {
-    const pw = "Demo@1234";
+    const pw = generateSalt(16);
     const { hash, salt } = await hashPassword(pw);
     const isOk = await verifyPassword(pw, hash, salt);
     const isBad = await verifyPassword("WrongPassword", hash, salt);

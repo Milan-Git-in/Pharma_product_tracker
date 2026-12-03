@@ -5,7 +5,8 @@ import Link from "next/link";
 import AppLayout from "@/components/layout/AppLayout";
 import ProductMovementConsole from "@/components/movements/ProductMovementConsole";
 import { Binder, WorkflowStage } from "@/domain/types";
-import { mockApi } from "@/api";
+import { bindersClient } from "@/services/binders-client";
+import { configClient } from "@/services/config-client";
 import { Storage } from "@/services/storage";
 
 export default function InitiatorDashboardPage() {
@@ -27,8 +28,8 @@ export default function InitiatorDashboardPage() {
     const refresh = async (initial = false) => {
       try {
         const [bindersResponse, stagesResponse] = await Promise.all([
-          mockApi.getBinders(),
-          mockApi.getWorkflowStages(),
+          bindersClient.getBinders(),
+          configClient.getWorkflowStages(),
         ]);
         if (!active) return;
         if (!bindersResponse.ok || !bindersResponse.data) {
@@ -40,7 +41,7 @@ export default function InitiatorDashboardPage() {
           return;
         }
         setBinders(bindersResponse.data);
-        setStages(stagesResponse.data);
+        setStages(stagesResponse.data.stages);
         setBinderError("");
       } catch (loadError) {
         console.error("Could not load dashboard batch records:", loadError);

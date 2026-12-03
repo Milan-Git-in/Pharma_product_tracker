@@ -18,15 +18,38 @@ services:
   migrate:
     environment:
       SHADOW_DATABASE_URL: ${SHADOW_DATABASE_URL:?Set SHADOW_DATABASE_URL in .env}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
     volumes:
       - ./prisma:/app/prisma
 
   app:
+    environment:
+      APP_ORIGIN: http://localhost:3000
+      ALLOW_INSECURE_AUTH_COOKIE: "1"
     networks:
       - backend
       - devhost
     ports:
       - "127.0.0.1:3000:3000"
+
+  acid-test:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: test
+    environment:
+      NODE_ENV: test
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+    init: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - backend
 
 volumes:
   pgdata:

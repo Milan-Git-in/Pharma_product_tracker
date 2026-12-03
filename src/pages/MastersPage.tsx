@@ -7,7 +7,7 @@ import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import RecordAuditDrawer from "@/components/audit/RecordAuditDrawer";
 import { Department, Location, Rack, Pallet } from "@/domain/types";
-import { mockApi } from "@/api";
+import { mastersClient } from "@/services/masters-client";
 import { useSession } from "@/services/session";
 import { can } from "@/services/permission";
 import { useToast } from "@/components/ui/Toast";
@@ -76,7 +76,7 @@ export default function MastersCatalogPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const res = await mockApi.getMasters();
+      const res = await mastersClient.getMasters();
       if (res.ok && res.data) {
         setDepartments(res.data.departments || []);
         setLocations(res.data.locations || []);
@@ -189,7 +189,7 @@ export default function MastersCatalogPage() {
         payload.barcode = formData.barcode.trim();
       }
 
-      const res = await mockApi.createMasterEntity(typePlural, payload, currentUser, formData.reason);
+      const res = await mastersClient.createMasterEntity(typePlural, payload, formData.reason);
       if (res.ok) {
         showToast("success", "Record Created", `Master entity ${formData.code.toUpperCase()} successfully provisioned.`);
         setAddModalOpen(false);
@@ -247,7 +247,7 @@ export default function MastersCatalogPage() {
         if (formData.barcode) updates.barcode = formData.barcode.trim();
       }
 
-      const res = await mockApi.updateMasterEntity(typePlural, selectedEntity.id, updates, currentUser, formData.reason);
+      const res = await mastersClient.updateMasterEntity(typePlural, selectedEntity.id, updates, formData.reason);
       if (res.ok) {
         showToast("success", "Record Updated", `Changes to ${selectedEntity.code} saved and logged to audit trail.`);
         setEditModalOpen(false);
@@ -283,8 +283,8 @@ export default function MastersCatalogPage() {
       const typePlural = (activeTab + "s") as "departments" | "locations" | "racks" | "pallets";
       const isActivate = statusAction === "ACTIVATE";
       const res = isActivate
-        ? await mockApi.activateMasterEntity(typePlural, selectedEntity.id, currentUser, statusReason)
-        : await mockApi.deactivateMasterEntity(typePlural, selectedEntity.id, currentUser, statusReason);
+        ? await mastersClient.activateMasterEntity(typePlural, selectedEntity.id, statusReason)
+        : await mastersClient.deactivateMasterEntity(typePlural, selectedEntity.id, statusReason);
 
       if (res.ok) {
         showToast(
@@ -323,7 +323,10 @@ export default function MastersCatalogPage() {
     setPrintSubmitting(true);
     try {
       const entityType = activeTab === "rack" ? "RACK" : "PALLET";
-      await mockApi.reprintBarcode(selectedEntity.id, entityType, printPreset, currentUser, printReason);
+      const reprintRes = await mastersClient.reprintBarcode(selectedEntity.id, entityType, printPreset, printReason);
+      if (!reprintRes.ok) {
+        throw new Error(reprintRes.error?.message || "Could not log label print.");
+      }
 
       await downloadLabelsPdf(
         [
@@ -357,11 +360,10 @@ export default function MastersCatalogPage() {
 
     setGenerateSubmitting(true);
     try {
-      const res = await mockApi.generateBarcodes(
+      const res = await mastersClient.generateBarcodes(
         generateEntity,
         generateQty,
         { locationCode: generateColdRoom || undefined },
-        currentUser,
         generateReason
       );
 
@@ -393,7 +395,10 @@ export default function MastersCatalogPage() {
         if (generateEntity === "RACK") {
           payload.coldRoomId = generateColdRoom || "cr-01";
         }
-        await mockApi.createMasterEntity(typePlural, payload, currentUser, generateReason);
+        const createRes = await mastersClient.createMasterEntity(typePlural, payload, generateReason);
+        if (!createRes.ok) {
+          throw new Error(createRes.error?.message || `Failed to create ${code}`);
+        }
         added++;
       }
 

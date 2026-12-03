@@ -5,7 +5,7 @@ import AppLayout from "@/components/layout/AppLayout";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import { BarcodeFormat, BarcodeSegment, Location, ProductTray, Rack, RackRow, StorageCrate, Symbology } from "@/domain/types";
-import { mockApi } from "@/api";
+import { mastersClient } from "@/services/masters-client";
 import { useSession } from "@/services/session";
 import { can } from "@/services/permission";
 import { useToast } from "@/components/ui/Toast";
@@ -129,7 +129,7 @@ export default function BarcodeDesignerLabelPrintPage() {
   // Load formats from API
   const loadFormats = async () => {
     try {
-      const res = await mockApi.getBarcodeFormats();
+      const res = await mastersClient.getBarcodeFormats();
       if (res.ok && res.data) {
         setFormats(res.data);
       }
@@ -139,7 +139,7 @@ export default function BarcodeDesignerLabelPrintPage() {
   };
 
   const loadStorageHierarchy = async () => {
-    const response = await mockApi.getStorageHierarchy();
+    const response = await mastersClient.getStorageHierarchy();
     if (!response.ok || !response.data) {
       showToast("error", "Storage Setup", response.error?.message || "Could not load rooms and storage barcodes.");
       return;
@@ -161,10 +161,9 @@ export default function BarcodeDesignerLabelPrintPage() {
     event.preventDefault();
     if (!currentUser || storageBusy) return;
     setStorageBusy(true);
-    const response = await mockApi.createMasterEntity(
+    const response = await mastersClient.createMasterEntity(
       "locations",
       { code: locationCode, name: locationName, type: locationType },
-      currentUser,
       locationReason
     );
     setStorageBusy(false);
@@ -184,9 +183,8 @@ export default function BarcodeDesignerLabelPrintPage() {
     event.preventDefault();
     if (!currentUser || storageBusy) return;
     setStorageBusy(true);
-    const response = await mockApi.createStorageRack(
+    const response = await mastersClient.createStorageRack(
       { code: storageRackCode, coldRoomId: storageRackRoomId, rowCount: Number(storageRackRows) },
-      currentUser,
       storageRackReason
     );
     setStorageBusy(false);
@@ -204,7 +202,7 @@ export default function BarcodeDesignerLabelPrintPage() {
     event.preventDefault();
     if (!currentUser || storageBusy) return;
     setStorageBusy(true);
-    const response = await mockApi.createStorageCrate({ code: storageCrateCode }, currentUser, storageCrateReason);
+    const response = await mastersClient.createStorageCrate({ code: storageCrateCode }, storageCrateReason);
     setStorageBusy(false);
     if (!response.ok) {
       showToast("error", "Pallet / Crate Creation Failed", response.error?.message || "Could not create pallet barcode.");
@@ -232,11 +230,10 @@ export default function BarcodeDesignerLabelPrintPage() {
     try {
       for (const item of storageLabelRequest.items) {
         const entityType = item.entityType as "RACK" | "PALLET" | "BINDER" | "LOCATION" | "CRATE" | "ROW" | "AREA";
-        const response = await mockApi.reprintBarcode(
+        const response = await mastersClient.reprintBarcode(
           item.code,
           entityType,
           selectedSize,
-          currentUser,
           storageLabelReason
         );
         if (!response.ok) throw new Error(response.error?.message || `Could not log printing for ${item.code}.`);
@@ -449,7 +446,7 @@ export default function BarcodeDesignerLabelPrintPage() {
         updatedFormats.push(compiledFormat);
       }
 
-      const res = await mockApi.updateBarcodeFormats(updatedFormats, currentUser, saveReason);
+      const res = await mastersClient.updateBarcodeFormats(updatedFormats, saveReason);
       if (res.ok) {
         setFormats(res.data?.formats || updatedFormats);
         setSaveModalOpen(false);
@@ -476,7 +473,7 @@ export default function BarcodeDesignerLabelPrintPage() {
     setBatchGenerating(true);
     try {
       const loc = segments.find((s) => s.id === "location")?.value || "CR01";
-      const res = await mockApi.generateBarcodes(activeEntity, batchQty, { locationCode: loc }, currentUser, batchReason);
+      const res = await mastersClient.generateBarcodes(activeEntity, batchQty, { locationCode: loc }, batchReason);
       if (res.ok && res.data) {
         setGeneratedCodes(res.data.barcodes);
         showToast("success", "Batch Generated", `Successfully generated ${res.data.barcodes.length} unique sequential barcodes.`);
@@ -501,7 +498,10 @@ export default function BarcodeDesignerLabelPrintPage() {
     setPrinting(true);
     try {
       const codesToPrint = generatedCodes.length > 0 ? generatedCodes : [previewString];
-      await mockApi.reprintBarcode(codesToPrint[0], activeEntity, selectedSize, currentUser, printReason);
+      const reprintRes = await mastersClient.reprintBarcode(codesToPrint[0], activeEntity, selectedSize, printReason);
+      if (!reprintRes.ok) {
+        throw new Error(reprintRes.error?.message || "Could not log label print.");
+      }
 
       const items = codesToPrint.map((code) => ({
         code,

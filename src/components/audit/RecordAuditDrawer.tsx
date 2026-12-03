@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import Drawer from "@/components/ui/Drawer";
 import StatusPill from "@/components/ui/StatusPill";
 import { AuditEntry } from "@/domain/types";
-import { mockApi } from "@/api";
+import { auditClient } from "@/services/audit-client";
 import { fmtDateTimeFull } from "@/services/format";
 
 export interface RecordAuditDrawerProps {
@@ -32,7 +32,7 @@ export const RecordAuditDrawer: React.FC<RecordAuditDrawerProps> = ({
   const loadRecordAudit = async () => {
     setLoading(true);
     try {
-      const res = await mockApi.getAuditRecord(entityId);
+      const res = await auditClient.getAuditRecord(entityId);
       if (res.ok && res.data) {
         setEntries(res.data);
       }

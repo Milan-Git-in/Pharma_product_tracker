@@ -1,10 +1,53 @@
 "use client";
 
-import React from "react";
-import Link from "next/link";
+import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import AppLayout from "@/components/layout/AppLayout";
+import { authClient } from "@/services/auth-client";
+import { useSession } from "@/services/session";
 
 export default function ChangePasswordPage() {
+  const router = useRouter();
+  const { currentUser, logout } = useSession();
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const handlePasswordChange = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError("");
+    const formData = new FormData(event.currentTarget);
+    const currentPassword = String(formData.get("currentPassword") || "");
+    const newPassword = String(formData.get("newPassword") || "");
+    const confirmPassword = String(formData.get("confirmPassword") || "");
+    if (newPassword !== confirmPassword) {
+      setError("New password and confirmation do not match.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const result = await authClient.changePassword(currentPassword, newPassword);
+      if (!result.ok) {
+        setError(result.error?.message || "Password change failed.");
+        return;
+      }
+      window.location.replace("/login?passwordChanged=1");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Password service is unavailable.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCancel = async () => {
+    try {
+      await logout();
+      router.replace("/login");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Could not safely end the session.");
+    }
+  };
+
   return (
     <AppLayout screenCode="S02">
       <div className="flex flex-col w-full pb-margin-lg">
@@ -36,7 +79,7 @@ export default function ChangePasswordPage() {
 </div>
 <div className="flex flex-col">
 <span className="font-caption text-[10px] text-on-surface-variant uppercase tracking-wider">Target Identity</span>
-<span className="font-label-md text-label-md text-on-surface font-semibold font-mono">ASH049 • Anita Shah</span>
+<span className="font-label-md text-label-md text-on-surface font-semibold font-mono">{currentUser ? `${currentUser.userId} • ${currentUser.fullName}` : "No active user"}</span>
 </div>
 </div>
 </div>
@@ -61,7 +104,8 @@ export default function ChangePasswordPage() {
 </div>
 {/*  Credential Form Container  */}
 <div className="rounded-lg bg-surface-container-lowest p-space-lg shadow-sm">
-<form className="flex flex-col gap-space-md" id="password-form" >
+<form className="flex flex-col gap-space-md" id="password-form" onSubmit={handlePasswordChange}>
+{error && <div role="alert" className="rounded-lg bg-error-container px-3 py-2 text-sm text-on-error-container">{error}</div>}
 {/*  Current Password  */}
 <div className="flex flex-col gap-1.5">
 <div className="flex items-center justify-between">
@@ -71,7 +115,7 @@ export default function ChangePasswordPage() {
 <span className="font-caption text-caption text-on-surface-variant">Temporary or expiring credential</span>
 </div>
 <div className="relative flex items-center">
-<input autoComplete="current-password" className="w-full h-11 pl-3.5 pr-11 bg-surface-container-low rounded-lg text-on-surface font-mono font-label-md text-label-md focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary transition-all" id="curr-pwd" placeholder="Enter current password" required type="password"/>
+<input autoComplete="current-password" className="w-full h-11 pl-3.5 pr-11 bg-surface-container-low rounded-lg text-on-surface font-mono font-label-md text-label-md focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary transition-all" id="curr-pwd" name="currentPassword" placeholder="Enter current password" required type="password"/>
 <button aria-label="Toggle Current Password Visibility" className="absolute right-0 top-0 bottom-0 px-3.5 flex items-center justify-center text-on-surface-variant hover:text-on-surface min-h-[44px] min-w-[44px]"  type="button">
 <span className="material-symbols-outlined text-[20px]">visibility</span>
 </button>
@@ -87,7 +131,7 @@ export default function ChangePasswordPage() {
 <span className="font-caption text-caption text-on-surface-variant">FIPS-140 &amp; GMP Standard</span>
 </div>
 <div className="relative flex items-center">
-<input autoComplete="new-password" className="w-full h-11 pl-3.5 pr-11 bg-surface-container-low rounded-lg text-on-surface font-mono font-label-md text-label-md focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary transition-all" id="new-pwd"  placeholder="Enter robust new passphrase" required type="password"/>
+<input autoComplete="new-password" className="w-full h-11 pl-3.5 pr-11 bg-surface-container-low rounded-lg text-on-surface font-mono font-label-md text-label-md focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary transition-all" id="new-pwd" name="newPassword" placeholder="Enter robust new passphrase" required type="password"/>
 <button aria-label="Toggle New Password Visibility" className="absolute right-0 top-0 bottom-0 px-3.5 flex items-center justify-center text-on-surface-variant hover:text-on-surface min-h-[44px] min-w-[44px]"  type="button">
 <span className="material-symbols-outlined text-[20px]">visibility</span>
 </button>
@@ -148,7 +192,7 @@ export default function ChangePasswordPage() {
               </span>
 </div>
 <div className="relative flex items-center">
-<input autoComplete="new-password" className="w-full h-11 pl-3.5 pr-11 bg-surface-container-low rounded-lg text-on-surface font-mono font-label-md text-label-md focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary transition-all" id="confirm-pwd"  placeholder="Re-enter new compliance password" required type="password"/>
+<input autoComplete="new-password" className="w-full h-11 pl-3.5 pr-11 bg-surface-container-low rounded-lg text-on-surface font-mono font-label-md text-label-md focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary transition-all" id="confirm-pwd" name="confirmPassword" placeholder="Re-enter new compliance password" required type="password"/>
 <button aria-label="Toggle Confirm Password Visibility" className="absolute right-0 top-0 bottom-0 px-3.5 flex items-center justify-center text-on-surface-variant hover:text-on-surface min-h-[44px] min-w-[44px]"  type="button">
 <span className="material-symbols-outlined text-[20px]">visibility</span>
 </button>
@@ -164,13 +208,13 @@ export default function ChangePasswordPage() {
 </div>
 {/*  Operational Hit-Target Actions  */}
 <div className="flex flex-col sm:flex-row items-center justify-between gap-space-sm pt-space-sm">
-<button className="w-full sm:w-auto px-5 min-h-[44px] rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-lg text-label-lg font-semibold flex items-center justify-center gap-2 transition-colors"  type="button">
+<button className="w-full sm:w-auto px-5 min-h-[44px] rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-lg text-label-lg font-semibold flex items-center justify-center gap-2 transition-colors" onClick={handleCancel} type="button">
 <span className="material-symbols-outlined text-[18px]">logout</span>
               Cancel / Return
             </button>
-<button className="w-full sm:w-auto px-6 min-h-[44px] rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-lg text-label-lg font-semibold shadow-sm flex items-center justify-center gap-2 transition-colors" type="submit">
+<button className="w-full sm:w-auto px-6 min-h-[44px] rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-lg text-label-lg font-semibold shadow-sm flex items-center justify-center gap-2 transition-colors" disabled={submitting} type="submit">
 <span className="material-symbols-outlined text-[18px]">lock_reset</span>
-              Update Password &amp; Continue to PTS
+              {submitting ? "Updating..." : "Update Password & Continue to PTS"}
             </button>
 </div>
 </form>

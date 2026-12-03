@@ -22,7 +22,7 @@ import {
 } from "@/domain/types";
 import { Storage } from "@/services/storage";
 import { TimeService } from "@/services/time";
-import { hashPassword } from "@/services/crypto";
+import { generateSalt, hashPassword } from "@/services/crypto";
 import { AuditService } from "@/services/audit";
 import { generateUniqueBarcodeBatch } from "@/domain/barcode";
 
@@ -281,8 +281,8 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
   await Storage.setItem("sign_route", SEED_SIGN_ROUTE);
   await Storage.setItem("barcode_formats", SEED_BARCODE_FORMATS);
 
-  // 2. Hash default passwords ("Demo@1234")
-  const defaultPw = "Demo@1234";
+  // These browser fixtures are not valid server credentials.
+  const defaultPw = generateSalt(16);
   const { hash: pwHash, salt } = await hashPassword(defaultPw);
 
   const users: User[] = [

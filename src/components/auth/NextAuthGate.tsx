@@ -15,10 +15,23 @@ const NextAuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   useEffect(() => {
     if (ready && !currentUser && !isPublicPath) {
       router.replace("/login");
+      return;
+    }
+    if (
+      ready &&
+      currentUser?.mustChangePassword &&
+      pathname !== "/change-password" &&
+      !isPublicPath
+    ) {
+      router.replace("/change-password");
     }
   }, [currentUser, isPublicPath, pathname, ready, router]);
 
-  if (!ready || (!currentUser && !isPublicPath)) {
+  if (
+    !ready ||
+    (!currentUser && !isPublicPath) ||
+    (currentUser?.mustChangePassword && pathname !== "/change-password" && !isPublicPath)
+  ) {
     return (
       <div className="min-h-screen bg-surface flex items-center justify-center font-mono text-xs text-outline">
         {ready ? "Redirecting to sign in..." : "Restoring signed-in operator..."}

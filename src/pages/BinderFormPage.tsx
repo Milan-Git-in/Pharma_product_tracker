@@ -3,7 +3,9 @@
 import React, { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import AppLayout from "@/components/layout/AppLayout";
-import { mockApi } from "@/api";
+import { bindersClient } from "@/services/binders-client";
+import { configClient } from "@/services/config-client";
+import { mastersClient } from "@/services/masters-client";
 import { MAX_TRAYS_PER_BATCH } from "@/domain/barcode";
 import { Department, Equipment, Location, NewBinderData, WorkflowStage } from "@/domain/types";
 import { can } from "@/services/permission";
@@ -47,7 +49,7 @@ export default function CreateEditBinderPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([mockApi.getMasters(), mockApi.getEquipment(), mockApi.getWorkflowStages()])
+    Promise.all([mastersClient.getMasters(), bindersClient.getEquipment(), configClient.getWorkflowStages()])
       .then(([mastersResponse, equipmentResponse, stagesResponse]) => {
         if (!active) return;
         if (!mastersResponse.ok || !mastersResponse.data) {
@@ -71,7 +73,7 @@ export default function CreateEditBinderPage() {
           activeDepartments.find((item) => item.id === initialLocation?.departmentId) || activeDepartments[0];
         const initialEquipment = activeEquipment.find((item) => item.locationId === initialLocation?.id);
         const initialStage =
-          stagesResponse.data.filter((stage) => stage.kind === "START").sort((a, b) => a.order - b.order)[0] || null;
+          stagesResponse.data.stages.filter((stage) => stage.kind === "START").sort((a, b) => a.order - b.order)[0] || null;
 
         setDepartments(activeDepartments);
         setLocations(activeLocations);
@@ -118,7 +120,7 @@ export default function CreateEditBinderPage() {
     setError("");
     setCreatedBinder(null);
     try {
-      const response = await mockApi.createBinder(form, currentUser);
+      const response = await bindersClient.createBinder(form);
       if (!response.ok || !response.data) {
         setError(response.error?.message || "The batch could not be created.");
         return;

@@ -2,10 +2,10 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { mockApi } from "@/api";
 import { useSession } from "@/services/session";
+import { authClient } from "@/services/auth-client";
 
-const DEMO_PASSWORD = "Demo@1234";
+const SHOW_DEMO_ACCOUNTS = process.env.NODE_ENV !== "production";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -13,8 +13,8 @@ export default function LoginPage() {
   const [activeTab, setActiveTab] = useState<"active" | "locked">("active");
   const [demoOpen, setDemoOpen] = useState(true);
   const [showUnlockModal, setShowUnlockModal] = useState(false);
-  const [userId, setUserId] = useState("init1");
-  const [password, setPassword] = useState(DEMO_PASSWORD);
+  const [userId, setUserId] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -22,7 +22,7 @@ export default function LoginPage() {
   const fillDemo = (nextUserId: string) => {
     setActiveTab("active");
     setUserId(nextUserId);
-    setPassword(DEMO_PASSWORD);
+    setPassword("");
     setError("");
   };
 
@@ -30,20 +30,24 @@ export default function LoginPage() {
     event.preventDefault();
     setSubmitting(true);
     setError("");
-    const res = await mockApi.login(userId.trim(), password);
-    setSubmitting(false);
-    if (!res.ok || !res.data) {
-      const message = res.error?.message || "Sign-in failed.";
-      setError(message);
-      if (res.error?.code === "ACCOUNT_LOCKED") setActiveTab("locked");
-      return;
+    try {
+      const res = await authClient.login(userId.trim(), password);
+      if (!res.ok || !res.data) {
+        setError(res.error?.message || "Sign-in failed.");
+        if (SHOW_DEMO_ACCOUNTS && res.error?.code === "ACCOUNT_LOCKED") setActiveTab("locked");
+        return;
+      }
+      const signedIn = await login(res.data.user);
+      if (!signedIn) {
+        setError("This account has no active access group. Contact an administrator.");
+        return;
+      }
+      router.push(res.data.user.mustChangePassword ? "/change-password" : "/");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Sign-in service is unavailable.");
+    } finally {
+      setSubmitting(false);
     }
-    const signedIn = await login(res.data.user);
-    if (!signedIn) {
-      setError("This account has no active access group. Contact an administrator.");
-      return;
-    }
-    router.push(res.data.user.mustChangePassword ? "/change-password" : "/");
   };
 
   return (
@@ -100,10 +104,10 @@ export default function LoginPage() {
 <span className="material-symbols-outlined text-[18px]">lock_open</span>
       Standard Sign In
     </button>
-<button type="button" onClick={() => setActiveTab("locked")} className={`flex-1 min-h-[44px] flex items-center justify-center gap-2 rounded font-medium transition-all ${activeTab === "locked" ? "bg-surface-container-lowest text-error shadow-sm" : "text-on-surface-variant hover:text-on-surface"}`} id="tab-locked-btn" >
+{SHOW_DEMO_ACCOUNTS && <button type="button" onClick={() => setActiveTab("locked")} className={`flex-1 min-h-[44px] flex items-center justify-center gap-2 rounded font-medium transition-all ${activeTab === "locked" ? "bg-surface-container-lowest text-error shadow-sm" : "text-on-surface-variant hover:text-on-surface"}`} id="tab-locked-btn" >
 <span className="material-symbols-outlined text-[18px] text-error">lock_clock</span>
       Locked Account Simulation
-    </button>
+    </button>}
 </div>
 {/*  1. STANDARD ACTIVE SIGN IN FORM  */}
 <div className={activeTab === "active" ? "flex flex-col" : "hidden"} id="active-auth-view">
@@ -181,7 +185,7 @@ export default function LoginPage() {
 </form>
 </div>
 {/*  2. LOCKED ACCOUNT SIMULATION STATE  */}
-<div className={activeTab === "locked" ? "flex flex-col" : "hidden"} id="locked-auth-view">
+<div className={SHOW_DEMO_ACCOUNTS && activeTab === "locked" ? "flex flex-col" : "hidden"} id="locked-auth-view">
 <div className="p-space-lg rounded-xl bg-error-container/20 flex flex-col gap-space-md mb-space-lg">
 <div className="flex items-start gap-space-md">
 <div className="w-12 h-12 rounded-lg bg-error-container text-error flex items-center justify-center flex-shrink-0">
@@ -232,7 +236,7 @@ export default function LoginPage() {
 </div>
 </div>
 {/*  3. COLLAPSIBLE PROTOTYPE DEMO ACCOUNTS MATRIX  */}
-<div className="mt-space-lg rounded-xl bg-surface-container-low p-space-md flex flex-col">
+<div className={SHOW_DEMO_ACCOUNTS ? "mt-space-lg rounded-xl bg-surface-container-low p-space-md flex flex-col" : "hidden"}>
 <div className="flex items-center justify-between cursor-pointer select-none" onClick={() => setDemoOpen((open) => !open)}>
 <div className="flex items-center gap-2">
 <span className="material-symbols-outlined text-[20px] text-primary">science</span>
@@ -256,7 +260,7 @@ export default function LoginPage() {
 <span className="material-symbols-outlined text-[16px] text-outline group-hover:text-primary transition-colors">touch_app</span>
 </div>
 <span className="font-headline-sm text-headline-sm text-on-surface font-semibold">Anita Shah</span>
-<span className="font-label-sm text-label-sm text-primary font-medium">init1 · Demo@1234</span>
+<span className="font-label-sm text-label-sm text-primary font-medium">init1 · Development fixture</span>
 <span className="font-caption text-caption text-on-surface-variant mt-1">Primary Packaging Operator • Line 2 Records</span>
 </button>
 {/*  Role 2: Department HOD  */}
@@ -268,7 +272,7 @@ export default function LoginPage() {
 <span className="material-symbols-outlined text-[16px] text-outline group-hover:text-secondary transition-colors">touch_app</span>
 </div>
 <span className="font-headline-sm text-headline-sm text-on-surface font-semibold">Dr. Marcus Vance</span>
-<span className="font-label-sm text-label-sm text-secondary font-medium">hod1 · Demo@1234</span>
+<span className="font-label-sm text-label-sm text-secondary font-medium">hod1 · Development fixture</span>
 <span className="font-caption text-caption text-on-surface-variant mt-1">Biopharma Reviewer • Secondary Sign-off</span>
 </button>
 {/*  Role 3: QA Approver  */}
@@ -280,7 +284,7 @@ export default function LoginPage() {
 <span className="material-symbols-outlined text-[16px] text-outline group-hover:text-tertiary transition-colors">touch_app</span>
 </div>
 <span className="font-headline-sm text-headline-sm text-on-surface font-semibold">Elena Rostova</span>
-<span className="font-label-sm text-label-sm text-tertiary font-medium">qa1 · Demo@1234</span>
+<span className="font-label-sm text-label-sm text-tertiary font-medium">qa1 · Development fixture</span>
 <span className="font-caption text-caption text-on-surface-variant mt-1">Release Sign-off • Batch Deviation Review</span>
 </button>
 {/*  Role 4: System Admin  */}

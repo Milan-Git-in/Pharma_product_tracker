@@ -1,6 +1,7 @@
 {
-  "/cold-room-map/page": "app/cold-room-map/page.js",
-  "/scan-lookup/page": "app/scan-lookup/page.js",
+  "/page": "app/page.js",
+  "/binders/new/page": "app/binders/new/page.js",
   "/binders/[id]/page": "app/binders/[id]/page.js",
-  "/page": "app/page.js"
+  "/cold-room-map/page": "app/cold-room-map/page.js",
+  "/admin/barcode-designer/page": "app/admin/barcode-designer/page.js"
 }

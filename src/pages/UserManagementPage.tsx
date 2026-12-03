@@ -7,7 +7,7 @@ import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import RecordAuditDrawer from "@/components/audit/RecordAuditDrawer";
 import { User, Group, Department, ESignMeaning, UserStatus } from "@/domain/types";
-import { mockApi } from "@/api";
+import { directoryClient } from "@/services/directory-client";
 import { useSession } from "@/services/session";
 import { can } from "@/services/permission";
 import { fmtDateTime } from "@/services/format";
@@ -64,21 +64,14 @@ export default function UserManagementPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [usersRes, groupsRes, mastersRes] = await Promise.all([
-        mockApi.getUsers(),
-        mockApi.getGroups(),
-        mockApi.getMasters(),
-      ]);
-
-      if (usersRes.ok && usersRes.data) {
-        setUsers(usersRes.data);
+      const response = await directoryClient.getUserManagementBootstrap();
+      if (!response.ok || !response.data) {
+        showToast("error", "Error", response.error?.message || "Failed to load users directory.");
+        return;
       }
-      if (groupsRes.ok && groupsRes.data) {
-        setGroups(groupsRes.data);
-      }
-      if (mastersRes.ok && mastersRes.data) {
-        setDepartments(mastersRes.data.departments || []);
-      }
+      setUsers(response.data.users);
+      setGroups(response.data.groups);
+      setDepartments(response.data.departments);
     } catch (err: any) {
       console.error("Error loading user management data:", err);
       showToast("error", "Error", "Failed to load users directory.");
@@ -177,7 +170,7 @@ export default function UserManagementPage() {
     setFormSaving(true);
     try {
       if (drawerMode === "ADD") {
-        const res = await mockApi.createUser(
+        const res = await directoryClient.createUser(
           {
             userId: formUserId.trim(),
             fullName: formFullName.trim(),
@@ -185,19 +178,26 @@ export default function UserManagementPage() {
             groupIds: formGroupIds,
             eSignMeanings: formESignMeanings,
           },
-          currentUser,
           formReason.trim()
         );
 
         if (res.ok && res.data) {
           showToast("success", "User Created", `Personnel ${res.data.user.userId} provisioned successfully.`);
           setIsDrawerOpen(false);
+          setGeneratedTempPassword(res.data.temporaryPassword);
+          setTempPasswordUser(res.data.user);
+          setTempPasswordModalOpen(true);
           await loadData();
         } else if (res.error) {
           showToast("error", "Creation Failed", res.error.message);
         }
       } else if (drawerMode === "EDIT" && selectedUserId) {
-        const res = await mockApi.updateUser(
+        const selectedUser = users.find((user) => user.id === selectedUserId);
+        if (typeof selectedUser?.version !== "number") {
+          showToast("error", "Update Failed", "The selected user version is unavailable. Reload the directory and retry.");
+          return;
+        }
+        const res = await directoryClient.updateUser(
           selectedUserId,
           {
             fullName: formFullName.trim(),
@@ -205,7 +205,7 @@ export default function UserManagementPage() {
             groupIds: formGroupIds,
             eSignMeanings: formESignMeanings,
           },
-          currentUser,
+          selectedUser.version,
           formReason.trim()
         );
 
@@ -261,18 +261,16 @@ export default function UserManagementPage() {
 
     setActionLoading(true);
     try {
-      let res: any;
-      if (pendingAction === "LOCK") {
-        res = await mockApi.lockUser(actionTargetUser.id, currentUser, actionReason.trim());
-      } else if (pendingAction === "UNLOCK") {
-        res = await mockApi.unlockUser(actionTargetUser.id, currentUser, actionReason.trim());
-      } else if (pendingAction === "DEACTIVATE") {
-        res = await mockApi.deactivateUser(actionTargetUser.id, currentUser, actionReason.trim());
-      } else if (pendingAction === "REACTIVATE") {
-        res = await mockApi.reactivateUser(actionTargetUser.id, currentUser, actionReason.trim());
-      } else if (pendingAction === "RESET_PASSWORD") {
-        res = await mockApi.resetUserPassword(actionTargetUser.id, currentUser, actionReason.trim());
+      if (typeof actionTargetUser.version !== "number") {
+        showToast("error", "Action Failed", "The selected user version is unavailable. Reload the directory and retry.");
+        return;
       }
+      const res = await directoryClient.userAction(
+        actionTargetUser.id,
+        pendingAction,
+        actionTargetUser.version,
+        actionReason.trim(),
+      );
 
       if (res?.ok) {
         if (pendingAction === "RESET_PASSWORD" && res.data?.temporaryPassword) {
@@ -1068,7 +1066,7 @@ export default function UserManagementPage() {
         >
           <div className="flex flex-col gap-3 text-left">
             <p className="font-body-md text-xs text-on-surface">
-              The credentials for <strong>{tempPasswordUser?.fullName}</strong> ({tempPasswordUser?.userId}) have been reset. Deliver this temporary password through authorized secure channels:
+              A one-time temporary password is available for <strong>{tempPasswordUser?.fullName}</strong> ({tempPasswordUser?.userId}). Deliver it through authorized secure channels:
             </p>
 
             <div className="p-4 bg-surface-container-low border border-outline-variant/60 rounded-xl flex items-center justify-between font-mono">

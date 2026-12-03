@@ -128,6 +128,28 @@ export function canFromGroups(
     return false;
   }
 
+  if (user.permissions) {
+    const isOnlyAdmin = user.roles?.length === 1 && user.roles[0] === "ADMIN";
+    if (
+      isOnlyAdmin &&
+      (permission.startsWith("binder.edit") || permission.startsWith("sign."))
+    ) {
+      return false;
+    }
+    if (permission === "movement.perform" && user.roles?.includes("ADMIN")) {
+      return true;
+    }
+    if (
+      user.roles?.includes("HOD") &&
+      !user.roles.includes("ADMIN") &&
+      resource?.departmentId &&
+      resource.departmentId !== user.departmentId
+    ) {
+      return false;
+    }
+    return user.permissions.includes("*") || user.permissions.includes(permission);
+  }
+
   // Admin may create batches, but cannot edit them or provide regulated signatures.
   const isBinderEditOrSign =
     permission.startsWith("binder.edit") ||
@@ -178,6 +200,9 @@ const ROLE_PRIORITY: Role[] = ["ADMIN", "QA", "HOD", "INITIATOR"];
  */
 export function rolesForUser(user: User | null | undefined, groups: Group[]): Role[] {
   if (!user) return [];
+  if (user.roles) {
+    return ROLE_PRIORITY.filter((role) => user.roles?.includes(role));
+  }
   const found = new Set<Role>();
 
   for (const group of groups) {
@@ -198,6 +223,7 @@ export function primaryRole(user: User | null | undefined, groups: Group[]): Rol
  */
 export function getUserPermissions(user: User | null | undefined): string[] {
   if (!user) return [];
+  if (user.permissions) return user.permissions;
 
   // Check dynamically stored groups first
   const groups = Storage.getMemItem<Group[]>("groups");

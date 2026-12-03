@@ -5,7 +5,8 @@ import Link from "next/link";
 import JsBarcode from "jsbarcode";
 import QRCode from "qrcode";
 import AppLayout from "@/components/layout/AppLayout";
-import { mockApi } from "@/api";
+import { bindersClient } from "@/services/binders-client";
+import { mastersClient } from "@/services/masters-client";
 import { Binder, BarcodeFormat, MovementEvent, ProductTray, StorageCrate, WorkflowStage } from "@/domain/types";
 import { MAX_TRAYS_PER_BATCH } from "@/domain/barcode";
 import { downloadTrayLabelsA4Pdf } from "@/services/labelPrint";
@@ -83,6 +84,7 @@ const BarcodePreview: React.FC<{ value: string; symbology: BarcodeFormat["symbol
 
 export default function BinderDetailPage() {
   const { currentUser } = useSession();
+  const bootstrappedTraceId = useRef<string | null>(null);
   const [binders, setBinders] = useState<Binder[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [trace, setTrace] = useState<BinderTrace | null>(null);
@@ -163,13 +165,13 @@ export default function BinderDetailPage() {
       crateId: tray.crateId || "",
       reason: "",
     };
-    const response = await mockApi.updateTrayStorage(tray.id, {
+    const response = await bindersClient.updateTrayStorage(tray.id, {
       quantity: Number(draft.quantity),
       creationDate: draft.creationDate,
       expirationDate: draft.expirationDate || undefined,
       inspectionStatus: draft.inspectionStatus,
       crateId: draft.crateId || undefined,
-    }, currentUser, draft.reason);
+    }, draft.reason);
     if (!response.ok || !response.data) {
       setFeedback({ type: "error", message: response.error?.message || "Could not save tray details." });
       return;
@@ -182,18 +184,28 @@ export default function BinderDetailPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([mockApi.getBinders(), mockApi.getBarcodeFormats(), mockApi.getStorageHierarchy()])
+    Promise.all([
+      bindersClient.getBinderDetailBootstrap(getRouteBinderId() || undefined),
+      mastersClient.getBarcodeFormats(),
+      mastersClient.getStorageHierarchy(),
+    ])
       .then(([binderResponse, formatResponse, hierarchyResponse]) => {
         if (!active) return;
         if (!binderResponse.ok || !binderResponse.data) {
           throw new Error(binderResponse.error?.message || "Unable to load binders.");
         }
-        setBinders(binderResponse.data);
-        const requestedId = getRouteBinderId();
-        const initialId = binderResponse.data.some((item) => item.id === requestedId)
-          ? requestedId!
-          : binderResponse.data[0]?.id || "";
+        setBinders(binderResponse.data.binders);
+        const initialId = binderResponse.data.trace?.binder.id || "";
+        bootstrappedTraceId.current = initialId || null;
         setSelectedId(initialId);
+        setTrace(binderResponse.data.trace);
+        if (binderResponse.data.trace) {
+          setTrayCountInput("");
+          setCapacityInput(String(
+            binderResponse.data.trace.binder.trayCount ||
+            Math.max(binderResponse.data.trace.trays.length + 1, 1)
+          ));
+        }
         if (formatResponse.ok && formatResponse.data) {
           setSymbology(formatResponse.data.find((item) => item.entity === "BINDER")?.symbology || "CODE128");
         } else {
@@ -223,10 +235,14 @@ export default function BinderDetailPage() {
       setTrace(null);
       return;
     }
+    if (bootstrappedTraceId.current === selectedId && refreshVersion === 0) {
+      bootstrappedTraceId.current = null;
+      return;
+    }
 
     let active = true;
     setTrace(null);
-    mockApi.getBinderTrace(selectedId)
+    bindersClient.getBinderTrace(selectedId)
       .then((response) => {
         if (!active) return;
         if (!response.ok || !response.data) {
@@ -273,10 +289,9 @@ export default function BinderDetailPage() {
     setIssuing(true);
     setFeedback(null);
     try {
-      const response = await mockApi.issueTrayBarcodes(
+      const response = await bindersClient.issueTrayBarcodes(
         trace.binder.id,
         Number(trayCountInput),
-        currentUser,
         reason,
         Number(capacityInput)
       );

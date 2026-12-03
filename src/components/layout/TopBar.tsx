@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/services/session";
+import { useToast } from "@/components/ui/Toast";
 
 interface TopBarProps {
   currentScreenCode?: string;
@@ -9,6 +10,7 @@ interface TopBarProps {
 
 export const TopBar: React.FC<TopBarProps> = ({ currentScreenCode = "" }) => {
   const { currentUser, currentRole, setRole, logout, serverTimeStr } = useSession();
+  const { showToast } = useToast();
   const router = useRouter();
 
   const roleLabels: Record<string, string> = {
@@ -25,6 +27,7 @@ export const TopBar: React.FC<TopBarProps> = ({ currentScreenCode = "" }) => {
         .join("")
         .substring(0, 2)
     : "OP";
+  const availableRoles = currentUser?.roles?.length ? currentUser.roles : [currentRole];
 
   return (
     <header className="fixed top-0 left-0 right-0 h-16 bg-surface-container-lowest border-b border-outline-variant/40 z-40 px-margin flex items-center justify-between shadow-xs">
@@ -105,20 +108,27 @@ export const TopBar: React.FC<TopBarProps> = ({ currentScreenCode = "" }) => {
                 value={currentRole}
                 onChange={(e) => setRole(e.target.value as any)}
                 className="bg-surface-container-low hover:bg-surface-container text-primary font-mono text-[11px] font-bold py-0.5 px-1.5 rounded border border-outline-variant/60 focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
-                title="Switch active user role"
+                title="Switch active role view"
               >
-                <option value="ADMIN">ADMIN</option>
-                <option value="INITIATOR">INITIATOR</option>
-                <option value="HOD">HOD</option>
-                <option value="QA">QA</option>
+                {availableRoles.map((role) => (
+                  <option key={role} value={role}>{role}</option>
+                ))}
               </select>
             </div>
           </div>
           <button
             type="button"
             onClick={async () => {
-              await logout();
-              router.push("/login");
+              try {
+                await logout();
+                router.push("/login");
+              } catch (error) {
+                showToast(
+                  "error",
+                  "Sign Out Failed",
+                  error instanceof Error ? error.message : "The server session could not be revoked.",
+                );
+              }
             }}
             className="w-8 h-8 rounded-lg hover:bg-surface-container flex items-center justify-center text-outline hover:text-error transition-colors ml-1"
             title="Sign out"

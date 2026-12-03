@@ -14,7 +14,7 @@ import {
   StageKind,
   ESignMeaning,
 } from "@/domain/types";
-import { mockApi } from "@/api";
+import { configClient } from "@/services/config-client";
 import { useSession } from "@/services/session";
 import { can } from "@/services/permission";
 import { useToast } from "@/components/ui/Toast";
@@ -132,17 +132,16 @@ export default function WorkflowConfigPage({ initialTab = "stages" }: WorkflowCo
   const loadAllConfig = async () => {
     setLoading(true);
     try {
-      const [stagesRes, holdRes, routeRes, storageRes, companyRes, termsRes] = await Promise.all([
-        mockApi.getWorkflowStages(),
-        mockApi.getHoldRules(),
-        mockApi.getSignRoute(),
-        mockApi.getStorageDetailLevel(),
-        mockApi.getCompanyProfile(),
-        mockApi.getTerms(),
+      const [stagesRes, holdRes, routeRes, generalRes] = await Promise.all([
+        configClient.getWorkflowStages(),
+        configClient.getHoldRules(),
+        configClient.getSignRoute(),
+        configClient.getGeneralConfig(),
       ]);
 
       if (stagesRes.ok && stagesRes.data) {
-        setStages(stagesRes.data);
+        setStages(stagesRes.data.stages);
+        setWorkflowVersion(stagesRes.data.version);
       }
       if (holdRes.ok && holdRes.data) {
         setHoldRules(holdRes.data);
@@ -150,14 +149,10 @@ export default function WorkflowConfigPage({ initialTab = "stages" }: WorkflowCo
       if (routeRes.ok && routeRes.data) {
         setSignRoute(routeRes.data);
       }
-      if (storageRes.ok && storageRes.data) {
-        setStorageDetail(storageRes.data);
-      }
-      if (companyRes.ok && companyRes.data) {
-        setCompanyProfile(companyRes.data);
-      }
-      if (termsRes.ok && termsRes.data) {
-        setTermsForm(termsRes.data);
+      if (generalRes.ok && generalRes.data) {
+        setStorageDetail(generalRes.data.storageDetail);
+        setCompanyProfile(generalRes.data.company);
+        setTermsForm(generalRes.data.terms);
       }
     } catch (err: any) {
       console.error("Failed to load workflow configuration:", err);
@@ -455,7 +450,7 @@ export default function WorkflowConfigPage({ initialTab = "stages" }: WorkflowCo
     setReasonSubmitting(true);
     try {
       if (reasonActionType === "SAVE_STAGES") {
-        const res = await mockApi.updateWorkflowStages(stages, currentUser, reasonText.trim());
+        const res = await configClient.updateWorkflowStages(stages, reasonText.trim());
         if (res.ok && res.data) {
           setStages(res.data.stages);
           setWorkflowVersion(res.data.version);
@@ -465,7 +460,7 @@ export default function WorkflowConfigPage({ initialTab = "stages" }: WorkflowCo
           showToast("error", "Publication Rejected", res.error.message);
         }
       } else if (reasonActionType === "SAVE_HOLD_RULES") {
-        const res = await mockApi.updateHoldRules(holdRules, currentUser, reasonText.trim());
+        const res = await configClient.updateHoldRules(holdRules, reasonText.trim());
         if (res.ok && res.data) {
           setHoldRules(res.data.rules);
           showToast("success", "Hold Rules Published", `Hold-time rules updated (v${res.data.version}).`);
@@ -474,7 +469,7 @@ export default function WorkflowConfigPage({ initialTab = "stages" }: WorkflowCo
           showToast("error", "Save Rejected", res.error.message);
         }
       } else if (reasonActionType === "SAVE_SIGN_ROUTE") {
-        const res = await mockApi.updateSignRoute(signRoute, currentUser, reasonText.trim());
+        const res = await configClient.updateSignRoute(signRoute, reasonText.trim());
         if (res.ok && res.data) {
           setSignRoute(res.data.route);
           showToast("success", "Signature Routing Published", `Route updated (v${res.data.version}).`);
@@ -483,20 +478,26 @@ export default function WorkflowConfigPage({ initialTab = "stages" }: WorkflowCo
           showToast("error", "Save Rejected", res.error.message);
         }
       } else if (reasonActionType === "SAVE_GENERAL") {
-        const [termsRes, companyRes, storageRes] = await Promise.all([
-          mockApi.updateTerms(termsForm, currentUser, reasonText.trim()),
-          mockApi.updateCompanyProfile(companyProfile, currentUser, reasonText.trim()),
-          mockApi.updateStorageDetailLevel(storageDetail, currentUser, reasonText.trim()),
-        ]);
+        const generalRes = await configClient.updateGeneralConfig(
+          {
+            terms: termsForm,
+            company: companyProfile,
+            storageDetail,
+          },
+          reasonText.trim()
+        );
 
-        if (termsRes.ok && companyRes.ok && storageRes.ok) {
+        if (generalRes.ok && generalRes.data) {
+          setTermsForm(generalRes.data.terms);
+          setCompanyProfile(generalRes.data.company);
+          setStorageDetail(generalRes.data.storageDetail);
           showToast("success", "General Config Saved", "Terminology, company profile, and storage details updated.");
           setReasonModalOpen(false);
         } else {
-          showToast("error", "Error", "One or more general configuration settings failed to save.");
+          showToast("error", "Error", generalRes.error?.message || "Failed to save general configuration settings.");
         }
       } else if (reasonActionType === "IMPORT_CONFIG" && pendingImportPayload) {
-        const res = await mockApi.importFullConfig(pendingImportPayload, currentUser, reasonText.trim());
+        const res = await configClient.importFullConfig(pendingImportPayload, reasonText.trim());
         if (res.ok) {
           showToast("success", "Config Restored", "Configuration imported and restored successfully.");
           setReasonModalOpen(false);
@@ -518,7 +519,7 @@ export default function WorkflowConfigPage({ initialTab = "stages" }: WorkflowCo
   // ==========================================
   const handleExportConfig = async () => {
     try {
-      const res = await mockApi.exportFullConfig();
+      const res = await configClient.exportFullConfig();
       if (res.ok && res.data) {
         const jsonStr = JSON.stringify(res.data, null, 2);
         const blob = new Blob([jsonStr], { type: "application/json" });

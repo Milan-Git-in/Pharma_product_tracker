@@ -14,9 +14,12 @@ export interface User {
   fullName: string;
   departmentId: string;
   groupIds: string[];
+  roles?: Role[];
+  permissions?: string[];
   eSignMeanings: ESignMeaning[];
   status: UserStatus;
   failedAttempts: number;
+  version?: number;
   mustChangePassword?: boolean;
   passwordHash: string;
   salt: string;
@@ -31,6 +34,7 @@ export interface Group {
   role: Role;
   permissions: string[];
   active: boolean;
+  version?: number;
 }
 
 export interface Department {

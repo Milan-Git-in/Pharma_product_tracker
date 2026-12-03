@@ -3,7 +3,8 @@
 import React, { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import JsBarcode from "jsbarcode";
 import AppLayout from "@/components/layout/AppLayout";
-import { mockApi } from "@/api";
+import { bindersClient } from "@/services/binders-client";
+import { mastersClient } from "@/services/masters-client";
 import { Binder, Location, ProductTray, Rack, RackRow, StorageCrate } from "@/domain/types";
 import { calculateCrateOccupancy } from "@/domain/storage";
 import { can } from "@/services/permission";
@@ -76,7 +77,7 @@ export default function ColdRoomMapPage() {
   const canEditTray = can(currentUser, "binder.edit") || can(currentUser, "movement.perform");
 
   const reload = async () => {
-    const response = await mockApi.getStorageHierarchy();
+    const response = await mastersClient.getStorageHierarchy();
     if (!response.ok || !response.data) {
       setError(response.error?.message || "Could not load cold-room inventory.");
       return;
@@ -185,7 +186,7 @@ export default function ColdRoomMapPage() {
     const matchingRack = hierarchy?.racks.find((rack) =>
       normalizeSearch(rack.code) === normalizedValue || normalizeSearch(rack.barcode) === normalizedValue
     );
-    const response = await mockApi.resolveBarcode(matchingRack?.barcode || value);
+    const response = await mastersClient.resolveBarcode(matchingRack?.barcode || value);
     if (!response.ok) {
       setError(response.error?.message || "Lookup failed.");
       return;
@@ -204,9 +205,8 @@ export default function ColdRoomMapPage() {
     event.preventDefault();
     if (!currentUser || busy) return;
     setBusy(true);
-    const response = await mockApi.createStorageRack(
+    const response = await mastersClient.createStorageRack(
       { code: rackCode, coldRoomId, rowCount: Number(rowCount) },
-      currentUser,
       setupReason
     );
     setBusy(false);
@@ -224,7 +224,7 @@ export default function ColdRoomMapPage() {
     event.preventDefault();
     if (!currentUser || busy) return;
     setBusy(true);
-    const response = await mockApi.createStorageCrate({ code: crateCode }, currentUser, setupReason);
+    const response = await mastersClient.createStorageCrate({ code: crateCode }, setupReason);
     setBusy(false);
     if (!response.ok) {
       setError(response.error?.message || "Could not create crate.");
@@ -249,7 +249,7 @@ export default function ColdRoomMapPage() {
       return;
     }
     setBusy(true);
-    const response = await mockApi.moveStorageCrate(crate.id, destination, currentUser, reason);
+    const response = await bindersClient.moveStorageCrate(crate.id, destination, reason);
     setBusy(false);
     if (!response.ok) {
       setError(response.error?.message || "Could not move crate.");
@@ -277,7 +277,7 @@ export default function ColdRoomMapPage() {
       setCrateModalError("Scan or enter a tray barcode first.");
       return;
     }
-    const response = await mockApi.resolveBarcode(code);
+    const response = await mastersClient.resolveBarcode(code);
     if (!response.ok || !response.data?.found) {
       setCrateModalError(response.error?.message || `No tray matches "${code}".`);
       return;
@@ -333,13 +333,12 @@ export default function ColdRoomMapPage() {
     if (!currentUser || !crateEditor) return;
     setCrateModalBusy(true);
     setCrateModalError("");
-    const response = await mockApi.updateStorageCrateContents(
+    const response = await bindersClient.updateStorageCrateContents(
       crateEditor.id,
       {
         addTrayIds: pendingTrayAdds.map((tray) => tray.id),
         removeTrayIds: pendingTrayRemovals.map((tray) => tray.id),
       },
-      currentUser,
       crateChangeReason
     );
     setCrateModalBusy(false);

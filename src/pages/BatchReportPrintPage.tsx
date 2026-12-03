@@ -2,7 +2,9 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { mockApi } from "@/api";
+import { bindersClient } from "@/services/binders-client";
+import { configClient } from "@/services/config-client";
+import { mastersClient } from "@/services/masters-client";
 import { Binder, Department, Equipment, HoldRule, Location, MovementEvent, ProductTray, WorkflowStage } from "@/domain/types";
 
 interface BatchTrace {
@@ -125,10 +127,10 @@ export default function BatchReportPrintPage() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      mockApi.getBinders(),
-      mockApi.getMasters(),
-      mockApi.getEquipment(),
-      mockApi.getHoldRules(),
+      bindersClient.getBinders(),
+      mastersClient.getMasters(),
+      bindersClient.getEquipment(),
+      configClient.getHoldRules(),
     ])
       .then(([bindersResponse, mastersResponse, equipmentResponse, holdRulesResponse]) => {
         if (!active) return;
@@ -182,7 +184,7 @@ export default function BatchReportPrintPage() {
 
     let active = true;
     setTrace(null);
-    mockApi.getBinderTrace(selectedBinderId)
+    bindersClient.getBinderTrace(selectedBinderId)
       .then((response) => {
         if (!active) return;
         if (!response.ok || !response.data) {

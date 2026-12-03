@@ -7,7 +7,7 @@ import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import RecordAuditDrawer from "@/components/audit/RecordAuditDrawer";
 import { AuditEntry } from "@/domain/types";
-import { mockApi } from "@/api";
+import { auditClient } from "@/services/audit-client";
 import { useSession } from "@/services/session";
 import { can } from "@/services/permission";
 import { fmtDateTimeFull, fmtDate } from "@/services/format";
@@ -60,18 +60,15 @@ export default function AuditTrailPage() {
   const loadAuditData = async () => {
     setLoading(true);
     try {
-      const res = await mockApi.getAuditLog(
-        {
-          from: fromDate || undefined,
-          to: toDate || undefined,
-          user: selectedUser !== "ALL" ? selectedUser : undefined,
-          product: selectedProduct !== "ALL" ? selectedProduct : undefined,
-          lot: lotInput.trim() || undefined,
-          batch: batchInput.trim() || undefined,
-          action: selectedAction !== "ALL" ? selectedAction : undefined,
-        },
-        currentUser || undefined
-      );
+      const res = await auditClient.getAuditLog({
+        from: fromDate || undefined,
+        to: toDate || undefined,
+        user: selectedUser !== "ALL" ? selectedUser : undefined,
+        product: selectedProduct !== "ALL" ? selectedProduct : undefined,
+        lot: lotInput.trim() || undefined,
+        batch: batchInput.trim() || undefined,
+        action: selectedAction !== "ALL" ? selectedAction : undefined,
+      });
 
       if (res.ok && res.data) {
         setEntries(res.data);
@@ -126,7 +123,7 @@ export default function AuditTrailPage() {
   const handleVerifyIntegrity = async () => {
     setVerifying(true);
     try {
-      const res = await mockApi.verifyAuditChain();
+      const res = await auditClient.verifyAuditChain();
       if (res.ok && res.data) {
         setVerificationResult(res.data);
         setVerificationModalOpen(true);
@@ -143,31 +140,14 @@ export default function AuditTrailPage() {
     }
   };
 
-  // DEV ONLY: Corrupt one row to demonstrate tamper detection
+  // DEV ONLY: Disabled on immutable PostgreSQL ledger
   const handleCorruptRow = async () => {
-    try {
-      const res = await mockApi.corruptAuditRow(1);
-      if (res.ok && res.data) {
-        showToast("warning", "Database Tampered", `Modified sequence #${res.data.corruptedSeq} without updating hash.`);
-        await loadAuditData();
-      }
-    } catch (err: any) {
-      showToast("error", "Error", err?.message || "Corruption failed.");
-    }
+    showToast("info", "Immutable PostgreSQL Ledger", "PostgreSQL audit entries are append-only and cannot be mutated from the app.");
   };
 
-  // DEV ONLY: Repair chain
+  // DEV ONLY: Disabled on immutable PostgreSQL ledger
   const handleRepairChain = async () => {
-    try {
-      const res = await mockApi.repairAuditChain();
-      if (res.ok) {
-        showToast("success", "Chain Repaired", "Recalculated SHA-256 hashes for all records.");
-        await loadAuditData();
-        await handleVerifyIntegrity();
-      }
-    } catch (err: any) {
-      showToast("error", "Error", "Repair failed.");
-    }
+    await handleVerifyIntegrity();
   };
 
   // Export handlers
