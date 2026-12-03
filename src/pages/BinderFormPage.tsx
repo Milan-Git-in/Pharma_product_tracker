@@ -1,13 +1,13 @@
 "use client";
 
-import React, { FormEvent, useEffect, useMemo, useState } from "react";
+import React, { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import AppLayout from "@/components/layout/AppLayout";
 import { bindersClient } from "@/services/binders-client";
 import { configClient } from "@/services/config-client";
 import { mastersClient } from "@/services/masters-client";
 import { MAX_TRAYS_PER_BATCH } from "@/domain/barcode";
-import { Department, Equipment, Location, NewBinderData, WorkflowStage } from "@/domain/types";
+import { Department, Location, NewBinderData, WorkflowStage } from "@/domain/types";
 import { can } from "@/services/permission";
 import { useSession } from "@/services/session";
 
@@ -21,7 +21,6 @@ const emptyForm: NewBinderData = {
   trayCount: 0,
   departmentId: "",
   locationId: "",
-  equipmentId: "",
   remarks: "",
 };
 
@@ -34,30 +33,21 @@ export default function CreateEditBinderPage() {
   const [form, setForm] = useState<NewBinderData>(emptyForm);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
-  const [equipment, setEquipment] = useState<Equipment[]>([]);
   const [startStage, setStartStage] = useState<WorkflowStage | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [createdBinder, setCreatedBinder] = useState<{ id: string; barcode?: string; createdAt: string; trayCount: number } | null>(null);
 
-  const equipmentOptions = useMemo(
-    () => equipment.filter((item) => item.active && item.locationId === form.locationId),
-    [equipment, form.locationId]
-  );
   const canCreate = !!currentUser && can(currentUser, "binder.create");
 
   useEffect(() => {
     let active = true;
-    Promise.all([mastersClient.getMasters(), bindersClient.getEquipment(), configClient.getWorkflowStages()])
-      .then(([mastersResponse, equipmentResponse, stagesResponse]) => {
+    Promise.all([mastersClient.getMasters(), configClient.getWorkflowStages()])
+      .then(([mastersResponse, stagesResponse]) => {
         if (!active) return;
         if (!mastersResponse.ok || !mastersResponse.data) {
           setError(mastersResponse.error?.message || "Could not load batch locations and departments.");
-          return;
-        }
-        if (!equipmentResponse.ok || !equipmentResponse.data) {
-          setError(equipmentResponse.error?.message || "Could not load equipment.");
           return;
         }
         if (!stagesResponse.ok || !stagesResponse.data) {
@@ -67,23 +57,19 @@ export default function CreateEditBinderPage() {
 
         const activeDepartments = mastersResponse.data.departments.filter((item) => item.active);
         const activeLocations = mastersResponse.data.locations.filter((item) => item.active);
-        const activeEquipment = equipmentResponse.data.filter((item) => item.active);
         const initialLocation = activeLocations[0];
         const initialDepartment =
           activeDepartments.find((item) => item.id === initialLocation?.departmentId) || activeDepartments[0];
-        const initialEquipment = activeEquipment.find((item) => item.locationId === initialLocation?.id);
         const initialStage =
           stagesResponse.data.stages.filter((stage) => stage.kind === "START").sort((a, b) => a.order - b.order)[0] || null;
 
         setDepartments(activeDepartments);
         setLocations(activeLocations);
-        setEquipment(activeEquipment);
         setStartStage(initialStage);
         setForm((current) => ({
           ...current,
           departmentId: current.departmentId || initialDepartment?.id || "",
           locationId: current.locationId || initialLocation?.id || "",
-          equipmentId: current.equipmentId || initialEquipment?.id || "",
         }));
       })
       .catch((loadError: unknown) => {
@@ -109,7 +95,6 @@ export default function CreateEditBinderPage() {
       ...current,
       locationId,
       departmentId: location?.departmentId || current.departmentId,
-      equipmentId: equipment.find((item) => item.active && item.locationId === locationId)?.id || "",
     }));
   };
 
@@ -250,13 +235,6 @@ export default function CreateEditBinderPage() {
                 <select className={inputClass} value={form.locationId} onChange={(event) => handleLocationChange(event.target.value)} required disabled={loading}>
                   <option value="">Select a location</option>
                   {locations.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}
-                </select>
-              </label>
-              <label className={labelClass}>
-                Equipment ID
-                <select className={inputClass} value={form.equipmentId} onChange={(event) => updateField("equipmentId", event.target.value)} required disabled={loading || equipmentOptions.length === 0}>
-                  <option value="">Select equipment</option>
-                  {equipmentOptions.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}
                 </select>
               </label>
               <div className="rounded-lg bg-surface-container-low p-3 text-sm">

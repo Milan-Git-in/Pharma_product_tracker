@@ -59,7 +59,7 @@ export default function BarcodeDesignerLabelPrintPage() {
   const { showToast } = useToast();
 
   const [formats, setFormats] = useState<BarcodeFormat[]>(SEED_BARCODE_FORMATS);
-  const [activeEntity, setActiveEntity] = useState<"RACK" | "PALLET" | "BINDER">("PALLET");
+  const [activeEntity, setActiveEntity] = useState<"RACK" | "PALLET" | "BINDER" | "TRAY">("PALLET");
   const [symbology, setSymbology] = useState<Symbology>("CODE128");
   const [separator, setSeparator] = useState<string>("-");
   const [checkDigit, setCheckDigit] = useState<boolean>(false);
@@ -263,7 +263,14 @@ export default function BarcodeDesignerLabelPrintPage() {
       setCheckDigit(activeFmt.checkDigit);
 
       // Map to editable segments
-      const defaultPrefix = activeEntity === "RACK" ? "RK" : activeEntity === "PALLET" ? "PL" : "BND";
+      const defaultPrefix =
+        activeEntity === "RACK"
+          ? "RK"
+          : activeEntity === "PALLET"
+            ? "PL"
+            : activeEntity === "TRAY"
+              ? "T"
+              : "BND";
       setSegments([
         {
           id: "prefix",
@@ -596,11 +603,18 @@ export default function BarcodeDesignerLabelPrintPage() {
                     REQUIRED
                   </span>
                 </div>
-                <div className="grid grid-cols-3 gap-space-sm">
-                  {(["Rack", "Pallet", "Binder"] as const).map((ent) => {
-                    const entKey = ent.toUpperCase() as "RACK" | "PALLET" | "BINDER";
+                <div className="grid grid-cols-4 gap-space-sm">
+                  {(["Rack", "Pallet", "Binder", "Tray"] as const).map((ent) => {
+                    const entKey = ent.toUpperCase() as "RACK" | "PALLET" | "BINDER" | "TRAY";
                     const isSelected = activeEntity === entKey;
-                    const icon = ent === "Rack" ? "shelves" : ent === "Pallet" ? "pallet" : "folder_shared";
+                    const icon =
+                      ent === "Rack"
+                        ? "shelves"
+                        : ent === "Pallet"
+                          ? "pallet"
+                          : ent === "Tray"
+                            ? "inventory_2"
+                            : "folder_shared";
                     return (
                       <button
                         key={ent}

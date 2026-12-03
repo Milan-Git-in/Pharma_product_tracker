@@ -380,7 +380,6 @@ export const mockApi = {
         ["batchSize", payload.batchSize],
         ["departmentId", payload.departmentId],
         ["locationId", payload.locationId],
-        ["equipmentId", payload.equipmentId],
       ];
       const missingField = requiredFields.find(([, value]) => !value?.trim());
       if (missingField) {
@@ -396,12 +395,13 @@ export const mockApi = {
         throw { code: "VALIDATION_ERROR", message: "Creation remarks must contain at least 5 characters." };
       }
 
+      const requestedEquipmentId = payload.equipmentId?.trim();
       const [binders, storedTrays, departments, locations, equipment, racks, pallets, rows, crates, stages] = await Promise.all([
         binderRepo.getAll(),
         trayRepo.getAll(),
         deptRepo.getAll(),
         locRepo.getAll(),
-        getEquipmentCatalog(),
+        requestedEquipmentId ? getEquipmentCatalog() : Promise.resolve([] as Equipment[]),
         rackRepo.getAll(),
         palletRepo.getAll(),
         rackRowRepo.getAll(),
@@ -419,14 +419,16 @@ export const mockApi = {
 
       const department = departments.find((item) => item.id === payload.departmentId && item.active);
       const location = locations.find((item) => item.id === payload.locationId && item.active);
-      const selectedEquipment = equipment.find((item) =>
-        item.id === payload.equipmentId &&
-        item.active &&
-        item.locationId === payload.locationId
-      );
+      const selectedEquipment = requestedEquipmentId
+        ? equipment.find((item) =>
+            item.id === requestedEquipmentId &&
+            item.active &&
+            item.locationId === payload.locationId
+          )
+        : undefined;
       if (!department) throw { code: "INVALID_DEPARTMENT", message: "Select an active department." };
       if (!location) throw { code: "INVALID_LOCATION", message: "Select an active location." };
-      if (!selectedEquipment) {
+      if (requestedEquipmentId && !selectedEquipment) {
         throw { code: "INVALID_EQUIPMENT", message: "Select equipment assigned to the chosen location." };
       }
       const initialStage = (stages || [])
@@ -495,7 +497,7 @@ export const mockApi = {
         receivedFromFillingAt: at,
         stageId: initialStage.id,
         locationId: location.id,
-        equipmentId: selectedEquipment.id,
+        ...(selectedEquipment ? { equipmentId: selectedEquipment.id } : {}),
         ...(location.type === "COLD_ROOM" ? { coldRoomId: location.id } : { areaId: location.id }),
         createdBy: actingUser.userId,
         createdAt: at,
@@ -512,7 +514,7 @@ export const mockApi = {
           to: initialStage.name,
           locationId: location.id,
           locationName: location.name,
-          equipmentId: selectedEquipment.id,
+          ...(selectedEquipment ? { equipmentId: selectedEquipment.id } : {}),
           remarks: payload.remarks.trim(),
           at,
           by: actingUser.userId,
@@ -525,7 +527,7 @@ export const mockApi = {
           to: initialStage.name,
           locationId: location.id,
           locationName: location.name,
-          equipmentId: selectedEquipment.id,
+          ...(selectedEquipment ? { equipmentId: selectedEquipment.id } : {}),
           remarks: payload.remarks.trim(),
           at,
           by: actingUser.userId,
@@ -551,7 +553,7 @@ export const mockApi = {
           trayCount: binder.trayCount,
           barcode,
           location: location.name,
-          equipment: selectedEquipment.code,
+          ...(selectedEquipment ? { equipment: selectedEquipment.code } : {}),
         },
         reason: payload.remarks.trim(),
       });
@@ -1469,7 +1471,7 @@ export const mockApi = {
       }
 
       const formats = (await Storage.getItem<BarcodeFormat[]>("barcode_formats", SEED_BARCODE_FORMATS)) || SEED_BARCODE_FORMATS;
-      const format = formats.find((item) => item.entity === "BINDER") || SEED_BARCODE_FORMATS.find((item) => item.entity === "BINDER")!;
+      const format = formats.find((item) => item.entity === "TRAY") || SEED_BARCODE_FORMATS.find((item) => item.entity === "TRAY")!;
       const [binders, racks, pallets, locations, rows, crates] = await Promise.all([
         binderRepo.getAll(),
         rackRepo.getAll(),
@@ -1493,11 +1495,12 @@ export const mockApi = {
         RACK: 6,
         PALLET: 112,
         BINDER: 6,
-      })) || { RACK: 6, PALLET: 112, BINDER: 6 };
+        TRAY: 0,
+      })) || { RACK: 6, PALLET: 112, BINDER: 6, TRAY: 0 };
       const generated = generateUniqueBarcodeBatch(
         format,
         trayCount,
-        (counters.BINDER || 0) + 1,
+        (counters.TRAY || 0) + 1,
         existingCodes
       );
       const at = TimeService.now();
@@ -1548,7 +1551,7 @@ export const mockApi = {
       }
       await trayRepo.saveAll([...currentTrays, ...issuedTrays]);
       await eventRepo.saveAll([...(await eventRepo.getAll()), ...initialEvents]);
-      counters.BINDER = generated.finalSeq - 1;
+      counters.TRAY = generated.finalSeq - 1;
       await Storage.setItem("barcode_seq_counters", counters);
       await AuditService.appendEntry({
         userId: actingUser.userId,
@@ -1962,7 +1965,7 @@ export const mockApi = {
   },
 
   async generateBarcodes(
-    entity: "RACK" | "PALLET" | "BINDER",
+    entity: "RACK" | "PALLET" | "BINDER" | "TRAY",
     count: number = 1,
     context?: { locationCode?: string; deptCode?: string },
     actingUser?: User,
@@ -2194,7 +2197,7 @@ export const mockApi = {
 
   async reprintBarcode(
     id: string,
-    entityType: "RACK" | "PALLET" | "BINDER" | "LOCATION" | "CRATE" | "ROW" | "AREA",
+    entityType: "RACK" | "PALLET" | "BINDER" | "TRAY" | "LOCATION" | "CRATE" | "ROW" | "AREA",
     labelSize: "50x25" | "100x50",
     actingUser: User,
     reason: string

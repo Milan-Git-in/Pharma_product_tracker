@@ -10,9 +10,11 @@ import { mastersClient } from "@/services/masters-client";
 import { Binder, BarcodeFormat, MovementEvent, ProductTray, StorageCrate, WorkflowStage } from "@/domain/types";
 import { MAX_TRAYS_PER_BATCH } from "@/domain/barcode";
 import { downloadTrayLabelsA4Pdf } from "@/services/labelPrint";
+import { createIdempotencyKey } from "@/services/auth-client";
 import { useSession } from "@/services/session";
 import { can } from "@/services/permission";
 import { getProductIdentityKey } from "@/domain/storage";
+import Modal from "@/components/ui/Modal";
 
 interface BinderTrace {
   binder: Binder;
@@ -94,6 +96,10 @@ export default function BinderDetailPage() {
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(true);
   const [issuing, setIssuing] = useState(false);
+  const [reissueOpen, setReissueOpen] = useState(false);
+  const [reissueReason, setReissueReason] = useState("");
+  const [reissuing, setReissuing] = useState(false);
+  const reissueIdempotencyKey = useRef<string | null>(null);
   const [printing, setPrinting] = useState(false);
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [feedback, setFeedback] = useState<{ type: "error" | "success"; message: string } | null>(null);
@@ -109,6 +115,7 @@ export default function BinderDetailPage() {
   }>>({});
   const canIssueTrays = can(currentUser, "binder.create") || can(currentUser, "barcode.manage");
   const canEditTray = can(currentUser, "binder.edit") || can(currentUser, "barcode.manage");
+  const canReissueTrayLabels = can(currentUser, "barcode.manage");
   const binderById = useMemo(
     () => new Map(binders.map((binder) => [binder.id, binder])),
     [binders]
@@ -207,7 +214,7 @@ export default function BinderDetailPage() {
           ));
         }
         if (formatResponse.ok && formatResponse.data) {
-          setSymbology(formatResponse.data.find((item) => item.entity === "BINDER")?.symbology || "CODE128");
+          setSymbology(formatResponse.data.find((item) => item.entity === "TRAY")?.symbology || "CODE128");
         } else {
           setFeedback({
             type: "error",
@@ -283,6 +290,7 @@ export default function BinderDetailPage() {
     [trace?.actors]
   );
   const currentStage = trace?.stages.find((stage) => stage.id === trace.binder.stageId);
+  const legacyTrayBarcodeCount = trace?.trays.filter((tray) => /^BND-/i.test(tray.barcode)).length ?? 0;
 
   const issueTrayLabels = async () => {
     if (!trace || !currentUser) return;
@@ -312,6 +320,40 @@ export default function BinderDetailPage() {
       setFeedback({ type: "error", message: error instanceof Error ? error.message : String(error) });
     } finally {
       setIssuing(false);
+    }
+  };
+
+  const reissueLegacyTrayLabels = async () => {
+    if (!trace || !currentUser || !canReissueTrayLabels || reissueReason.trim().length < 5) return;
+    reissueIdempotencyKey.current ??= createIdempotencyKey();
+    setReissuing(true);
+    setFeedback(null);
+    try {
+      const response = await bindersClient.reissueLegacyTrayBarcodes(
+        trace.binder.id,
+        reissueReason.trim(),
+        reissueIdempotencyKey.current,
+      );
+      if (!response.ok || !response.data) {
+        if (response.error?.code !== "NETWORK_ERROR" && response.error?.code !== "INVALID_RESPONSE") {
+          reissueIdempotencyKey.current = null;
+        }
+        setFeedback({ type: "error", message: response.error?.message || "Could not reissue the legacy tray labels." });
+        return;
+      }
+
+      reissueIdempotencyKey.current = null;
+      setReissueOpen(false);
+      setReissueReason("");
+      setFeedback({
+        type: "success",
+        message: `${response.data.reissuedCount} legacy tray barcode(s) reissued. Download and print the updated A4 labels before using them.`,
+      });
+      setRefreshVersion((version) => version + 1);
+    } catch (error) {
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setReissuing(false);
     }
   };
 
@@ -428,7 +470,7 @@ export default function BinderDetailPage() {
                   <p className="mt-1 max-w-2xl text-sm text-on-surface-variant">
                     The A4 PDF has one label per tray with both a camera-readable QR code and a Code 128 barcode.
                     Quantity, creation and expiration dates, inspection status, and crate assignment are maintained per tray.
-                    Barcode values are read-only after issuance; admins can edit tray metadata with a reason.
+                    Barcode values are read-only after issuance unless an Admin reissues legacy tray labels with a reason. Print updated labels immediately after reissue.
                   </p>
                   {canEditTray && (
                     <p className="mt-2 text-xs text-on-surface-variant">
@@ -437,14 +479,30 @@ export default function BinderDetailPage() {
                   )}
                 </div>
                 {trace.trays.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={downloadPdf}
-                    disabled={printing}
-                    className="min-h-11 rounded-lg bg-primary px-4 py-2 font-semibold text-on-primary disabled:opacity-50"
-                  >
-                    {printing ? "Creating PDF…" : `Download ${trace.trays.length} tray labels (A4 PDF)`}
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={downloadPdf}
+                      disabled={printing}
+                      className="min-h-11 rounded-lg bg-primary px-4 py-2 font-semibold text-on-primary disabled:opacity-50"
+                    >
+                      {printing ? "Creating PDF…" : `Download ${trace.trays.length} tray labels (A4 PDF)`}
+                    </button>
+                    {canReissueTrayLabels && legacyTrayBarcodeCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          reissueIdempotencyKey.current = createIdempotencyKey();
+                          setReissueReason("");
+                          setReissueOpen(true);
+                        }}
+                        disabled={reissuing}
+                        className="min-h-11 rounded-lg border border-error/50 px-4 py-2 font-semibold text-error disabled:opacity-50"
+                      >
+                        Reissue {legacyTrayBarcodeCount} legacy label(s)
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -601,7 +659,7 @@ export default function BinderDetailPage() {
                 <div className="mt-5 max-w-3xl rounded-lg bg-surface-container-low p-4">
                   <p className="font-semibold text-on-surface">Issue tray barcodes</p>
                   <p className="mt-1 text-sm text-on-surface-variant">
-                    Create any number of labels up to the remaining capacity. Existing barcode values never change.
+                    Create any number of labels up to the remaining capacity. Issued barcodes remain unchanged unless an authorized reissue is explicitly confirmed.
                   </p>
                   {trace.binder.trayCount === undefined && (
                     <label className="mt-3 flex max-w-sm flex-col gap-1 text-sm font-medium text-on-surface">
@@ -693,6 +751,58 @@ export default function BinderDetailPage() {
           </>
         )}
       </main>
+      <Modal
+        isOpen={reissueOpen}
+        onClose={() => {
+          if (!reissuing) {
+            reissueIdempotencyKey.current = null;
+            setReissueOpen(false);
+          }
+        }}
+        title="Reissue legacy tray barcodes"
+        subtitle="This replaces BND-prefixed tray codes with the dedicated T-prefixed tray format."
+        maxWidth="md"
+      >
+        <div className="space-y-4">
+          <div className="rounded-lg border border-error/40 bg-error-container/30 p-4 text-sm text-on-error-container">
+            <p className="font-semibold">This will invalidate {legacyTrayBarcodeCount} old tray barcode(s).</p>
+            <p className="mt-2">After reissue, old labels will no longer resolve. Download and print the updated A4 labels before using the trays.</p>
+          </div>
+          <label className="flex flex-col gap-1 text-sm font-medium text-on-surface">
+            Reason for reissue
+            <textarea
+              value={reissueReason}
+              onChange={(event) => setReissueReason(event.target.value)}
+              minLength={5}
+              maxLength={2_000}
+              rows={3}
+              className="rounded-lg border border-outline-variant bg-surface px-3 py-2"
+              placeholder="Explain why these labels need replacement"
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={reissuing}
+              onClick={() => {
+                reissueIdempotencyKey.current = null;
+                setReissueOpen(false);
+              }}
+              className="min-h-10 rounded-lg border border-outline-variant px-4 text-sm font-semibold text-on-surface disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={reissuing || reissueReason.trim().length < 5}
+              onClick={() => void reissueLegacyTrayLabels()}
+              className="min-h-10 rounded-lg bg-error px-4 text-sm font-semibold text-on-error disabled:opacity-50"
+            >
+              {reissuing ? "Reissuing…" : "Confirm reissue"}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </AppLayout>
   );
 }

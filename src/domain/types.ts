@@ -113,6 +113,7 @@ export interface ProductTray {
   stageId: string;
   locationId?: string;
   equipmentId?: string;
+  rackId?: string;
   createdAt: string;
   updatedAt: string;
   version: number;
@@ -185,7 +186,7 @@ export interface NewBinderData {
   trayCount: number;
   departmentId: string;
   locationId: string;
-  equipmentId: string;
+  equipmentId?: string;
   remarks: string;
 }
 
@@ -208,10 +209,19 @@ export interface MovementEvent {
   locationId?: string;
   locationName?: string;
   equipmentId?: string;
+  rackId?: string;
   remarks: string;
   at: string;
   by: string; // userId
   durationMs?: number;
+}
+
+export interface BinderTraceData {
+  binder: Binder;
+  trays: ProductTray[];
+  events: MovementEvent[];
+  stages: WorkflowStage[];
+  actors: Array<{ userId: string; fullName: string }>;
 }
 
 export type StageKind = "START" | "STORAGE" | "PROCESS" | "END";
@@ -295,7 +305,7 @@ export interface BarcodeSegment {
 }
 
 export interface BarcodeFormat {
-  entity: "RACK" | "PALLET" | "BINDER";
+  entity: "RACK" | "PALLET" | "BINDER" | "TRAY";
   symbology: Symbology;
   segments: BarcodeSegment[];
   separator: string;

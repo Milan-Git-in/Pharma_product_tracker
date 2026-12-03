@@ -44,7 +44,7 @@ export class MasterValidationError extends Error {
   }
 }
 
-function canonicalizeBarcode(value: string): string {
+export function canonicalizeBarcode(value: string): string {
   return value.trim().toLowerCase();
 }
 
@@ -70,13 +70,11 @@ async function getAllocationMap(
 }
 
 async function ensureBarcodeFormatsInTx(tx: Prisma.TransactionClient): Promise<void> {
-  const existing = await tx.barcodeFormat.count();
-  if (existing > 0) return;
-
   for (const fmt of SEED_BARCODE_FORMATS) {
     const id = `fmt-${fmt.entity.toLowerCase()}`;
-    await tx.barcodeFormat.create({
-      data: {
+    await tx.barcodeFormat.upsert({
+      where: { entity: fmt.entity as BarcodeFormatEntity },
+      create: {
         id,
         entity: fmt.entity as BarcodeFormatEntity,
         symbology: fmt.symbology as BarcodeSymbology,
@@ -92,6 +90,7 @@ async function ensureBarcodeFormatsInTx(tx: Prisma.TransactionClient): Promise<v
           })),
         },
       },
+      update: {},
     });
   }
 }
@@ -185,7 +184,7 @@ export async function updateBarcodeFormats(
 
 async function allocateGeneratedBarcodes(
   tx: Prisma.TransactionClient,
-  entity: "RACK" | "PALLET" | "BINDER",
+  entity: "RACK" | "PALLET" | "BINDER" | "TRAY",
   count: number,
   context?: { locationCode?: string; deptCode?: string },
 ): Promise<string[]> {
@@ -231,7 +230,7 @@ async function allocateGeneratedBarcodes(
 
 export async function generateBarcodes(
   tx: Prisma.TransactionClient,
-  entity: "RACK" | "PALLET" | "BINDER",
+  entity: "RACK" | "PALLET" | "BINDER" | "TRAY",
   count: number,
   context: { locationCode?: string; deptCode?: string } | undefined,
   actor?: AuthUserDto,

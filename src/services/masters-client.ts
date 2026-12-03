@@ -29,6 +29,57 @@ export type StorageHierarchy = {
   binders: Binder[];
 };
 
+export type BarcodeResolutionEntity = {
+  id: string;
+  barcode?: string;
+  code?: string;
+  name?: string;
+  binderId?: string;
+  trayNumber?: number;
+  crateId?: string;
+  productName?: string;
+  batchNo?: string;
+};
+
+export type BarcodeResolution =
+  | { found: false }
+  | {
+      found: true;
+      entityType: "PALLET" | "CRATE";
+      entity: BarcodeResolutionEntity;
+      details?: string;
+    }
+  | {
+      found: true;
+      entityType: "RACK";
+      entity: BarcodeResolutionEntity;
+      details?: string;
+    }
+  | {
+      found: true;
+      entityType: "ROW";
+      entity: BarcodeResolutionEntity;
+      details?: string;
+    }
+  | {
+      found: true;
+      entityType: "LOCATION";
+      entity: BarcodeResolutionEntity;
+      details?: string;
+    }
+  | {
+      found: true;
+      entityType: "BINDER";
+      entity: BarcodeResolutionEntity;
+      details?: string;
+    }
+  | {
+      found: true;
+      entityType: "TRAY";
+      entity: BarcodeResolutionEntity;
+      details?: string;
+    };
+
 async function request<T>(path: string, init?: RequestInit): Promise<ApiResponse<T>> {
   let response: Response;
   try {
@@ -169,7 +220,7 @@ export const mastersClient = {
   },
 
   generateBarcodes(
-    entity: "RACK" | "PALLET" | "BINDER",
+    entity: "RACK" | "PALLET" | "BINDER" | "TRAY",
     count: number,
     context?: { locationCode?: string; deptCode?: string },
     reason?: string,
@@ -177,20 +228,13 @@ export const mastersClient = {
     return mutation("POST", "/api/barcodes/generate", { entity, count, context, reason });
   },
 
-  resolveBarcode(code: string): Promise<
-    ApiResponse<{
-      found: boolean;
-      entityType?: "PALLET" | "RACK" | "ROW" | "CRATE" | "LOCATION" | "BINDER" | "TRAY";
-      entity?: any;
-      details?: string;
-    }>
-  > {
+  resolveBarcode(code: string): Promise<ApiResponse<BarcodeResolution>> {
     return request(`/api/barcodes/resolve?code=${encodeURIComponent(code)}`);
   },
 
   reprintBarcode(
     id: string,
-    entityType: "RACK" | "PALLET" | "BINDER" | "LOCATION" | "CRATE" | "ROW" | "AREA",
+    entityType: "RACK" | "PALLET" | "BINDER" | "TRAY" | "LOCATION" | "CRATE" | "ROW" | "AREA",
     labelSize: "50x25" | "100x50",
     reason: string,
   ): Promise<ApiResponse<{ reprinted: boolean; entityId: string; labelSize: string }>> {

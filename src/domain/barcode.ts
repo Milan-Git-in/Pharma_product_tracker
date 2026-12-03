@@ -11,6 +11,18 @@ import { BarcodeFormat, BarcodeSegment } from "./types";
 
 export const MAX_BATCH_UNIT_BARCODES = 50_000;
 export const MAX_TRAYS_PER_BATCH = 1_000;
+export const TRAY_BARCODE_FORMAT: BarcodeFormat = {
+  entity: "TRAY",
+  symbology: "CODE128",
+  segments: [
+    { type: "LITERAL", value: "T" },
+    { type: "YEAR2" },
+    { type: "SEQ", pad: 5 },
+  ],
+  separator: "-",
+  seqStart: 1,
+  checkDigit: false,
+};
 
 export interface BarcodeContext {
   locationCode?: string;

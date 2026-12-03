@@ -124,6 +124,7 @@ enum BarcodeFormatEntity {
   RACK
   PALLET
   BINDER
+  TRAY
 }
 
 enum BarcodeSymbology {
@@ -291,6 +292,8 @@ model Rack {
   rows                RackRow[]
   pallets             Pallet[]
   binderPlacements    Binder[]           @relation("BinderRack")
+  trayPlacements      ProductTray[]      @relation("TrayRack")
+  movementEvents      MovementEvent[]    @relation("MovementRack")
 
   @@index([coldRoomId, active])
 }
@@ -344,8 +347,8 @@ model Binder {
   stageId             String             @db.Text
   locationId          String?            @db.Text
   equipmentId         String?            @db.Text
-  coldRoomId          String?            @db.Text
   rackId              String?            @db.Text
+  coldRoomId          String?            @db.Text
   palletId            String?            @db.Text
   areaId              String?            @db.Text
   createdBy           String             @db.VarChar(255)
@@ -389,6 +392,7 @@ model ProductTray {
   stageId             String             @db.Text
   locationId          String?            @db.Text
   equipmentId         String?            @db.Text
+  rackId              String?            @db.Text
   createdAt           DateTime           @default(now()) @db.Timestamptz(3)
   updatedAt           DateTime           @updatedAt @db.Timestamptz(3)
   version             Int                @default(0)
@@ -398,6 +402,7 @@ model ProductTray {
   stage               WorkflowStage      @relation("TrayCurrentStage", fields: [stageId], references: [id], onDelete: Restrict)
   location            Location?          @relation(fields: [locationId], references: [id], onDelete: Restrict)
   equipment           Equipment?         @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  rack                Rack?              @relation("TrayRack", fields: [rackId], references: [id], onDelete: Restrict)
   movementEvents      MovementEvent[]
   coldRoomExcursions  ColdRoomExcursion[]
 
@@ -408,6 +413,7 @@ model ProductTray {
   @@index([palletId])
   @@index([locationId])
   @@index([equipmentId])
+  @@index([rackId])
 }
 
 model MovementEvent {
@@ -421,6 +427,7 @@ model MovementEvent {
   locationId     String?           @db.Text
   locationName   String?           @db.VarChar(255)
   equipmentId    String?           @db.Text
+  rackId         String?           @db.Text
   remarks        String            @db.Text
   at             DateTime          @default(now()) @db.Timestamptz(3)
   actorUserId    String            @db.VarChar(255)
@@ -430,6 +437,7 @@ model MovementEvent {
   stage          WorkflowStage?    @relation(fields: [stageId], references: [id], onDelete: Restrict)
   location       Location?         @relation(fields: [locationId], references: [id], onDelete: Restrict)
   equipment      Equipment?        @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  rack           Rack?             @relation("MovementRack", fields: [rackId], references: [id], onDelete: Restrict)
   actor          AppUser           @relation("MovementActor", fields: [actorUserId], references: [userId], onDelete: Restrict)
   startedExcursions ColdRoomExcursion[] @relation("ExcursionStartEvent")
   endedExcursions   ColdRoomExcursion[] @relation("ExcursionEndEvent")
@@ -440,6 +448,7 @@ model MovementEvent {
   @@index([actorUserId, at(sort: Desc)])
   @@index([locationId, at(sort: Desc)])
   @@index([equipmentId, at(sort: Desc)])
+  @@index([rackId])
 }
 
 model ColdRoomExcursion {

@@ -2,7 +2,7 @@
  * Permission Engine (R7 Permissions & §8 Default Permissions)
  * Checks string permissions in one place: can(user, permission, resource)
  * Enforces role boundaries:
- * - Admin can create batches but cannot edit binders or sign
+ * - Admin can view and create batches but cannot edit binders or sign
  * - HOD sees only their own department
  */
 
@@ -23,6 +23,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<Role, string[]> = {
     "report.active-users",
     "movement.perform",
     "binder.create",
+    "binder.view",
   ],
   INITIATOR: [
     "binder.view",

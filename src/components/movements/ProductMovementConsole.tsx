@@ -6,11 +6,12 @@ import QRCode from "qrcode";
 import JsBarcode from "jsbarcode";
 import { BrowserQRCodeReader, IScannerControls } from "@zxing/browser";
 import { ChecksumException, FormatException, NotFoundException } from "@zxing/library";
-import { Binder, Equipment, Location, MovementEvent, ProductTray, Rack, RackRow, Role, StorageCrate, WorkflowStage } from "@/domain/types";
-import { mockApi } from "@/api";
+import { Binder, Equipment, Location, MovementEvent, ProductTray, Rack, RackRow, StorageCrate, WorkflowStage } from "@/domain/types";
 import { can } from "@/services/permission";
 import { useSession } from "@/services/session";
 import Modal from "@/components/ui/Modal";
+import { bindersClient } from "@/services/binders-client";
+import { mastersClient } from "@/services/masters-client";
 
 interface ProductTrace {
   binder: Binder;
@@ -74,7 +75,7 @@ export default function ProductMovementConsole() {
   const [scannedCrate, setScannedCrate] = useState<StorageCrate | null>(null);
   const [crateEditor, setCrateEditor] = useState<StorageCrate | null>(null);
   const [trayScan, setTrayScan] = useState("");
-  const [pendingTrayAdds, setPendingTrayAdds] = useState<ProductTray[]>([]);
+  const [pendingTrayAdds, setPendingTrayAdds] = useState<Array<Pick<ProductTray, "id" | "barcode">>>([]);
   const [pendingTrayRemovals, setPendingTrayRemovals] = useState<ProductTray[]>([]);
   const [crateChangeReason, setCrateChangeReason] = useState("");
   const [crateModalError, setCrateModalError] = useState("");
@@ -88,7 +89,6 @@ export default function ProductMovementConsole() {
   const [crateMoveError, setCrateMoveError] = useState("");
   const [crateMoveBusy, setCrateMoveBusy] = useState(false);
   const [selectedTrayId, setSelectedTrayId] = useState("");
-  const [demoBinders, setDemoBinders] = useState<Binder[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [storageTrace, setStorageTrace] = useState<StorageTrace | null>(null);
   const [equipment, setEquipment] = useState<Equipment[]>([]);
@@ -96,6 +96,7 @@ export default function ProductMovementConsole() {
   const [nextStageId, setNextStageId] = useState("");
   const [locationId, setLocationId] = useState("");
   const [equipmentId, setEquipmentId] = useState("");
+  const [rackId, setRackId] = useState("");
   const [remarks, setRemarks] = useState("");
   const [crateDetachmentConfirmOpen, setCrateDetachmentConfirmOpen] = useState(false);
   const [crateDetachmentConfirmError, setCrateDetachmentConfirmError] = useState("");
@@ -117,7 +118,22 @@ export default function ProductMovementConsole() {
     () => new Map(equipment.map((item) => [item.id, item.code])),
     [equipment]
   );
-  const equipmentOptions = equipment.filter((item) => item.active && item.locationId === locationId);
+  const rackMap = useMemo(
+    () => new Map((storageTrace?.racks || []).map((item) => [item.id, item.code])),
+    [storageTrace?.racks]
+  );
+  const equipmentOptions = useMemo(
+    () => equipment.filter((item) => item.active && item.locationId === locationId),
+    [equipment, locationId]
+  );
+  const rackOptions = useMemo(
+    () => (storageTrace?.racks || []).filter(
+      (item) => item.active && item.coldRoomId === locationId
+    ),
+    [locationId, storageTrace?.racks]
+  );
+  const selectedLocation = locations.find((item) => item.id === locationId);
+  const isColdRoomDestination = selectedLocation?.code.toUpperCase().startsWith("CR-") ?? false;
   const selectedTray = trace?.trays.find((tray) => tray.id === selectedTrayId);
   const selectedCrate = selectedTray?.crateId
     ? storageTrace?.crates.find((crate) => crate.id === selectedTray.crateId)
@@ -128,6 +144,9 @@ export default function ProductMovementConsole() {
   const selectedCrateRack = selectedCrateRow
     ? storageTrace?.racks.find((rack) => rack.id === selectedCrateRow.rackId)
     : undefined;
+  const selectedTrayRack = selectedCrateRack || (selectedTray?.rackId
+    ? storageTrace?.racks.find((rack) => rack.id === selectedTray.rackId)
+    : undefined);
   const selectedStorageLocation = selectedTray
     ? storageTrace?.locations.find((location) =>
         location.id === (selectedCrateRack?.coldRoomId || selectedCrate?.locationId || selectedTray.locationId)
@@ -171,7 +190,7 @@ export default function ProductMovementConsole() {
     (currentRole === "ADMIN" || currentRole === "INITIATOR") &&
     can(currentUser, "movement.perform");
   const canManageCrateContents =
-    !!currentUser && (can(currentUser, "movement.perform") || can(currentUser, "master.manage"));
+    !!currentUser && can(currentUser, "movement.perform");
   const canIssueBarcode =
     !!currentUser && currentRole === "ADMIN" && can(currentUser, "barcode.manage");
   const canEditTrayDetails =
@@ -201,20 +220,19 @@ export default function ProductMovementConsole() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([mockApi.getBinders(), mockApi.getMasters(), mockApi.getEquipment()])
-      .then(([bindersResponse, mastersResponse, equipmentResponse]) => {
+    Promise.all([mastersClient.getStorageHierarchy(), bindersClient.getEquipment()])
+      .then(([hierarchyResponse, equipmentResponse]) => {
         if (!active) return;
-        if (bindersResponse.ok && bindersResponse.data) setDemoBinders(bindersResponse.data);
-        else setError(bindersResponse.error?.message || "Could not load products for scanning.");
-        if (!mastersResponse.ok || !mastersResponse.data) {
-          setError(mastersResponse.error?.message || "Could not load movement locations.");
+        if (!hierarchyResponse.ok || !hierarchyResponse.data) {
+          setError(hierarchyResponse.error?.message || "Could not load movement locations.");
           return;
         }
         if (!equipmentResponse.ok || !equipmentResponse.data) {
           setError(equipmentResponse.error?.message || "Could not load movement equipment.");
           return;
         }
-        setLocations(mastersResponse.data.locations.filter((item) => item.active));
+        setStorageTrace(hierarchyResponse.data);
+        setLocations(hierarchyResponse.data.locations.filter((item) => item.active));
         setEquipment(equipmentResponse.data.filter((item) => item.active));
       })
       .catch((loadError: unknown) => {
@@ -228,13 +246,31 @@ export default function ProductMovementConsole() {
 
   useEffect(() => {
     if (!trace || !locationId) return;
-    const selectedEquipment = equipment.find((item) =>
-      item.active && item.id === equipmentId && item.locationId === locationId
-    );
-    if (!selectedEquipment) {
-      setEquipmentId(equipment.find((item) => item.active && item.locationId === locationId)?.id || "");
+    const location = locations.find((item) => item.id === locationId);
+    if (location?.code.toUpperCase().startsWith("CR-")) {
+      const currentRackId = selectedTray?.rackId || selectedCrateRack?.id || trace.binder.rackId;
+      if (!rackOptions.some((item) => item.id === rackId)) {
+        setRackId(rackOptions.find((item) => item.id === currentRackId)?.id || rackOptions[0]?.id || "");
+      }
+      if (equipmentId) setEquipmentId("");
+    } else {
+      if (rackId) setRackId("");
+      const selectedEquipment = equipmentOptions.find((item) => item.id === equipmentId);
+      if (!selectedEquipment) {
+        setEquipmentId(equipmentOptions[0]?.id || "");
+      }
     }
-  }, [equipment, equipmentId, locationId, trace]);
+  }, [
+    equipmentId,
+    equipmentOptions,
+    locationId,
+    locations,
+    rackId,
+    rackOptions,
+    selectedCrateRack?.id,
+    selectedTray?.rackId,
+    trace,
+  ]);
 
   useEffect(() => {
     let active = true;
@@ -260,7 +296,7 @@ export default function ProductMovementConsole() {
 
   const loadTrace = async (binderId: string, trayId?: string) => {
     setScannedCrate(null);
-    const response = await mockApi.getBinderTrace(binderId);
+    const response = await bindersClient.getBinderTrace(binderId);
     if (!response.ok || !response.data) {
       setTrace(null);
       setSelectedTrayId("");
@@ -290,6 +326,7 @@ export default function ProductMovementConsole() {
       locations[0]?.id ||
       "";
     setLocationId(initialLocationId);
+    setRackId(targetTray?.rackId || traceData.binder.rackId || "");
     setEquipmentId(
       equipment.find((item) => item.id === (targetTray?.equipmentId || traceData.binder.equipmentId) && item.locationId === initialLocationId)?.id ||
       equipment.find((item) => item.active && item.locationId === initialLocationId)?.id ||
@@ -297,7 +334,7 @@ export default function ProductMovementConsole() {
     );
     setRemarks("");
     setError("");
-    const storageResponse = await mockApi.getStorageHierarchy();
+    const storageResponse = await mastersClient.getStorageHierarchy();
     if (storageResponse.ok && storageResponse.data) {
       setStorageTrace(storageResponse.data);
     } else {
@@ -318,7 +355,7 @@ export default function ProductMovementConsole() {
     setCrateNotice("");
     setScannedCrate(null);
     try {
-      const response = await mockApi.resolveBarcode(scannedCode);
+      const response = await mastersClient.resolveBarcode(scannedCode);
       if (!response.ok || !response.data?.found) {
         setTrace(null);
         setScannedCrate(null);
@@ -327,16 +364,16 @@ export default function ProductMovementConsole() {
         return;
       }
 
-      let binder: Binder | undefined;
-      if (response.data.entityType === "CRATE") {
-        const hierarchyResponse = await mockApi.getStorageHierarchy();
+      const resolution = response.data;
+      if (resolution.entityType === "PALLET" || resolution.entityType === "CRATE") {
+        const hierarchyResponse = await mastersClient.getStorageHierarchy();
         if (!hierarchyResponse.ok || !hierarchyResponse.data) {
           setTrace(null);
           setError(hierarchyResponse.error?.message || "Could not load crate contents.");
           return;
         }
         const crate = hierarchyResponse.data.crates.find(
-          (item) => item.id === response.data?.entity?.id
+          (item) => item.id === resolution.entity.id
         );
         if (!crate) {
           setTrace(null);
@@ -348,49 +385,30 @@ export default function ProductMovementConsole() {
         setTrace(null);
         setSelectedTrayId("");
         return;
-      } else if (response.data.entityType === "TRAY") {
-        const tray = response.data.entity as ProductTray;
-        if (!tray?.id || !tray.binderId) {
+      } else if (resolution.entityType === "TRAY") {
+        if (!resolution.entity.binderId) {
           setTrace(null);
           setError("The scanned barcode is not linked to a valid tray record.");
           return;
         }
-        await loadTrace(tray.binderId, tray.id);
+        await loadTrace(resolution.entity.binderId, resolution.entity.id);
         return;
-      } else if (response.data.entityType === "BINDER") {
-        binder = response.data.entity as Binder;
-      } else if (response.data.entityType === "PALLET") {
-        const binders = await mockApi.getBinders();
-        if (binders.ok && binders.data) {
-          binder = binders.data.find((item) => item.palletId === response.data?.entity?.id);
-        }
-      } else if (
-        response.data.entityType === "LOCATION" ||
-        response.data.entityType === "RACK" ||
-        response.data.entityType === "ROW"
-      ) {
-        const entity = response.data.entity;
+      } else if (resolution.entityType === "BINDER") {
+        await loadTrace(resolution.entity.id);
+        return;
+      } else {
+        const entity = resolution.entity;
         const storageCode = entity?.barcode || entity?.code || scannedCode;
         setTrace(null);
         setSelectedTrayId("");
         setStorageTrace(null);
         setStorageScanResult({
-          entityType: response.data.entityType,
-          details: response.data.details || storageCode,
+          entityType: resolution.entityType,
+          details: resolution.details || storageCode,
           mapHref: `/cold-room-map?search=${encodeURIComponent(storageCode)}`,
         });
         return;
       }
-
-      if (!binder) {
-        setTrace(null);
-        setScannedCrate(null);
-        setSelectedTrayId("");
-        setError("This code is not linked to one product batch. Scan its product label instead.");
-        return;
-      }
-
-      await loadTrace(binder.id);
     } catch (scanError) {
       console.error("Product scan failed:", scanError);
       setTrace(null);
@@ -426,17 +444,24 @@ export default function ProductMovementConsole() {
       return false;
     }
 
-    const response = await mockApi.resolveBarcode(value);
+    const response = await mastersClient.resolveBarcode(value);
     if (!response.ok || !response.data?.found) {
       setCrateModalError(response.error?.message || `No tray matches "${value}".`);
       return false;
     }
-    if (response.data.entityType !== "TRAY" || !response.data.entity?.id) {
+    if (response.data.entityType !== "TRAY") {
       setCrateModalError("That code is not an individual tray barcode.");
       return false;
     }
 
-    const tray = response.data.entity as ProductTray;
+    if (!response.data.entity.barcode) {
+      setCrateModalError("The tray record does not have a registered barcode.");
+      return false;
+    }
+    const tray = {
+      id: response.data.entity.id,
+      barcode: response.data.entity.barcode,
+    };
     const alreadyInThisCrate = storageTrace?.trays.some(
       (item) => item.id === tray.id && item.crateId === crateEditor.id
     );
@@ -544,17 +569,16 @@ export default function ProductMovementConsole() {
 
   const saveCrateContents = async (event: FormEvent) => {
     event.preventDefault();
-    if (!currentUser || !crateEditor) return;
+    if (!currentUser || !crateEditor || !canManageCrateContents) return;
     setCrateModalBusy(true);
     setCrateModalError("");
     try {
-      const response = await mockApi.updateStorageCrateContents(
+      const response = await bindersClient.updateStorageCrateContents(
         crateEditor.id,
         {
           addTrayIds: pendingTrayAdds.map((tray) => tray.id),
           removeTrayIds: pendingTrayRemovals.map((tray) => tray.id),
         },
-        currentUser,
         crateChangeReason
       );
       if (!response.ok || !response.data) {
@@ -564,7 +588,7 @@ export default function ProductMovementConsole() {
 
       stopCrateCameraScan();
       setCrateEditor(null);
-      const hierarchyResponse = await mockApi.getStorageHierarchy();
+      const hierarchyResponse = await mastersClient.getStorageHierarchy();
       if (!hierarchyResponse.ok || !hierarchyResponse.data) {
         setError(`Crate contents were saved, but the dashboard could not refresh: ${hierarchyResponse.error?.message || "reload the crate scan to see the latest contents."}`);
         return;
@@ -595,7 +619,7 @@ export default function ProductMovementConsole() {
 
   const moveScannedCrate = async (event: FormEvent) => {
     event.preventDefault();
-    if (!currentUser || !scannedCrate) return;
+    if (!currentUser || !scannedCrate || !canManageCrateContents) return;
     if (!scannedCrateTrays.length) {
       setCrateMoveError("Add at least one tray to this pallet before placing it in a rack.");
       return;
@@ -612,10 +636,9 @@ export default function ProductMovementConsole() {
     setCrateMoveBusy(true);
     setCrateMoveError("");
     try {
-      const response = await mockApi.moveStorageCrate(
+      const response = await bindersClient.moveStorageCrate(
         scannedCrate.id,
         { rowId: crateDestinationRowId },
-        currentUser,
         crateMoveReason
       );
       if (!response.ok || !response.data) {
@@ -623,7 +646,7 @@ export default function ProductMovementConsole() {
         return;
       }
 
-      const hierarchyResponse = await mockApi.getStorageHierarchy();
+      const hierarchyResponse = await mastersClient.getStorageHierarchy();
       if (!hierarchyResponse.ok || !hierarchyResponse.data) {
         setCrateMoveOpen(false);
         setError(`Pallet moved, but the dashboard could not refresh: ${hierarchyResponse.error?.message || "rescan the pallet to see its new location."}`);
@@ -726,8 +749,10 @@ export default function ProductMovementConsole() {
       setError("Select a valid next product phase.");
       return false;
     }
-    if (!locationId || !equipmentId) {
-      setError("Select the movement location and equipment.");
+    if (!locationId || (isColdRoomDestination && !rackId)) {
+      setError(isColdRoomDestination
+        ? "Select the movement location and a rack in that cold room."
+        : "Select a movement location.");
       return false;
     }
 
@@ -735,15 +760,18 @@ export default function ProductMovementConsole() {
     setError("");
     setCrateDetachmentConfirmError("");
     try {
-      const response = await mockApi.moveTray(
+      const response = await bindersClient.moveTray(
         selectedTray.id,
-        nextStageId,
-        currentUser,
-        currentRole as Role,
-        remarks,
-        locationId,
-        equipmentId,
-        selectedTray.crateId
+        {
+          nextStageId,
+          actingRole: currentRole === "ADMIN" ? "ADMIN" : "INITIATOR",
+          expectedVersion: selectedTray.version,
+          remarks,
+          locationId,
+          ...(isColdRoomDestination ? { rackId } : {}),
+          ...(!isColdRoomDestination && equipmentId ? { equipmentId } : {}),
+          ...(selectedTray.crateId ? { confirmedCrateId: selectedTray.crateId } : {}),
+        },
       );
       if (!response.ok || !response.data) {
         const message = response.error?.message || "The product movement was not saved.";
@@ -776,8 +804,10 @@ export default function ProductMovementConsole() {
       setError("Select a valid next product phase.");
       return;
     }
-    if (!locationId || !equipmentId) {
-      setError("Select the movement location and equipment.");
+    if (!locationId || (isColdRoomDestination && !rackId)) {
+      setError(isColdRoomDestination
+        ? "Select the movement location and a rack in that cold room."
+        : "Select a movement location.");
       return;
     }
 
@@ -798,9 +828,8 @@ export default function ProductMovementConsole() {
     setBusy(true);
     setError("");
     try {
-      const response = await mockApi.issueBinderBarcode(
+      const response = await bindersClient.issueBinderBarcode(
         trace.binder.id,
-        currentUser,
         "Issue product QR label for live movement tracking"
       );
       if (!response.ok || !response.data) {
@@ -844,7 +873,7 @@ export default function ProductMovementConsole() {
           autoFocus
           value={barcode}
           aria-label="Product or storage QR/barcode"
-          placeholder="Scan tray, crate, rack, row, or room code (e.g. BND-26-00001, RACK-Z1, ROOM-CCR-1)"
+          placeholder="Scan tray, pallet, rack, row, or room code (e.g. T-26-00001, RACK-Z1, ROOM-CCR-1)"
           onChange={(event) => {
             setBarcode(event.target.value);
             setStorageScanResult(null);
@@ -892,23 +921,6 @@ export default function ProductMovementConsole() {
         <p role="alert" className="mt-3 rounded-lg bg-error-container/40 p-3 text-sm text-on-error-container">
           {cameraError}
         </p>
-      )}
-
-      {demoBinders.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-on-surface-variant">Demo product labels:</span>
-          {demoBinders.filter((binder) => binder.barcode).slice(0, 6).map((binder) => (
-            <button
-              key={binder.id}
-              type="button"
-              onClick={() => setBarcode(binder.barcode || "")}
-              className="rounded border border-outline-variant/50 px-2 py-1 font-mono text-xs text-primary hover:bg-surface-container-low"
-            >
-              {binder.barcode}
-            </button>
-          ))}
-          <span className="text-xs text-on-surface-variant">Select one, then click Find Product.</span>
-        </div>
       )}
 
       {error && (
@@ -984,13 +996,15 @@ export default function ProductMovementConsole() {
                   <strong className="mt-1 block text-sm text-on-surface">{formatTimestamp(trace.binder.updatedAt)}</strong>
                 </div>
                 <div className="rounded-md bg-surface-container-lowest p-3 sm:col-span-3">
-                  <span className="block text-xs text-on-surface-variant">Current custody · equipment · crate · rack · row · room</span>
+                  <span className="block text-xs text-on-surface-variant">Current custody · rack / equipment · crate · row · room</span>
                   <strong className="mt-1 block text-sm text-on-surface">
                     {selectedTray ? (
                       <>
-                        {locations.find((item) => item.id === selectedTray.locationId)?.name || "Not recorded"}
+                        {selectedStorageLocation?.name ||
+                          locations.find((item) => item.id === selectedTray.locationId)?.name ||
+                          "Not recorded"}
                         {" · "}
-                        {equipmentMap.get(selectedTray.equipmentId || "") || "Not recorded"}
+                        {selectedTrayRack?.code || equipmentMap.get(selectedTray.equipmentId || "") || "Not recorded"}
                       </>
                     ) : trace.trays.length > 0 ? (
                       "Scan a tray barcode to view its current custody."
@@ -998,7 +1012,9 @@ export default function ProductMovementConsole() {
                       <>
                         {locations.find((item) => item.id === trace.binder.locationId)?.name || "Not recorded"}
                         {" · "}
-                        {equipmentMap.get(trace.binder.equipmentId || "") || "Not recorded"}
+                        {(trace.binder.rackId && rackMap.get(trace.binder.rackId)) ||
+                          equipmentMap.get(trace.binder.equipmentId || "") ||
+                          "Not recorded"}
                       </>
                     )}
                   </strong>
@@ -1006,9 +1022,9 @@ export default function ProductMovementConsole() {
                     <div className="mt-2 grid gap-1 text-xs text-on-surface-variant sm:grid-cols-2">
                       <p>Crate: {selectedCrate ? `${selectedCrate.code} · ${selectedCrate.barcode}` : "Not in a crate"}</p>
                       <p>
-                        Rack / row: {selectedCrateRow && selectedCrateRack
-                          ? `${selectedCrateRack.code} · Row ${selectedCrateRow.rowNumber}`
-                          : "Not on a rack row"}
+                        Rack / row: {selectedTrayRack
+                          ? `${selectedTrayRack.code}${selectedCrateRow ? ` · Row ${selectedCrateRow.rowNumber}` : ""}`
+                          : "Not on a rack"}
                       </p>
                       <p>
                         Room / location: {selectedStorageLocation?.name ||
@@ -1063,10 +1079,14 @@ export default function ProductMovementConsole() {
                         <div className="mt-1 flex flex-wrap gap-x-4 text-xs text-on-surface-variant">
                           <span>Moved by {actorMap.get(event.by) || event.by}</span>
                           {elapsed && <span>Time in previous phase: {elapsed}</span>}
-                          {(event.locationName || event.equipmentId) && (
+                          {(event.locationName || event.equipmentId || event.rackId) && (
                             <span>
-                              Location / equipment: {event.locationName || "Not recorded"}
-                              {event.equipmentId ? ` · ${equipmentMap.get(event.equipmentId) || event.equipmentId}` : ""}
+                              Location / rack / equipment: {event.locationName || "Not recorded"}
+                              {event.rackId
+                                ? ` · ${rackMap.get(event.rackId) || event.rackId}`
+                                : event.equipmentId
+                                  ? ` · ${equipmentMap.get(event.equipmentId) || event.equipmentId}`
+                                  : ""}
                             </span>
                           )}
                         </div>
@@ -1154,8 +1174,17 @@ export default function ProductMovementConsole() {
                         value={locationId}
                         onChange={(event) => {
                           const nextLocationId = event.target.value;
+                          const nextLocation = locations.find((item) => item.id === nextLocationId);
+                          const nextIsColdRoom = nextLocation?.code.toUpperCase().startsWith("CR-") ?? false;
                           setLocationId(nextLocationId);
-                          setEquipmentId(equipment.find((item) => item.active && item.locationId === nextLocationId)?.id || "");
+                          setRackId(nextIsColdRoom
+                            ? storageTrace?.racks.find((item) =>
+                                item.active && item.coldRoomId === nextLocationId
+                              )?.id || ""
+                            : "");
+                          setEquipmentId(!nextIsColdRoom
+                            ? equipment.find((item) => item.active && item.locationId === nextLocationId)?.id || ""
+                            : "");
                         }}
                         required
                         className="mt-1 min-h-10 w-full rounded border border-outline-variant/60 bg-surface-container-low px-2 text-sm text-on-surface"
@@ -1167,19 +1196,31 @@ export default function ProductMovementConsole() {
                       </select>
                     </label>
                     <label className="text-xs font-semibold text-on-surface-variant">
-                      Equipment ID
+                      {isColdRoomDestination ? "Rack ID" : "Equipment ID (optional)"}
                       <select
-                        value={equipmentId}
-                        onChange={(event) => setEquipmentId(event.target.value)}
-                        required
-                        disabled={!equipmentOptions.length}
+                        value={isColdRoomDestination ? rackId : equipmentId}
+                        onChange={(event) => {
+                          if (isColdRoomDestination) setRackId(event.target.value);
+                          else setEquipmentId(event.target.value);
+                        }}
+                        required={isColdRoomDestination}
+                        disabled={isColdRoomDestination ? !rackOptions.length : !equipmentOptions.length}
                         className="mt-1 min-h-10 w-full rounded border border-outline-variant/60 bg-surface-container-low px-2 text-sm text-on-surface disabled:opacity-50"
                       >
-                        <option value="">Select equipment</option>
-                        {equipmentOptions.map((item) => (
-                          <option key={item.id} value={item.id}>{item.code} · {item.name}</option>
-                        ))}
+                        <option value="">{isColdRoomDestination ? "Select a rack" : "None (optional)"}</option>
+                        {isColdRoomDestination
+                          ? rackOptions.map((item) => (
+                              <option key={item.id} value={item.id}>{item.code} · ID {item.id}</option>
+                            ))
+                          : equipmentOptions.map((item) => (
+                              <option key={item.id} value={item.id}>{item.code} · {item.name}</option>
+                            ))}
                       </select>
+                      {isColdRoomDestination && rackOptions.length === 0 && (
+                        <span className="mt-1 block font-normal text-error">
+                          No active rack is configured for this cold room.
+                        </span>
+                      )}
                     </label>
                     <label className="text-xs font-semibold text-on-surface-variant">
                       Movement remarks (required)

@@ -12,7 +12,7 @@ import { generateBarcodes, MasterValidationError } from "../../../../../lib/mast
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const VALID_ENTITIES = new Set(["RACK", "PALLET", "BINDER"]);
+const VALID_ENTITIES = new Set(["RACK", "PALLET", "BINDER", "TRAY"]);
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const guard = await authorizeAdminMutation(request, "barcode.manage");
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const reason = typeof body.reason === "string" ? body.reason.trim() : undefined;
 
   if (!VALID_ENTITIES.has(entity) || !Number.isSafeInteger(count) || count < 1 || count > 500) {
-    return errorResponse(400, "VALIDATION_ERROR", "Valid entity (RACK/PALLET/BINDER) and count between 1 and 500 are required.");
+    return errorResponse(400, "VALIDATION_ERROR", "Valid entity (RACK/PALLET/BINDER/TRAY) and count between 1 and 500 are required.");
   }
 
   const result = await runIdempotentMutation(
@@ -43,7 +43,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       try {
         const data = await generateBarcodes(
           tx,
-          entity as "RACK" | "PALLET" | "BINDER",
+          entity as "RACK" | "PALLET" | "BINDER" | "TRAY",
           count,
           context,
           guard.context.actor,

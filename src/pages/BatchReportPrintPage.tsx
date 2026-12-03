@@ -5,15 +5,8 @@ import Link from "next/link";
 import { bindersClient } from "@/services/binders-client";
 import { configClient } from "@/services/config-client";
 import { mastersClient } from "@/services/masters-client";
-import { Binder, Department, Equipment, HoldRule, Location, MovementEvent, ProductTray, WorkflowStage } from "@/domain/types";
-
-interface BatchTrace {
-  binder: Binder;
-  trays: ProductTray[];
-  events: MovementEvent[];
-  stages: WorkflowStage[];
-  actors: Array<{ userId: string; fullName: string }>;
-}
+import { Binder, BinderTraceData, Department, Equipment, HoldRule, Location, MovementEvent, ProductTray, WorkflowStage } from "@/domain/types";
+import { summarizeColdRoomTime, summarizeInspectedVials } from "@/domain/batch-report";
 
 interface StageRun {
   key: string;
@@ -31,6 +24,7 @@ interface TrayReport {
   tray: ProductTray;
   events: MovementEvent[];
   stageRuns: StageRun[];
+  coldRoomTime: ReturnType<typeof summarizeColdRoomTime>;
   status: string;
 }
 
@@ -107,6 +101,27 @@ function formatLimit(minutes?: number): string {
   return minutes === undefined ? "Not configured" : formatElapsed(minutes * 60_000);
 }
 
+function formatQuantity(value: number, missingQuantityCount = 0): string {
+  const formatted = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(value);
+  return missingQuantityCount > 0
+    ? `${formatted} + ? (${missingQuantityCount} tray ${missingQuantityCount === 1 ? "quantity" : "quantities"} not recorded)`
+    : formatted;
+}
+
+function formatColdRoomTime(summary: TrayReport["coldRoomTime"]): string {
+  if (!summary.hasRecords) return "No excursion recorded";
+  if (summary.totalDurationMs === null) return "Incomplete excursion history";
+
+  const details = [
+    formatElapsed(summary.totalDurationMs),
+    summary.activeExcursionStartedAt
+      ? `includes active excursion since ${formatTimestamp(summary.activeExcursionStartedAt)}`
+      : `${summary.completedExcursions} completed excursion${summary.completedExcursions === 1 ? "" : "s"}`,
+    summary.historyIncomplete ? "event history incomplete" : "",
+  ].filter(Boolean);
+  return details.join(" · ");
+}
+
 export default function BatchReportPrintPage() {
   const [binders, setBinders] = useState<Binder[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -114,7 +129,7 @@ export default function BatchReportPrintPage() {
   const [equipment, setEquipment] = useState<Equipment[]>([]);
   const [holdRules, setHoldRules] = useState<HoldRule[]>([]);
   const [selectedBinderId, setSelectedBinderId] = useState("");
-  const [trace, setTrace] = useState<BatchTrace | null>(null);
+  const [trace, setTrace] = useState<BinderTraceData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [clock, setClock] = useState(Date.now());
@@ -234,9 +249,44 @@ export default function BatchReportPrintPage() {
         locationMap,
         equipmentMap
       );
-      return { tray, events, stageRuns, status: getComplianceStatus(stageRuns) };
+      return {
+        tray,
+        events,
+        stageRuns,
+        coldRoomTime: summarizeColdRoomTime(events, clock),
+        status: getComplianceStatus(stageRuns),
+      };
     });
   }, [clock, equipmentMap, holdRules, locationMap, stageMap, trace]);
+  const stageInspectionSummaries = useMemo(
+    () => summarizeInspectedVials(trace?.trays || [], trace?.stages || []),
+    [trace]
+  );
+  const inspectionTotals = useMemo(
+    () => stageInspectionSummaries.reduce(
+      (totals, stage) => ({
+        trayCount: totals.trayCount + stage.trayCount,
+        inspectedTrayCount: totals.inspectedTrayCount + stage.inspectedTrayCount,
+        totalVials: totals.totalVials + stage.totalVials,
+        inspectedVials: totals.inspectedVials + stage.inspectedVials,
+        uninspectedVials: totals.uninspectedVials + stage.uninspectedVials,
+        missingQuantityCount: totals.missingQuantityCount + stage.missingQuantityCount,
+        missingInspectedQuantityCount: totals.missingInspectedQuantityCount + stage.missingInspectedQuantityCount,
+        missingUninspectedQuantityCount: totals.missingUninspectedQuantityCount + stage.missingUninspectedQuantityCount,
+      }),
+      {
+        trayCount: 0,
+        inspectedTrayCount: 0,
+        totalVials: 0,
+        inspectedVials: 0,
+        uninspectedVials: 0,
+        missingQuantityCount: 0,
+        missingInspectedQuantityCount: 0,
+        missingUninspectedQuantityCount: 0,
+      }
+    ),
+    [stageInspectionSummaries]
+  );
 
   const overallStatus = trayReports.length === 0
     ? "NO TRAY TRACKING"
@@ -262,10 +312,18 @@ export default function BatchReportPrintPage() {
     <div className="min-h-screen bg-surface-container-high text-on-surface">
       <style jsx global>{`
         @media print {
+          @page { size: A4 landscape; margin: 10mm; }
+          html, body { width: 100% !important; min-width: 0 !important; overflow: visible !important; }
           body { background: white !important; }
           .no-print { display: none !important; }
-          .print-sheet { max-width: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
-          .print-break { break-inside: avoid; }
+          .print-sheet { width: 100% !important; max-width: none !important; margin: 0 !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+          .print-sheet .overflow-x-auto { overflow: visible !important; }
+          .print-sheet table { width: 100% !important; min-width: 0 !important; table-layout: fixed; }
+          .print-sheet th, .print-sheet td { padding: 3pt !important; white-space: normal !important; overflow-wrap: anywhere; }
+          .print-sheet .min-w-40 { min-width: 0 !important; }
+          .print-sheet thead { display: table-header-group; }
+          .print-sheet tr { break-inside: avoid; page-break-inside: avoid; }
+          .print-break { break-inside: avoid; page-break-inside: avoid; }
         }
       `}</style>
 
@@ -362,6 +420,83 @@ export default function BatchReportPrintPage() {
 
             <section className="print-break">
               <div className="mb-3">
+                <h3 className="text-sm font-bold uppercase tracking-wide">Inspected vial count by current stage</h3>
+                <p className="mt-1 text-xs text-on-surface-variant">
+                  Counts use each tray&apos;s recorded vial quantity. The full tray quantity is counted as inspected when that tray is marked inspected; trays are grouped by their current stage. Missing quantities are shown explicitly.
+                </p>
+              </div>
+              {stageInspectionSummaries.length === 0 ? (
+                <p className="rounded-lg bg-surface-container-low p-4 text-sm text-on-surface-variant">No trays are available to calculate stage vial counts.</p>
+              ) : (
+                <div className="overflow-x-auto rounded border border-outline-variant">
+                  <table className="w-full min-w-[600px] border-collapse text-left text-xs">
+                    <thead className="bg-surface-container-low">
+                      <tr>
+                        <th className="p-2">Current stage</th>
+                        <th className="p-2">Trays</th>
+                        <th className="p-2">Total vials</th>
+                        <th className="p-2">Inspected vials</th>
+                        <th className="p-2">Uninspected vials</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {stageInspectionSummaries.map((stage) => (
+                        <tr key={stage.stageId} className="border-t border-outline-variant align-top">
+                          <td className="p-2 font-semibold">{stage.stageName}</td>
+                          <td className="p-2">{stage.trayCount} ({stage.inspectedTrayCount} inspected)</td>
+                          <td className="p-2">{formatQuantity(stage.totalVials, stage.missingQuantityCount)}</td>
+                          <td className="p-2">{formatQuantity(stage.inspectedVials, stage.missingInspectedQuantityCount)}</td>
+                          <td className="p-2">{formatQuantity(stage.uninspectedVials, stage.missingUninspectedQuantityCount)}</td>
+                        </tr>
+                      ))}
+                      <tr className="border-t-2 border-outline-variant font-bold">
+                        <td className="p-2">Batch total</td>
+                        <td className="p-2">{inspectionTotals.trayCount} ({inspectionTotals.inspectedTrayCount} inspected)</td>
+                        <td className="p-2">{formatQuantity(inspectionTotals.totalVials, inspectionTotals.missingQuantityCount)}</td>
+                        <td className="p-2">{formatQuantity(inspectionTotals.inspectedVials, inspectionTotals.missingInspectedQuantityCount)}</td>
+                        <td className="p-2">{formatQuantity(inspectionTotals.uninspectedVials, inspectionTotals.missingUninspectedQuantityCount)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            <section>
+              <h3 className="mb-3 text-sm font-bold uppercase tracking-wide">Cumulative time outside cold room</h3>
+              {trayReports.length === 0 ? (
+                <p className="rounded-lg bg-surface-container-low p-4 text-sm text-on-surface-variant">No trays are available.</p>
+              ) : (
+                <div className="overflow-x-auto rounded border border-outline-variant">
+                  <table className="w-full min-w-[600px] border-collapse text-left text-xs">
+                    <thead className="bg-surface-container-low">
+                      <tr>
+                        <th className="p-2">Tray</th>
+                        <th className="p-2">Current stage</th>
+                        <th className="p-2">Vials</th>
+                        <th className="p-2">Recorded cumulative time outside</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {trayReports.map(({ tray, coldRoomTime }) => (
+                        <tr key={tray.id} className="border-t border-outline-variant align-top">
+                          <td className="p-2 font-semibold">{tray.trayNumber}</td>
+                          <td className="p-2">{stageMap.get(tray.stageId) || tray.stageId}</td>
+                          <td className="p-2">{tray.quantity === undefined ? "Not recorded" : formatQuantity(tray.quantity)}</td>
+                          <td className="p-2">{formatColdRoomTime(coldRoomTime)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <p className="mt-2 text-xs text-on-surface-variant">
+                Time is summed for each tray from its UNLOAD event until the next LOAD event; an open excursion runs through report generation. Missing or unmatched movement events are identified rather than treated as zero.
+              </p>
+            </section>
+
+            <section>
+              <div className="mb-3">
                 <h3 className="text-sm font-bold uppercase tracking-wide">Individual tray movement and compliance records</h3>
                 <p className="mt-1 text-xs text-on-surface-variant">
                   Each tray is evaluated independently. Batch compliance reflects the highest-risk tray; active stage durations are calculated through report generation.
@@ -374,7 +509,7 @@ export default function BatchReportPrintPage() {
               ) : (
                 <div className="space-y-5">
                   {trayReports.map(({ tray, events, stageRuns, status }) => (
-                    <section key={tray.id} className="print-break rounded-lg border border-outline-variant p-3">
+                    <section key={tray.id} className="rounded-lg border border-outline-variant p-3">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <h4 className="font-bold">Tray {tray.trayNumber}</h4>

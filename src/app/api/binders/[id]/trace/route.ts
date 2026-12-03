@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { errorResponse } from "../../../../../../lib/auth/admin-api";
 import { requireSession } from "../../../../../../lib/auth/require-session";
+import { hasAuthPermission } from "../../../../../../lib/auth/user";
 import { BinderValidationError, getBinderTraceById } from "../../../../../../lib/binders/binders";
 import { prisma } from "../../../../../../lib/prisma";
 
@@ -12,8 +13,14 @@ type RouteContext = {
 };
 
 export async function GET(request: NextRequest, context: RouteContext): Promise<NextResponse> {
-  const auth = await requireSession(request, "binder.view");
+  const auth = await requireSession(request);
   if (!auth.ok) return auth.response;
+  if (
+    !hasAuthPermission(auth.session.user, "binder.view")
+    && !hasAuthPermission(auth.session.user, "movement.perform")
+  ) {
+    return errorResponse(403, "PERMISSION_DENIED", "The binder.view or movement.perform permission is required.");
+  }
 
   const { id } = await context.params;
   if (!id) {

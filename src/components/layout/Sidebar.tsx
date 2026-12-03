@@ -33,7 +33,7 @@ export const Sidebar: React.FC = () => {
         { title: `${term("binder")} Detail`, href: "/binders/detail", icon: "feed", code: "S08", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
         { title: `${term("coldRoom")} Map`, href: "/cold-room-map", icon: "ac_unit", code: "S10", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
         { title: "Scan & Lookup", href: "/scan-lookup", icon: "barcode_scanner", code: "S11", allowedRoles: ["INITIATOR"] },
-        { title: "Movement Dialogs", href: "/movements", icon: "sync_alt", code: "S09", allowedRoles: ["INITIATOR"] },
+        { title: "Tray & Crate Movement", href: "/movements", icon: "sync_alt", code: "S09", allowedRoles: ["INITIATOR", "ADMIN"], permission: "movement.perform" },
       ],
     },
     {

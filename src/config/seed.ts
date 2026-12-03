@@ -24,7 +24,10 @@ import { Storage } from "@/services/storage";
 import { TimeService } from "@/services/time";
 import { generateSalt, hashPassword } from "@/services/crypto";
 import { AuditService } from "@/services/audit";
-import { generateUniqueBarcodeBatch } from "@/domain/barcode";
+import {
+  generateUniqueBarcodeBatch,
+  TRAY_BARCODE_FORMAT,
+} from "@/domain/barcode";
 
 export const SEED_SECURITY_POLICY: SecurityPolicy = {
   minLength: 8,
@@ -43,32 +46,141 @@ export const SEED_DEPARTMENTS: Department[] = [
   { id: "dept-packing", code: "PKG", name: "Packing", active: true },
   { id: "dept-vi", code: "VI", name: "Visual Inspection", active: true },
   { id: "dept-qa", code: "QA", name: "Quality Assurance", active: true },
-  { id: "dept-it", code: "IT", name: "Information Technology", active: true },
+  { id: "dept-cr", code: "CR", name: "Cold Rooms", active: true },
 ];
 
 export const SEED_LOCATIONS: Location[] = [
-  { id: "cr-01", code: "CR-01", name: "Cold Room Chamber 01 (+2°C to +8°C)", type: "COLD_ROOM", departmentId: "dept-packing", active: true, peakCrateCount: 0 },
-  { id: "cr-02", code: "CR-02", name: "Cold Room Chamber 02 (+2°C to +8°C)", type: "COLD_ROOM", departmentId: "dept-packing", active: true, peakCrateCount: 0 },
-  { id: "area-filling", code: "AREA-FILL", name: "Sterile Filling Line A", type: "AREA", departmentId: "dept-packing", active: true },
-  { id: "area-vi", code: "AREA-VI", name: "Visual Inspection Cleanroom Area", type: "AREA", departmentId: "dept-vi", active: true },
-  { id: "area-packing", code: "AREA-PKG", name: "Primary & Secondary Packing Line 2", type: "AREA", departmentId: "dept-packing", active: true },
+  {
+    id: "cr-01",
+    code: "CR-01",
+    name: "Cold Room Chamber 01 (+2°C to +8°C)",
+    type: "COLD_ROOM",
+    departmentId: "dept-packing",
+    active: true,
+    peakCrateCount: 0,
+  },
+  {
+    id: "cr-02",
+    code: "CR-02",
+    name: "Cold Room Chamber 02 (+2°C to +8°C)",
+    type: "COLD_ROOM",
+    departmentId: "dept-packing",
+    active: true,
+    peakCrateCount: 0,
+  },
+  {
+    id: "area-filling",
+    code: "AREA-FILL",
+    name: "Sterile Filling Line A",
+    type: "AREA",
+    departmentId: "dept-packing",
+    active: true,
+  },
+  {
+    id: "area-vi",
+    code: "AREA-VI",
+    name: "Visual Inspection Cleanroom Area",
+    type: "AREA",
+    departmentId: "dept-vi",
+    active: true,
+  },
+  {
+    id: "area-packing",
+    code: "AREA-PKG",
+    name: "Primary & Secondary Packing Line 2",
+    type: "AREA",
+    departmentId: "dept-packing",
+    active: true,
+  },
 ];
 
 export const SEED_EQUIPMENT: Equipment[] = [
-  { id: "eq-filling-a", code: "FILL-A-01", name: "Sterile Filling Line A", locationId: "area-filling", active: true },
-  { id: "eq-cr01-ch01", code: "CR-01-CH-01", name: "Cold Room Chamber 01", locationId: "cr-01", active: true },
-  { id: "eq-cr02-ch01", code: "CR-02-CH-01", name: "Cold Room Chamber 02", locationId: "cr-02", active: true },
-  { id: "eq-vi-04a", code: "VI-04A", name: "Visual Inspection Station 04-A", locationId: "area-vi", active: true },
-  { id: "eq-pkg-02", code: "PKG-LINE-02", name: "Primary & Secondary Packing Line 2", locationId: "area-packing", active: true },
+  {
+    id: "eq-filling-a",
+    code: "FILL-A-01",
+    name: "Sterile Filling Line A",
+    locationId: "area-filling",
+    active: true,
+  },
+  {
+    id: "eq-cr01-ch01",
+    code: "CR-01-CH-01",
+    name: "Cold Room Chamber 01",
+    locationId: "cr-01",
+    active: true,
+  },
+  {
+    id: "eq-cr02-ch01",
+    code: "CR-02-CH-01",
+    name: "Cold Room Chamber 02",
+    locationId: "cr-02",
+    active: true,
+  },
+  {
+    id: "eq-vi-04a",
+    code: "VI-04A",
+    name: "Visual Inspection Station 04-A",
+    locationId: "area-vi",
+    active: true,
+  },
+  {
+    id: "eq-pkg-02",
+    code: "PKG-LINE-02",
+    name: "Primary & Secondary Packing Line 2",
+    locationId: "area-packing",
+    active: true,
+  },
 ];
 
 export const SEED_RACKS: Rack[] = [
-  { id: "rk-cr01-001", code: "RK-CR01-001", barcode: "RK-CR01-001", coldRoomId: "cr-01", rowCount: 3, active: true },
-  { id: "rk-cr01-002", code: "RK-CR01-002", barcode: "RK-CR01-002", coldRoomId: "cr-01", rowCount: 3, active: true },
-  { id: "rk-cr01-003", code: "RK-CR01-003", barcode: "RK-CR01-003", coldRoomId: "cr-01", rowCount: 3, active: true },
-  { id: "rk-cr02-001", code: "RK-CR02-001", barcode: "RK-CR02-001", coldRoomId: "cr-02", rowCount: 3, active: true },
-  { id: "rk-cr02-002", code: "RK-CR02-002", barcode: "RK-CR02-002", coldRoomId: "cr-02", rowCount: 3, active: true },
-  { id: "rk-cr02-003", code: "RK-CR02-003", barcode: "RK-CR02-003", coldRoomId: "cr-02", rowCount: 3, active: true },
+  {
+    id: "rk-cr01-001",
+    code: "RK-CR01-001",
+    barcode: "RK-CR01-001",
+    coldRoomId: "cr-01",
+    rowCount: 3,
+    active: true,
+  },
+  {
+    id: "rk-cr01-002",
+    code: "RK-CR01-002",
+    barcode: "RK-CR01-002",
+    coldRoomId: "cr-01",
+    rowCount: 3,
+    active: true,
+  },
+  {
+    id: "rk-cr01-003",
+    code: "RK-CR01-003",
+    barcode: "RK-CR01-003",
+    coldRoomId: "cr-01",
+    rowCount: 3,
+    active: true,
+  },
+  {
+    id: "rk-cr02-001",
+    code: "RK-CR02-001",
+    barcode: "RK-CR02-001",
+    coldRoomId: "cr-02",
+    rowCount: 3,
+    active: true,
+  },
+  {
+    id: "rk-cr02-002",
+    code: "RK-CR02-002",
+    barcode: "RK-CR02-002",
+    coldRoomId: "cr-02",
+    rowCount: 3,
+    active: true,
+  },
+  {
+    id: "rk-cr02-003",
+    code: "RK-CR02-003",
+    barcode: "RK-CR02-003",
+    coldRoomId: "cr-02",
+    rowCount: 3,
+    active: true,
+  },
 ];
 
 function createRowsForRack(rack: Rack): RackRow[] {
@@ -87,40 +199,247 @@ function createRowsForRack(rack: Rack): RackRow[] {
 }
 
 export const SEED_PALLETS: Pallet[] = [
-  { id: "pl-101", code: "PL-26-000101", barcode: "PL-26-000101", rackId: "rk-cr01-001", active: true },
-  { id: "pl-102", code: "PL-26-000102", barcode: "PL-26-000102", rackId: "rk-cr01-001", active: true },
-  { id: "pl-103", code: "PL-26-000103", barcode: "PL-26-000103", rackId: "rk-cr01-002", active: true },
-  { id: "pl-104", code: "PL-26-000104", barcode: "PL-26-000104", rackId: "rk-cr01-002", active: true },
-  { id: "pl-105", code: "PL-26-000105", barcode: "PL-26-000105", rackId: "rk-cr01-003", active: true },
-  { id: "pl-106", code: "PL-26-000106", barcode: "PL-26-000106", rackId: "rk-cr01-003", active: true },
-  { id: "pl-107", code: "PL-26-000107", barcode: "PL-26-000107", rackId: "rk-cr02-001", active: true },
-  { id: "pl-108", code: "PL-26-000108", barcode: "PL-26-000108", rackId: "rk-cr02-001", active: true },
-  { id: "pl-109", code: "PL-26-000109", barcode: "PL-26-000109", rackId: "rk-cr02-002", active: true },
-  { id: "pl-110", code: "PL-26-000110", barcode: "PL-26-000110", rackId: "rk-cr02-002", active: true },
-  { id: "pl-111", code: "PL-26-000111", barcode: "PL-26-000111", rackId: "rk-cr02-003", active: true },
-  { id: "pl-112", code: "PL-26-000112", barcode: "PL-26-000112", rackId: "rk-cr02-003", active: true },
+  {
+    id: "pl-101",
+    code: "PL-26-000101",
+    barcode: "PL-26-000101",
+    rackId: "rk-cr01-001",
+    active: true,
+  },
+  {
+    id: "pl-102",
+    code: "PL-26-000102",
+    barcode: "PL-26-000102",
+    rackId: "rk-cr01-001",
+    active: true,
+  },
+  {
+    id: "pl-103",
+    code: "PL-26-000103",
+    barcode: "PL-26-000103",
+    rackId: "rk-cr01-002",
+    active: true,
+  },
+  {
+    id: "pl-104",
+    code: "PL-26-000104",
+    barcode: "PL-26-000104",
+    rackId: "rk-cr01-002",
+    active: true,
+  },
+  {
+    id: "pl-105",
+    code: "PL-26-000105",
+    barcode: "PL-26-000105",
+    rackId: "rk-cr01-003",
+    active: true,
+  },
+  {
+    id: "pl-106",
+    code: "PL-26-000106",
+    barcode: "PL-26-000106",
+    rackId: "rk-cr01-003",
+    active: true,
+  },
+  {
+    id: "pl-107",
+    code: "PL-26-000107",
+    barcode: "PL-26-000107",
+    rackId: "rk-cr02-001",
+    active: true,
+  },
+  {
+    id: "pl-108",
+    code: "PL-26-000108",
+    barcode: "PL-26-000108",
+    rackId: "rk-cr02-001",
+    active: true,
+  },
+  {
+    id: "pl-109",
+    code: "PL-26-000109",
+    barcode: "PL-26-000109",
+    rackId: "rk-cr02-002",
+    active: true,
+  },
+  {
+    id: "pl-110",
+    code: "PL-26-000110",
+    barcode: "PL-26-000110",
+    rackId: "rk-cr02-002",
+    active: true,
+  },
+  {
+    id: "pl-111",
+    code: "PL-26-000111",
+    barcode: "PL-26-000111",
+    rackId: "rk-cr02-003",
+    active: true,
+  },
+  {
+    id: "pl-112",
+    code: "PL-26-000112",
+    barcode: "PL-26-000112",
+    rackId: "rk-cr02-003",
+    active: true,
+  },
 ];
 
 export const SEED_GROUPS: Group[] = [
-  { id: "group-admin", name: "System Administrators", role: "ADMIN", permissions: ["user.manage", "group.manage", "master.manage", "barcode.manage", "workflow.configure", "security.configure", "backup.manage", "audit.view", "audit.export", "report.active-users", "movement.perform", "binder.create"], active: true },
-  { id: "group-initiator", name: "Packaging Initiators / Operators", role: "INITIATOR", permissions: ["binder.view", "binder.create", "binder.edit", "movement.perform", "scan.use", "alert.ack", "report.view", "report.print", "sign.initiator"], active: true },
-  { id: "group-hod", name: "Department Reviewers (HOD)", role: "HOD", permissions: ["binder.view", "report.view", "report.export", "report.print", "report.generate", "sign.review"], active: true },
-  { id: "group-qa", name: "Quality Assurance Auditors", role: "QA", permissions: ["binder.view", "report.view", "report.export", "report.active-users", "audit.view", "audit.export", "sign.approval"], active: true },
+  {
+    id: "group-admin",
+    name: "System Administrators",
+    role: "ADMIN",
+    permissions: [
+      "user.manage",
+      "group.manage",
+      "master.manage",
+      "barcode.manage",
+      "workflow.configure",
+      "security.configure",
+      "backup.manage",
+      "audit.view",
+      "audit.export",
+      "report.active-users",
+      "movement.perform",
+      "binder.create",
+      "binder.view",
+    ],
+    active: true,
+  },
+  {
+    id: "group-initiator",
+    name: "Packaging Initiators / Operators",
+    role: "INITIATOR",
+    permissions: [
+      "binder.view",
+      "binder.create",
+      "binder.edit",
+      "movement.perform",
+      "scan.use",
+      "alert.ack",
+      "report.view",
+      "report.print",
+      "sign.initiator",
+    ],
+    active: true,
+  },
+  {
+    id: "group-hod",
+    name: "Department Reviewers (HOD)",
+    role: "HOD",
+    permissions: [
+      "binder.view",
+      "report.view",
+      "report.export",
+      "report.print",
+      "report.generate",
+      "sign.review",
+    ],
+    active: true,
+  },
+  {
+    id: "group-qa",
+    name: "Quality Assurance Auditors",
+    role: "QA",
+    permissions: [
+      "binder.view",
+      "report.view",
+      "report.export",
+      "report.active-users",
+      "audit.view",
+      "audit.export",
+      "sign.approval",
+    ],
+    active: true,
+  },
 ];
 
 export const SEED_STAGES: WorkflowStage[] = [
-  { id: "filling-complete", name: "Filling complete", kind: "START", order: 1, nextStageIds: ["cold-room"], allowedRoles: ["INITIATOR"], remarksRequired: false },
-  { id: "cold-room", name: "Cold room storage", kind: "STORAGE", order: 2, nextStageIds: ["visual-inspection", "cold-room"], allowedRoles: ["INITIATOR"], remarksRequired: true },
-  { id: "visual-inspection", name: "Visual inspection", kind: "PROCESS", order: 3, nextStageIds: ["packing"], allowedRoles: ["INITIATOR"], remarksRequired: true },
-  { id: "packing", name: "Packing", kind: "PROCESS", order: 4, nextStageIds: ["packed"], allowedRoles: ["INITIATOR"], remarksRequired: true },
-  { id: "packed", name: "Packed", kind: "END", order: 5, nextStageIds: [], allowedRoles: ["INITIATOR", "HOD", "QA"], remarksRequired: false },
+  {
+    id: "filling-complete",
+    name: "Filling complete",
+    kind: "START",
+    order: 1,
+    nextStageIds: ["cold-room"],
+    allowedRoles: ["INITIATOR"],
+    remarksRequired: false,
+  },
+  {
+    id: "cold-room",
+    name: "Cold room storage",
+    kind: "STORAGE",
+    order: 2,
+    nextStageIds: ["visual-inspection", "cold-room"],
+    allowedRoles: ["INITIATOR"],
+    remarksRequired: true,
+  },
+  {
+    id: "visual-inspection",
+    name: "Visual inspection",
+    kind: "PROCESS",
+    order: 3,
+    nextStageIds: ["packing"],
+    allowedRoles: ["INITIATOR"],
+    remarksRequired: true,
+  },
+  {
+    id: "packing",
+    name: "Packing",
+    kind: "PROCESS",
+    order: 4,
+    nextStageIds: ["packed"],
+    allowedRoles: ["INITIATOR"],
+    remarksRequired: true,
+  },
+  {
+    id: "packed",
+    name: "Packed",
+    kind: "END",
+    order: 5,
+    nextStageIds: [],
+    allowedRoles: ["INITIATOR", "HOD", "QA"],
+    remarksRequired: false,
+  },
 ];
 
 export const SEED_HOLD_RULES: HoldRule[] = [
-  { id: "rule-filling", name: "Filling complete hold time", startTrigger: "STAGE_ENTER:filling-complete", stopTrigger: "STAGE_EXIT:filling-complete", limitMinutes: 60, warnAtPercent: 80, active: true },
-  { id: "rule-coldroom", name: "Cold room storage hold time", startTrigger: "STAGE_ENTER:cold-room", stopTrigger: "STAGE_EXIT:cold-room", limitMinutes: 60, warnAtPercent: 80, active: true },
-  { id: "rule-inspection", name: "Visual inspection hold time", startTrigger: "STAGE_ENTER:visual-inspection", stopTrigger: "STAGE_EXIT:visual-inspection", limitMinutes: 60, warnAtPercent: 80, active: true },
-  { id: "rule-packing", name: "Packing stage hold time", startTrigger: "STAGE_ENTER:packing", stopTrigger: "STAGE_EXIT:packing", limitMinutes: 60, warnAtPercent: 80, active: true },
+  {
+    id: "rule-filling",
+    name: "Filling complete hold time",
+    startTrigger: "STAGE_ENTER:filling-complete",
+    stopTrigger: "STAGE_EXIT:filling-complete",
+    limitMinutes: 60,
+    warnAtPercent: 80,
+    active: true,
+  },
+  {
+    id: "rule-coldroom",
+    name: "Cold room storage hold time",
+    startTrigger: "STAGE_ENTER:cold-room",
+    stopTrigger: "STAGE_EXIT:cold-room",
+    limitMinutes: 60,
+    warnAtPercent: 80,
+    active: true,
+  },
+  {
+    id: "rule-inspection",
+    name: "Visual inspection hold time",
+    startTrigger: "STAGE_ENTER:visual-inspection",
+    stopTrigger: "STAGE_EXIT:visual-inspection",
+    limitMinutes: 60,
+    warnAtPercent: 80,
+    active: true,
+  },
+  {
+    id: "rule-packing",
+    name: "Packing stage hold time",
+    startTrigger: "STAGE_ENTER:packing",
+    stopTrigger: "STAGE_EXIT:packing",
+    limitMinutes: 60,
+    warnAtPercent: 80,
+    active: true,
+  },
 ];
 
 export const SEED_SIGN_ROUTE: SignRoute = {
@@ -168,6 +487,7 @@ export const SEED_BARCODE_FORMATS: BarcodeFormat[] = [
     seqStart: 1,
     checkDigit: false,
   },
+  TRAY_BARCODE_FORMAT,
 ];
 
 /**
@@ -177,11 +497,42 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
   const isInitialized = await Storage.getItem<boolean>("pts_initialized");
   if (isInitialized && !forceReset) {
     await Storage.getItem<Equipment[]>("equipment", SEED_EQUIPMENT);
-    const storedLocations = (await Storage.getItem<Location[]>("locations")) || [];
+    const storedBarcodeFormats =
+      (await Storage.getItem<BarcodeFormat[]>("barcode_formats")) || [];
+    const existingFormatEntities = new Set(
+      storedBarcodeFormats.map((format) => format.entity),
+    );
+    const missingBarcodeFormats = SEED_BARCODE_FORMATS.filter(
+      (format) => !existingFormatEntities.has(format.entity),
+    );
+    if (missingBarcodeFormats.length > 0) {
+      const updatedBarcodeFormats = [
+        ...storedBarcodeFormats,
+        ...missingBarcodeFormats,
+      ];
+      await Storage.setItem("barcode_formats", updatedBarcodeFormats);
+      await AuditService.appendEntry({
+        userId: "SYSTEM",
+        fullName: "PTS System",
+        action: "BARCODE_FORMATS_MIGRATED",
+        entityType: "CONFIG",
+        entityId: "BARCODE_FORMATS",
+        oldValue: storedBarcodeFormats,
+        newValue: updatedBarcodeFormats,
+        reason: "Added the distinct tray barcode format to existing demo data.",
+      });
+    }
+    const storedLocations =
+      (await Storage.getItem<Location[]>("locations")) || [];
     if (!storedLocations.some((location) => location.id === "area-filling")) {
-      const fillingLocation = SEED_LOCATIONS.find((location) => location.id === "area-filling");
+      const fillingLocation = SEED_LOCATIONS.find(
+        (location) => location.id === "area-filling",
+      );
       if (fillingLocation) {
-        await Storage.setItem("locations", [...storedLocations, fillingLocation]);
+        await Storage.setItem("locations", [
+          ...storedLocations,
+          fillingLocation,
+        ]);
       }
       const racks = (await Storage.getItem<Rack[]>("racks")) || [];
       const storedRows = (await Storage.getItem<RackRow[]>("rack_rows")) || [];
@@ -198,7 +549,8 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
           action: "STORAGE_ROWS_MIGRATED",
           entityType: "RACK",
           entityId: "EXISTING_RACKS",
-          reason: "Provisioned barcode-labelled rack rows for existing demo racks.",
+          reason:
+            "Provisioned barcode-labelled rack rows for existing demo racks.",
           newValue: missingRows,
         });
       }
@@ -206,9 +558,17 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
 
     const groups = (await Storage.getItem<Group[]>("groups")) || [];
     const adminGroup = groups.find((group) => group.id === "group-admin");
-    if (adminGroup && !adminGroup.permissions.includes("binder.create")) {
+    const requiredAdminPermissions = ["binder.create", "binder.view"];
+    const missingAdminPermissions =
+      adminGroup?.permissions.filter(
+        (permission) => !requiredAdminPermissions.includes(permission),
+      ) ?? [];
+    if (adminGroup && missingAdminPermissions.length > 0) {
       const oldPermissions = [...adminGroup.permissions];
-      adminGroup.permissions = [...adminGroup.permissions, "binder.create"];
+      adminGroup.permissions = [
+        ...adminGroup.permissions,
+        ...missingAdminPermissions,
+      ];
       await Storage.setItem("groups", groups);
       await AuditService.appendEntry({
         userId: "SYSTEM",
@@ -219,32 +579,49 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
         field: "permissions",
         oldValue: oldPermissions,
         newValue: adminGroup.permissions,
-        reason: "Enabled Admin batch creation for dynamic batch tracking and reporting.",
+        reason: "Enabled Admin batch viewing and creation.",
       });
     }
 
     const binders = (await Storage.getItem<Binder[]>("binders")) || [];
     const unlabelled = binders.filter((binder) => !binder.barcode);
     if (unlabelled.length > 0) {
-      const format = SEED_BARCODE_FORMATS.find((item) => item.entity === "BINDER")!;
+      const format = SEED_BARCODE_FORMATS.find(
+        (item) => item.entity === "BINDER",
+      )!;
       const existingCodes = new Set(
         binders.flatMap((binder) =>
-          [binder.id, binder.barcode, binder.lotNo, binder.batchNo].filter((value): value is string => Boolean(value))
-        )
+          [binder.id, binder.barcode, binder.lotNo, binder.batchNo].filter(
+            (value): value is string => Boolean(value),
+          ),
+        ),
       );
-      const generated = generateUniqueBarcodeBatch(format, unlabelled.length, 1, existingCodes);
-      const barcodeById = new Map(unlabelled.map((binder, index) => [binder.id, generated.barcodes[index]]));
+      const generated = generateUniqueBarcodeBatch(
+        format,
+        unlabelled.length,
+        1,
+        existingCodes,
+      );
+      const barcodeById = new Map(
+        unlabelled.map((binder, index) => [
+          binder.id,
+          generated.barcodes[index],
+        ]),
+      );
       const updatedBinders = binders.map((binder) => ({
         ...binder,
         barcode: binder.barcode || barcodeById.get(binder.id),
       }));
       await Storage.setItem("binders", updatedBinders);
 
-      const counters = (await Storage.getItem<Record<string, number>>("barcode_seq_counters", {
-        RACK: 6,
-        PALLET: 112,
-        BINDER: 6,
-      })) || { RACK: 6, PALLET: 112, BINDER: 6 };
+      const counters = (await Storage.getItem<Record<string, number>>(
+        "barcode_seq_counters",
+        {
+          RACK: 6,
+          PALLET: 112,
+          BINDER: 6,
+        },
+      )) || { RACK: 6, PALLET: 112, BINDER: 6 };
       counters.BINDER = Math.max(counters.BINDER || 0, generated.finalSeq - 1);
       await Storage.setItem("barcode_seq_counters", counters);
       await AuditService.appendEntry({
@@ -253,8 +630,11 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
         action: "PRODUCT_BARCODES_MIGRATED",
         entityType: "BINDER",
         entityId: "EXISTING_PRODUCTS",
-        reason: "Assigned missing scan labels to existing demo product records.",
-        newValue: Array.from(barcodeById.entries()).map(([binderId, barcode]) => ({ binderId, barcode })),
+        reason:
+          "Assigned missing scan labels to existing demo product records.",
+        newValue: Array.from(barcodeById.entries()).map(
+          ([binderId, barcode]) => ({ binderId, barcode }),
+        ),
       });
     }
     return;
@@ -509,31 +889,150 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
   // 4. Movement Events
   const events: MovementEvent[] = [
     // bnd-001 events (exceeded hold time: loaded 70m ago, 60m limit)
-    { id: "ev-101", binderId: "bnd-001", type: "RECEIVED", stageId: "filling-complete", remarks: "Received from Sterile Filling Line A", at: new Date(nowMs - 75 * 60 * 1000).toISOString(), by: "init1" },
-    { id: "ev-102", binderId: "bnd-001", type: "STAGE_ENTER", stageId: "filling-complete", remarks: "Entered filling-complete", at: new Date(nowMs - 75 * 60 * 1000).toISOString(), by: "init1" },
-    { id: "ev-103", binderId: "bnd-001", type: "STAGE_EXIT", stageId: "filling-complete", remarks: "Exiting filling-complete for cold storage", at: new Date(nowMs - 70 * 60 * 1000).toISOString(), by: "init1" },
-    { id: "ev-104", binderId: "bnd-001", type: "LOAD", stageId: "cold-room", to: "CR-01 / RK-CR01-001 / PL-26-000101", remarks: "Loaded into Chamber 01 per SOP-PTS-001", at: new Date(nowMs - 70 * 60 * 1000).toISOString(), by: "init1" },
-    { id: "ev-105", binderId: "bnd-001", type: "STAGE_ENTER", stageId: "cold-room", remarks: "Stage cold-room clock running", at: new Date(nowMs - 70 * 60 * 1000).toISOString(), by: "init1" },
+    {
+      id: "ev-101",
+      binderId: "bnd-001",
+      type: "RECEIVED",
+      stageId: "filling-complete",
+      remarks: "Received from Sterile Filling Line A",
+      at: new Date(nowMs - 75 * 60 * 1000).toISOString(),
+      by: "init1",
+    },
+    {
+      id: "ev-102",
+      binderId: "bnd-001",
+      type: "STAGE_ENTER",
+      stageId: "filling-complete",
+      remarks: "Entered filling-complete",
+      at: new Date(nowMs - 75 * 60 * 1000).toISOString(),
+      by: "init1",
+    },
+    {
+      id: "ev-103",
+      binderId: "bnd-001",
+      type: "STAGE_EXIT",
+      stageId: "filling-complete",
+      remarks: "Exiting filling-complete for cold storage",
+      at: new Date(nowMs - 70 * 60 * 1000).toISOString(),
+      by: "init1",
+    },
+    {
+      id: "ev-104",
+      binderId: "bnd-001",
+      type: "LOAD",
+      stageId: "cold-room",
+      to: "CR-01 / RK-CR01-001 / PL-26-000101",
+      remarks: "Loaded into Chamber 01 per SOP-PTS-001",
+      at: new Date(nowMs - 70 * 60 * 1000).toISOString(),
+      by: "init1",
+    },
+    {
+      id: "ev-105",
+      binderId: "bnd-001",
+      type: "STAGE_ENTER",
+      stageId: "cold-room",
+      remarks: "Stage cold-room clock running",
+      at: new Date(nowMs - 70 * 60 * 1000).toISOString(),
+      by: "init1",
+    },
 
     // bnd-002 events (warning hold time: loaded 50m ago, 60m limit, 83% elapsed)
-    { id: "ev-201", binderId: "bnd-002", type: "RECEIVED", stageId: "filling-complete", remarks: "Initial reception batch transfer", at: new Date(nowMs - 55 * 60 * 1000).toISOString(), by: "init1" },
-    { id: "ev-202", binderId: "bnd-002", type: "STAGE_ENTER", stageId: "filling-complete", remarks: "Entered filling complete", at: new Date(nowMs - 55 * 60 * 1000).toISOString(), by: "init1" },
-    { id: "ev-203", binderId: "bnd-002", type: "STAGE_EXIT", stageId: "filling-complete", remarks: "Transfer to cold chain", at: new Date(nowMs - 50 * 60 * 1000).toISOString(), by: "init1" },
-    { id: "ev-204", binderId: "bnd-002", type: "LOAD", stageId: "cold-room", to: "CR-01 / RK-CR01-002 / PL-26-000103", remarks: "Secured in rack 002", at: new Date(nowMs - 50 * 60 * 1000).toISOString(), by: "init1" },
-    { id: "ev-205", binderId: "bnd-002", type: "STAGE_ENTER", stageId: "cold-room", remarks: "Hold clock initiated", at: new Date(nowMs - 50 * 60 * 1000).toISOString(), by: "init1" },
+    {
+      id: "ev-201",
+      binderId: "bnd-002",
+      type: "RECEIVED",
+      stageId: "filling-complete",
+      remarks: "Initial reception batch transfer",
+      at: new Date(nowMs - 55 * 60 * 1000).toISOString(),
+      by: "init1",
+    },
+    {
+      id: "ev-202",
+      binderId: "bnd-002",
+      type: "STAGE_ENTER",
+      stageId: "filling-complete",
+      remarks: "Entered filling complete",
+      at: new Date(nowMs - 55 * 60 * 1000).toISOString(),
+      by: "init1",
+    },
+    {
+      id: "ev-203",
+      binderId: "bnd-002",
+      type: "STAGE_EXIT",
+      stageId: "filling-complete",
+      remarks: "Transfer to cold chain",
+      at: new Date(nowMs - 50 * 60 * 1000).toISOString(),
+      by: "init1",
+    },
+    {
+      id: "ev-204",
+      binderId: "bnd-002",
+      type: "LOAD",
+      stageId: "cold-room",
+      to: "CR-01 / RK-CR01-002 / PL-26-000103",
+      remarks: "Secured in rack 002",
+      at: new Date(nowMs - 50 * 60 * 1000).toISOString(),
+      by: "init1",
+    },
+    {
+      id: "ev-205",
+      binderId: "bnd-002",
+      type: "STAGE_ENTER",
+      stageId: "cold-room",
+      remarks: "Hold clock initiated",
+      at: new Date(nowMs - 50 * 60 * 1000).toISOString(),
+      by: "init1",
+    },
 
     // bnd-005 events (fully signed)
-    { id: "ev-501", binderId: "bnd-005", type: "RECEIVED", stageId: "filling-complete", remarks: "Batch reception", at: new Date(nowMs - 180 * 60 * 1000).toISOString(), by: "init1" },
-    { id: "ev-502", binderId: "bnd-005", type: "STAGE_ENTER", stageId: "packed", remarks: "Final packaging completed", at: new Date(nowMs - 30 * 60 * 1000).toISOString(), by: "init1" },
+    {
+      id: "ev-501",
+      binderId: "bnd-005",
+      type: "RECEIVED",
+      stageId: "filling-complete",
+      remarks: "Batch reception",
+      at: new Date(nowMs - 180 * 60 * 1000).toISOString(),
+      by: "init1",
+    },
+    {
+      id: "ev-502",
+      binderId: "bnd-005",
+      type: "STAGE_ENTER",
+      stageId: "packed",
+      remarks: "Final packaging completed",
+      at: new Date(nowMs - 30 * 60 * 1000).toISOString(),
+      by: "init1",
+    },
   ];
 
   await Storage.setItem("movement_events", events);
 
   // 5. Signatures on bnd-005 (fully signed by all 3 roles)
   const signatures = [
-    { id: "sig-501", binderId: "bnd-005", meaning: "INITIATOR" as const, signerUserId: "init1", signerFullName: "Anita Shah", at: new Date(nowMs - 25 * 60 * 1000).toISOString() },
-    { id: "sig-502", binderId: "bnd-005", meaning: "REVIEW" as const, signerUserId: "hod1", signerFullName: "Dr. Marcus Vance", at: new Date(nowMs - 20 * 60 * 1000).toISOString() },
-    { id: "sig-503", binderId: "bnd-005", meaning: "APPROVAL" as const, signerUserId: "qa1", signerFullName: "Elena Rostova", at: new Date(nowMs - 15 * 60 * 1000).toISOString() },
+    {
+      id: "sig-501",
+      binderId: "bnd-005",
+      meaning: "INITIATOR" as const,
+      signerUserId: "init1",
+      signerFullName: "Anita Shah",
+      at: new Date(nowMs - 25 * 60 * 1000).toISOString(),
+    },
+    {
+      id: "sig-502",
+      binderId: "bnd-005",
+      meaning: "REVIEW" as const,
+      signerUserId: "hod1",
+      signerFullName: "Dr. Marcus Vance",
+      at: new Date(nowMs - 20 * 60 * 1000).toISOString(),
+    },
+    {
+      id: "sig-503",
+      binderId: "bnd-005",
+      meaning: "APPROVAL" as const,
+      signerUserId: "qa1",
+      signerFullName: "Elena Rostova",
+      at: new Date(nowMs - 15 * 60 * 1000).toISOString(),
+    },
   ];
   await Storage.setItem("signatures", signatures);
 
@@ -548,7 +1047,8 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
     action: "SYSTEM_INITIALIZE",
     entityType: "SYSTEM",
     entityId: "SYSTEM_ROOT",
-    reason: "21 CFR Part 11 Electronic Records system initialization & cryptographic genesis block",
+    reason:
+      "21 CFR Part 11 Electronic Records system initialization & cryptographic genesis block",
     at: new Date(nowMs - 240 * 60 * 1000).toISOString(),
   });
 
@@ -573,7 +1073,8 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
     field: "status",
     oldValue: "PENDING_ACTIVATION",
     newValue: "ACTIVE",
-    reason: "Provisioned floor operator account for Priya Nair (newuser1) per HR-SOP-012",
+    reason:
+      "Provisioned floor operator account for Priya Nair (newuser1) per HR-SOP-012",
     at: new Date(nowMs - 210 * 60 * 1000).toISOString(),
   });
 
@@ -587,7 +1088,8 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
     field: "passwordHash",
     oldValue: "[ENCRYPTED_TEMPORARY]",
     newValue: "[ENCRYPTED_COMPLIANT_HASH]",
-    reason: "Mandatory first-login password rotation per Security Policy UPWD-1",
+    reason:
+      "Mandatory first-login password rotation per Security Policy UPWD-1",
     at: new Date(nowMs - 200 * 60 * 1000).toISOString(),
   });
 
@@ -626,7 +1128,8 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
     product: "Insulin Glargine 100 IU/mL",
     lotNo: "LT-26A017",
     batchNo: "B260117",
-    reason: "Received filled sterile lot Insulin Glargine 100 IU/mL per BMR-IG-26A",
+    reason:
+      "Received filled sterile lot Insulin Glargine 100 IU/mL per BMR-IG-26A",
     at: new Date(nowMs - 75 * 60 * 1000).toISOString(),
   });
 
@@ -691,7 +1194,8 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
     field: "stageId",
     oldValue: "cold-room",
     newValue: "visual-inspection",
-    reason: "Withdrawn from cold room and moved to Visual Inspection inspection line",
+    reason:
+      "Withdrawn from cold room and moved to Visual Inspection inspection line",
     at: new Date(nowMs - 20 * 60 * 1000).toISOString(),
   });
 
@@ -704,8 +1208,10 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
     entityId: "group-initiator",
     field: "permissions",
     oldValue: "['binder.view', 'binder.create', 'movement.perform']",
-    newValue: "['binder.view', 'binder.create', 'binder.edit', 'movement.perform', 'scan.use', 'alert.ack', 'report.view', 'report.print', 'sign.initiator']",
-    reason: "Updated Initiator permissions matrix for automated barcode wedge lookup",
+    newValue:
+      "['binder.view', 'binder.create', 'binder.edit', 'movement.perform', 'scan.use', 'alert.ack', 'report.view', 'report.print', 'sign.initiator']",
+    reason:
+      "Updated Initiator permissions matrix for automated barcode wedge lookup",
     at: new Date(nowMs - 35 * 60 * 1000).toISOString(),
   });
 
@@ -719,7 +1225,8 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
     field: "failedAttempts",
     oldValue: 0,
     newValue: 1,
-    reason: "Authentication deviation: Password mismatch at cleanroom portal (Attempt 1 of 5)",
+    reason:
+      "Authentication deviation: Password mismatch at cleanroom portal (Attempt 1 of 5)",
     at: new Date(nowMs - 32 * 60 * 1000).toISOString(),
   });
 
@@ -730,7 +1237,8 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
     action: "AUTO_LOGOFF",
     entityType: "SESSION",
     entityId: "u-hod1",
-    reason: "Automated session termination: 30-minute cleanroom inactivity policy triggered",
+    reason:
+      "Automated session termination: 30-minute cleanroom inactivity policy triggered",
     at: new Date(nowMs - 30 * 60 * 1000).toISOString(),
   });
 
@@ -746,8 +1254,11 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
     batchNo: "B260108",
     field: "signature.initiator",
     oldValue: null,
-    newValue: "Anita Shah [INITIATOR] at " + new Date(nowMs - 25 * 60 * 1000).toISOString(),
-    reason: "Confirmed batch packaging execution and 100% reconciliation complete",
+    newValue:
+      "Anita Shah [INITIATOR] at " +
+      new Date(nowMs - 25 * 60 * 1000).toISOString(),
+    reason:
+      "Confirmed batch packaging execution and 100% reconciliation complete",
     at: new Date(nowMs - 25 * 60 * 1000).toISOString(),
   });
 
@@ -763,8 +1274,11 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
     batchNo: "B260108",
     field: "signature.review",
     oldValue: null,
-    newValue: "Dr. Marcus Vance [REVIEW] at " + new Date(nowMs - 20 * 60 * 1000).toISOString(),
-    reason: "Departmental review: Environmental temperature logs and batch records verified",
+    newValue:
+      "Dr. Marcus Vance [REVIEW] at " +
+      new Date(nowMs - 20 * 60 * 1000).toISOString(),
+    reason:
+      "Departmental review: Environmental temperature logs and batch records verified",
     at: new Date(nowMs - 20 * 60 * 1000).toISOString(),
   });
 
@@ -780,13 +1294,17 @@ export async function initializeSeedData(forceReset = false): Promise<void> {
     batchNo: "B260108",
     field: "signature.approval",
     oldValue: null,
-    newValue: "Elena Rostova [APPROVAL] at " + new Date(nowMs - 15 * 60 * 1000).toISOString(),
-    reason: "Quality Assurance Final Disposition: Lot released for distribution per SOP-QA-089",
+    newValue:
+      "Elena Rostova [APPROVAL] at " +
+      new Date(nowMs - 15 * 60 * 1000).toISOString(),
+    reason:
+      "Quality Assurance Final Disposition: Lot released for distribution per SOP-QA-089",
     at: new Date(nowMs - 15 * 60 * 1000).toISOString(),
   });
 
   // Mark initialized
   await Storage.setItem("pts_initialized", true);
-  console.log("PTS Seed database successfully initialized with verified cryptographic audit trail.");
+  console.log(
+    "PTS Seed database successfully initialized with verified cryptographic audit trail.",
+  );
 }
-

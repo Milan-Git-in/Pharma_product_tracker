@@ -3,7 +3,7 @@ import { MovementEventType, Prisma, PrismaClient, TrayInspectionStatus } from "@
 import { appendAuthAudit } from "../auth/audit";
 import type { AuthUserDto } from "../auth/user";
 import { getWorkflowStages, updateWorkflowStages } from "../config/workflow";
-import { generateBarcodes } from "../masters/masters";
+import { canonicalizeBarcode, generateBarcodes } from "../masters/masters";
 import { addTrayStageSummaries } from "../../src/domain/binder-summary";
 import { MAX_TRAYS_PER_BATCH } from "../../src/domain/barcode";
 import type {
@@ -13,6 +13,7 @@ import type {
   MovementEvent,
   NewBinderData,
   ProductTray,
+  Role,
   StorageCrate,
 } from "../../src/domain/types";
 
@@ -58,6 +59,20 @@ async function getBarcodeMap(
   return new Map(rows.map((r) => [r.entityId, r.barcode]));
 }
 
+async function generateBarcodeBatch(
+  tx: Prisma.TransactionClient,
+  entity: "BINDER" | "TRAY",
+  count: number,
+): Promise<string[]> {
+  const barcodes: string[] = [];
+  while (barcodes.length < count) {
+    const batchSize = Math.min(500, count - barcodes.length);
+    const batch = await generateBarcodes(tx, entity, batchSize, undefined);
+    barcodes.push(...batch.barcodes);
+  }
+  return barcodes;
+}
+
 function mapBinderRow(
   b: {
     id: string;
@@ -73,8 +88,8 @@ function mapBinderRow(
     stageId: string;
     locationId: string | null;
     equipmentId: string | null;
-    coldRoomId: string | null;
     rackId: string | null;
+    coldRoomId: string | null;
     palletId: string | null;
     areaId: string | null;
     createdBy: string;
@@ -125,6 +140,7 @@ function mapTrayRow(
     stageId: string;
     locationId: string | null;
     equipmentId: string | null;
+    rackId: string | null;
     createdAt: Date;
     updatedAt: Date;
     version: number;
@@ -145,6 +161,7 @@ function mapTrayRow(
     stageId: t.stageId,
     ...(t.locationId ? { locationId: t.locationId } : {}),
     ...(t.equipmentId ? { equipmentId: t.equipmentId } : {}),
+    ...(t.rackId ? { rackId: t.rackId } : {}),
     createdAt: t.createdAt.toISOString(),
     updatedAt: t.updatedAt.toISOString(),
     version: t.version,
@@ -163,6 +180,7 @@ function mapEventRow(e: {
   locationId: string | null;
   locationName: string | null;
   equipmentId: string | null;
+  rackId: string | null;
   remarks: string;
   at: Date;
   actorUserId: string;
@@ -179,6 +197,7 @@ function mapEventRow(e: {
     ...(e.locationId ? { locationId: e.locationId } : {}),
     ...(e.locationName ? { locationName: e.locationName } : {}),
     ...(e.equipmentId ? { equipmentId: e.equipmentId } : {}),
+    ...(e.rackId ? { rackId: e.rackId } : {}),
     remarks: e.remarks,
     at: e.at.toISOString(),
     by: e.actorUserId,
@@ -213,6 +232,7 @@ export async function getBindersList(db: DbClient): Promise<Binder[]> {
         stageId: true,
         locationId: true,
         equipmentId: true,
+        rackId: true,
         createdAt: true,
         updatedAt: true,
         version: true,
@@ -303,7 +323,6 @@ export async function createBinder(
     ["batchSize", payload.batchSize],
     ["departmentId", payload.departmentId],
     ["locationId", payload.locationId],
-    ["equipmentId", payload.equipmentId],
   ];
   const missing = requiredFields.find(([, val]) => !val || !val.trim());
   if (missing) {
@@ -315,6 +334,10 @@ export async function createBinder(
   if (!payload.remarks || payload.remarks.trim().length < 5) {
     throw new BinderValidationError("VALIDATION_ERROR", "Creation remarks must contain at least 5 characters.");
   }
+  if (payload.equipmentId !== undefined && typeof payload.equipmentId !== "string") {
+    throw new BinderValidationError("INVALID_EQUIPMENT", "Equipment ID must be a string.");
+  }
+  const equipmentId = payload.equipmentId?.trim();
 
   const lotNo = payload.lotNo.trim();
   const batchNo = payload.batchNo.trim();
@@ -332,14 +355,18 @@ export async function createBinder(
   const [department, location, selectedEquipment] = await Promise.all([
     tx.department.findFirst({ where: { id: payload.departmentId, active: true }, select: { id: true } }),
     tx.location.findFirst({ where: { id: payload.locationId, active: true }, select: { id: true, name: true, type: true } }),
-    tx.equipment.findFirst({
-      where: { id: payload.equipmentId, locationId: payload.locationId, active: true },
-      select: { id: true, code: true },
-    }),
+    equipmentId
+      ? tx.equipment.findFirst({
+          where: { id: equipmentId, locationId: payload.locationId, active: true },
+          select: { id: true, code: true },
+        })
+      : Promise.resolve(null),
   ]);
   if (!department) throw new BinderValidationError("INVALID_DEPARTMENT", "Select an active department.");
   if (!location) throw new BinderValidationError("INVALID_LOCATION", "Select an active location.");
-  if (!selectedEquipment) throw new BinderValidationError("INVALID_EQUIPMENT", "Select equipment assigned to the chosen location.");
+  if (equipmentId && !selectedEquipment) {
+    throw new BinderValidationError("INVALID_EQUIPMENT", "Select equipment assigned to the chosen location.");
+  }
 
   // Ensure workflow stages are persisted in PostgreSQL if not yet initialized
   const { stages } = await getWorkflowStages(tx);
@@ -375,7 +402,7 @@ export async function createBinder(
       receivedFromFillingAt: now,
       stageId: initialStage.id,
       locationId: location.id,
-      equipmentId: selectedEquipment.id,
+      equipmentId: selectedEquipment?.id ?? null,
       coldRoomId: location.type === "COLD_ROOM" ? location.id : null,
       areaId: location.type === "AREA" ? location.id : null,
       createdBy: actor.userId,
@@ -404,7 +431,7 @@ export async function createBinder(
         toSnapshot: initialStage.name,
         locationId: location.id,
         locationName: location.name,
-        equipmentId: selectedEquipment.id,
+        equipmentId: selectedEquipment?.id ?? null,
         remarks,
         at: now,
         actorUserId: actor.userId,
@@ -417,7 +444,7 @@ export async function createBinder(
         toSnapshot: initialStage.name,
         locationId: location.id,
         locationName: location.name,
-        equipmentId: selectedEquipment.id,
+        equipmentId: selectedEquipment?.id ?? null,
         remarks,
         at: now,
         actorUserId: actor.userId,
@@ -441,9 +468,65 @@ export async function createBinder(
       trayCount: binderDto.trayCount,
       barcode,
       location: location.name,
-      equipment: selectedEquipment.code,
+      ...(selectedEquipment ? { equipment: selectedEquipment.code } : {}),
     } as unknown as Prisma.InputJsonValue,
     reason: remarks,
+  });
+
+  return { binder: binderDto };
+}
+
+export async function issueBinderBarcode(
+  tx: Prisma.TransactionClient,
+  binderId: string,
+  actor: AuthUserDto,
+  reason: string,
+): Promise<{ binder: Binder }> {
+  if (!reason || reason.trim().length < 5) {
+    throw new BinderValidationError("VALIDATION_ERROR", "A reason of at least five characters is required.");
+  }
+
+  const lockedBinder = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT "id" FROM "Binder" WHERE "id" = ${binderId} FOR UPDATE
+  `;
+  if (lockedBinder.length === 0) {
+    throw new BinderValidationError("NOT_FOUND", `Binder with ID ${binderId} not found.`, 404);
+  }
+
+  const binder = await tx.binder.findUnique({ where: { id: binderId } });
+  if (!binder) throw new BinderValidationError("NOT_FOUND", `Binder with ID ${binderId} not found.`, 404);
+  if (binder.locked) {
+    throw new BinderValidationError("BINDER_LOCKED", "This product record is locked and cannot be assigned a barcode.");
+  }
+
+  const existing = await tx.barcodeAllocation.findUnique({
+    where: { entityType_entityId: { entityType: "BINDER", entityId: binderId } },
+    select: { barcode: true },
+  });
+  if (existing) {
+    throw new BinderValidationError("BARCODE_ALREADY_ISSUED", `Product barcode ${existing.barcode} has already been issued.`, 409);
+  }
+
+  const { barcodes } = await generateBarcodes(tx, "BINDER", 1, undefined);
+  const barcode = barcodes[0];
+  await tx.barcodeAllocation.create({
+    data: {
+      entityType: "BINDER",
+      entityId: binderId,
+      barcode,
+      canonicalBarcode: canonicalizeBarcode(barcode),
+    },
+  });
+
+  const binderDto = mapBinderRow(binder, new Map([[binderId, barcode]]));
+  await appendAuthAudit(tx, {
+    actorUserId: actor.userId,
+    actorFullName: actor.fullName,
+    action: "PRODUCT_BARCODE_ISSUED",
+    entityType: "BINDER",
+    entityId: binderId,
+    newValue: { barcode },
+    reason: reason.trim(),
   });
 
   return { binder: binderDto };
@@ -498,7 +581,7 @@ export async function issueTrayBarcodes(
     ? await tx.location.findUnique({ where: { id: locationId }, select: { id: true, name: true } })
     : null;
 
-  const { barcodes } = await generateBarcodes(tx, "BINDER", trayCount, undefined);
+  const barcodes = await generateBarcodeBatch(tx, "TRAY", trayCount);
   const firstTrayNumber = (existingTrays[0]?.trayNumber ?? 0) + 1;
   const now = new Date();
   const creationDateOnly = new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
@@ -580,6 +663,101 @@ export async function issueTrayBarcodes(
   return { binder: binderDto, trays: issuedTrays };
 }
 
+export async function reissueLegacyTrayBarcodes(
+  tx: Prisma.TransactionClient,
+  binderId: string,
+  actor: AuthUserDto,
+  reason: string,
+): Promise<{
+  reissuedCount: number;
+  labels: Array<{ trayId: string; oldBarcode: string; newBarcode: string }>;
+  trays: ProductTray[];
+}> {
+  if (!reason || reason.trim().length < 5) {
+    throw new BinderValidationError("VALIDATION_ERROR", "A reason of at least five characters is required.");
+  }
+
+  const binder = await tx.binder.findUnique({
+    where: { id: binderId },
+    select: { id: true },
+  });
+  if (!binder) throw new BinderValidationError("NOT_FOUND", `Binder with ID ${binderId} not found.`, 404);
+
+  await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT "id" FROM "Binder" WHERE "id" = ${binderId} FOR UPDATE
+  `;
+  const lockedTrays = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT "id" FROM "ProductTray"
+    WHERE "binderId" = ${binderId}
+    ORDER BY "id"
+    FOR UPDATE
+  `;
+  const trayIds = lockedTrays.map((tray) => tray.id);
+  if (trayIds.length === 0) {
+    throw new BinderValidationError("NO_TRAYS", "This batch has no issued trays.", 409);
+  }
+
+  const allocations = await tx.barcodeAllocation.findMany({
+    where: { entityType: "TRAY", entityId: { in: trayIds } },
+    select: { entityId: true, barcode: true },
+    orderBy: { entityId: "asc" },
+  });
+  const legacyAllocations = allocations.filter((allocation) =>
+    allocation.barcode.toUpperCase().startsWith("BND-"),
+  );
+  if (legacyAllocations.length === 0) {
+    throw new BinderValidationError("NO_LEGACY_TRAY_BARCODES", "This batch has no legacy BND tray barcodes to reissue.", 409);
+  }
+
+  const barcodes = await generateBarcodeBatch(tx, "TRAY", legacyAllocations.length);
+  const labels = legacyAllocations.map((allocation, index) => ({
+    trayId: allocation.entityId,
+    oldBarcode: allocation.barcode,
+    newBarcode: barcodes[index],
+  }));
+
+  const allocationUpdates = Prisma.join(labels.map((label) => Prisma.sql`
+    (${label.trayId}, ${label.newBarcode}, ${canonicalizeBarcode(label.newBarcode)})
+  `));
+  const updatedAllocationCount = await tx.$executeRaw`
+    UPDATE "BarcodeAllocation" AS allocation
+    SET "barcode" = changes."barcode",
+        "canonicalBarcode" = changes."canonicalBarcode"
+    FROM (VALUES ${allocationUpdates}) AS changes("entityId", "barcode", "canonicalBarcode")
+    WHERE allocation."entityType" = 'TRAY'
+      AND allocation."entityId" = changes."entityId"
+  `;
+  if (updatedAllocationCount !== labels.length) {
+    throw new BinderValidationError("BARCODE_ALLOCATION_CHANGED", "One or more tray barcode allocations changed. Re-scan the batch and retry.", 409);
+  }
+  await tx.productTray.updateMany({
+    where: { id: { in: labels.map((label) => label.trayId) } },
+    data: { version: { increment: 1 } },
+  });
+
+  const updatedRows = await tx.productTray.findMany({
+    where: { id: { in: trayIds } },
+    orderBy: { id: "asc" },
+  });
+  const barcodeMap = await getBarcodeMap(tx, "TRAY", trayIds);
+  await appendAuthAudit(tx, {
+    actorUserId: actor.userId,
+    actorFullName: actor.fullName,
+    action: "TRAY_BARCODES_REISSUED",
+    entityType: "BINDER",
+    entityId: binderId,
+    oldValue: labels.map(({ trayId, oldBarcode }) => ({ trayId, barcode: oldBarcode })) as unknown as Prisma.InputJsonValue,
+    newValue: labels.map(({ trayId, newBarcode }) => ({ trayId, barcode: newBarcode })) as unknown as Prisma.InputJsonValue,
+    reason: reason.trim(),
+  });
+
+  return {
+    reissuedCount: labels.length,
+    labels,
+    trays: updatedRows.map((tray) => mapTrayRow(tray, barcodeMap)),
+  };
+}
+
 export async function updateTrayStorage(
   tx: Prisma.TransactionClient,
   trayId: string,
@@ -658,6 +836,330 @@ export async function updateTrayStorage(
   });
 
   return { tray: dto };
+}
+
+export async function moveTrayStage(
+  tx: Prisma.TransactionClient,
+  trayId: string,
+  input: {
+    nextStageId: string;
+    actingRole: Role;
+    expectedVersion: number;
+    remarks: string;
+    locationId: string;
+    equipmentId?: string;
+    rackId?: string;
+    confirmedCrateId?: string;
+  },
+  actor: AuthUserDto,
+): Promise<{ tray: ProductTray; durationMs: number }> {
+  const reason = input.remarks.trim();
+  if (reason.length < 5) {
+    throw new BinderValidationError("VALIDATION_ERROR", "Movement remarks must contain at least five characters.");
+  }
+  if (!Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 0) {
+    throw new BinderValidationError("INVALID_VERSION", "A valid tray version is required.");
+  }
+  if (!["ADMIN", "INITIATOR"].includes(input.actingRole) || !actor.roles.includes(input.actingRole)) {
+    throw new BinderValidationError("FORBIDDEN", "Only an authorized Admin or Initiator can move trays.", 403);
+  }
+
+  const trayRef = await tx.productTray.findUnique({
+    where: { id: trayId },
+    select: { binderId: true },
+  });
+  if (!trayRef) throw new BinderValidationError("NOT_FOUND", `Tray ${trayId} was not found.`, 404);
+
+  await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT "id" FROM "Binder" WHERE "id" = ${trayRef.binderId} FOR UPDATE
+  `;
+  const lockedTray = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT "id" FROM "ProductTray" WHERE "id" = ${trayId} FOR UPDATE
+  `;
+  if (lockedTray.length === 0) throw new BinderValidationError("NOT_FOUND", `Tray ${trayId} was not found.`, 404);
+
+  const tray = await tx.productTray.findUnique({ where: { id: trayId } });
+  const binder = await tx.binder.findUnique({ where: { id: trayRef.binderId } });
+  if (!tray || !binder) throw new BinderValidationError("NOT_FOUND", `Tray ${trayId} was not found.`, 404);
+  if (tray.version !== input.expectedVersion) {
+    throw new BinderValidationError("STALE_TRAY", "This tray changed after it was scanned. Scan it again before moving.", 409);
+  }
+  if (binder.locked || tray.locked) {
+    throw new BinderValidationError("BINDER_LOCKED", "This batch or tray is locked and cannot be moved.", 409);
+  }
+  if (tray.palletId && input.confirmedCrateId !== tray.palletId) {
+    throw new BinderValidationError(
+      "CRATE_REMOVAL_CONFIRMATION_REQUIRED",
+      "Confirm removal of this tray from its current crate before moving it to another phase.",
+      409,
+    );
+  }
+  if (!tray.palletId && input.confirmedCrateId) {
+    throw new BinderValidationError("CRATE_STATE_CHANGED", "The tray's crate assignment changed. Scan it again before moving.", 409);
+  }
+
+  const workflow = await getWorkflowStages(tx);
+  const currentStage = workflow.stages.find((stage) => stage.id === tray.stageId);
+  const nextStage = workflow.stages.find((stage) => stage.id === input.nextStageId);
+  if (!currentStage || !nextStage || !currentStage.nextStageIds.includes(input.nextStageId)) {
+    throw new BinderValidationError("INVALID_TRANSITION", "That tray phase transition is not configured.");
+  }
+  if (input.actingRole === "INITIATOR" && !nextStage.allowedRoles.includes("INITIATOR")) {
+    throw new BinderValidationError("FORBIDDEN", "Initiators are not authorized for the selected destination phase.", 403);
+  }
+
+  const location = await tx.location.findFirst({
+    where: { id: input.locationId, active: true },
+    select: { id: true, name: true, code: true },
+  });
+  if (!location) throw new BinderValidationError("INVALID_LOCATION", "Select an active movement location.");
+  const isColdRoom = location.code.toUpperCase().startsWith("CR-");
+  let equipment: { id: string; code: string } | null = null;
+  let rack: { id: string; code: string } | null = null;
+  if (isColdRoom) {
+    if (!input.rackId) {
+      throw new BinderValidationError("RACK_REQUIRED", "Select a rack assigned to the selected cold room.");
+    }
+    rack = await tx.rack.findFirst({
+      where: { id: input.rackId, coldRoomId: location.id, active: true },
+      select: { id: true, code: true },
+    });
+    if (!rack) {
+      throw new BinderValidationError("INVALID_RACK", "Select an active rack assigned to the selected cold room.");
+    }
+    if (input.equipmentId) {
+      throw new BinderValidationError("INVALID_EQUIPMENT", "Cold-room movements use a rack ID, not an equipment ID.");
+    }
+  } else {
+    if (input.rackId) {
+      throw new BinderValidationError("INVALID_RACK", "Rack IDs can only be used with CR- cold-room locations.");
+    }
+    if (input.equipmentId) {
+      equipment = await tx.equipment.findFirst({
+        where: { id: input.equipmentId, locationId: input.locationId, active: true },
+        select: { id: true, code: true },
+      });
+      if (!equipment) {
+        throw new BinderValidationError("INVALID_EQUIPMENT", "Select active equipment assigned to the movement location.");
+      }
+    }
+  }
+
+  const oldLocation = tray.locationId
+    ? await tx.location.findUnique({
+        where: { id: tray.locationId },
+        select: { id: true, name: true, code: true },
+      })
+    : null;
+  const oldCrate = tray.palletId
+    ? await tx.pallet.findUnique({ where: { id: tray.palletId }, select: { code: true } })
+    : null;
+  const removedFromCrate = tray.palletId ? oldCrate?.code || tray.palletId : undefined;
+
+  const lastStageEntry = await tx.movementEvent.findFirst({
+    where: { trayId, type: "STAGE_ENTER", stageId: currentStage.id },
+    orderBy: [{ at: "desc" }, { id: "desc" }],
+    select: { at: true },
+  });
+  const lastMovement = await tx.movementEvent.findFirst({
+    where: { trayId },
+    orderBy: [{ at: "desc" }, { id: "desc" }],
+    select: { at: true },
+  });
+  const nowMs = Date.now();
+  const at = new Date(Math.max(nowMs, (lastMovement?.at.getTime() ?? nowMs - 1) + 1));
+  const startedAt = lastStageEntry?.at.getTime() ?? tray.updatedAt.getTime();
+  const durationMs = Math.max(0, at.getTime() - startedAt);
+  const remarks = removedFromCrate
+    ? `${reason} · Removed from crate ${removedFromCrate} during phase movement.`
+    : reason;
+
+  const wasInColdRoom = oldLocation?.code.toUpperCase().startsWith("CR-") ?? false;
+  const leavesColdRoom = wasInColdRoom && !isColdRoom;
+  const returnsToColdRoom = !wasInColdRoom && isColdRoom;
+  const activeExcursions = leavesColdRoom || returnsToColdRoom
+    ? await tx.coldRoomExcursion.findMany({
+        where: { trayId, endedAt: null },
+        orderBy: [{ startedAt: "desc" }, { id: "desc" }],
+        select: { id: true, startEventId: true, startedAt: true },
+        take: 2,
+      })
+    : [];
+  if (activeExcursions.length > 1) {
+    throw new BinderValidationError("EXCURSION_HISTORY_INCONSISTENT", "This tray has multiple open cold-room excursions. Resolve its history before moving it.", 409);
+  }
+  const activeExcursion = activeExcursions[0] ?? null;
+  const lastBoundaryEvent = leavesColdRoom || returnsToColdRoom
+    ? await tx.movementEvent.findFirst({
+        where: { trayId, type: { in: ["UNLOAD", "LOAD"] } },
+        orderBy: [{ at: "desc" }, { id: "desc" }],
+        select: { id: true, type: true, at: true },
+      })
+    : null;
+  if (activeExcursion && lastBoundaryEvent?.type !== "UNLOAD") {
+    throw new BinderValidationError("EXCURSION_HISTORY_INCONSISTENT", "The tray's open cold-room excursion does not match its movement history.", 409);
+  }
+  if (leavesColdRoom && (activeExcursion || lastBoundaryEvent?.type === "UNLOAD")) {
+    throw new BinderValidationError("EXCURSION_ALREADY_OPEN", "This tray already has an open cold-room excursion.", 409);
+  }
+
+  const unloadEventId = leavesColdRoom ? randomUUID() : undefined;
+  const loadEventId = returnsToColdRoom ? randomUUID() : undefined;
+  const unloadEvent = unloadEventId
+    ? {
+        id: unloadEventId,
+        binderId: binder.id,
+        trayId,
+        type: MovementEventType.UNLOAD,
+        stageId: currentStage.id,
+        fromSnapshot: oldLocation?.name ?? null,
+        toSnapshot: location.name,
+        locationId: oldLocation?.id ?? null,
+        locationName: oldLocation?.name ?? null,
+        equipmentId: tray.equipmentId,
+        rackId: tray.rackId,
+        remarks,
+        at,
+        actorUserId: actor.userId,
+      }
+    : undefined;
+  const loadEvent = loadEventId
+    ? {
+        id: loadEventId,
+        binderId: binder.id,
+        trayId,
+        type: MovementEventType.LOAD,
+        stageId: nextStage.id,
+        fromSnapshot: oldLocation?.name ?? null,
+        toSnapshot: location.name,
+        locationId: location.id,
+        locationName: location.name,
+        equipmentId: equipment?.id ?? null,
+        rackId: rack?.id ?? null,
+        remarks,
+        at,
+        actorUserId: actor.userId,
+      }
+    : undefined;
+
+  const exitEvent = {
+    id: randomUUID(),
+    binderId: binder.id,
+    trayId,
+    type: MovementEventType.STAGE_EXIT,
+    stageId: currentStage.id,
+    fromSnapshot: currentStage.name,
+    toSnapshot: nextStage.name,
+    locationId: oldLocation?.id ?? null,
+    locationName: oldLocation?.name ?? null,
+    equipmentId: tray.equipmentId,
+    rackId: tray.rackId,
+    remarks,
+    at,
+    actorUserId: actor.userId,
+    durationMs: BigInt(durationMs),
+  };
+  const enterEvent = {
+    id: randomUUID(),
+    binderId: binder.id,
+    trayId,
+    type: MovementEventType.STAGE_ENTER,
+    stageId: nextStage.id,
+    fromSnapshot: currentStage.name,
+    toSnapshot: nextStage.name,
+    locationId: location.id,
+    locationName: location.name,
+    equipmentId: equipment?.id ?? null,
+    rackId: rack?.id ?? null,
+    remarks,
+    at,
+    actorUserId: actor.userId,
+  };
+
+  const updated = await tx.productTray.updateMany({
+    where: { id: trayId, version: input.expectedVersion },
+    data: {
+      stageId: nextStage.id,
+      locationId: location.id,
+      equipmentId: equipment?.id ?? null,
+      rackId: rack?.id ?? null,
+      palletId: null,
+      version: { increment: 1 },
+    },
+  });
+  if (updated.count !== 1) {
+    throw new BinderValidationError("STALE_TRAY", "This tray changed after it was scanned. Scan it again before moving.", 409);
+  }
+
+  const newEvents = [unloadEvent, exitEvent, enterEvent, loadEvent].filter(
+    (event): event is NonNullable<typeof event> => Boolean(event),
+  );
+  await tx.movementEvent.createMany({ data: newEvents });
+
+  if (unloadEvent) {
+    await tx.coldRoomExcursion.create({
+      data: {
+        id: randomUUID(),
+        trayId,
+        startEventId: unloadEvent.id,
+        startedAt: at,
+      },
+    });
+  }
+  if (loadEvent) {
+    if (activeExcursion) {
+      const closed = await tx.coldRoomExcursion.updateMany({
+        where: { id: activeExcursion.id, endedAt: null },
+        data: { endEventId: loadEvent.id, endedAt: at },
+      });
+      if (closed.count !== 1) {
+        throw new BinderValidationError("EXCURSION_CHANGED", "The tray's cold-room excursion changed. Scan it again.", 409);
+      }
+    } else if (lastBoundaryEvent?.type === "UNLOAD") {
+      await tx.coldRoomExcursion.create({
+        data: {
+          id: randomUUID(),
+          trayId,
+          startEventId: lastBoundaryEvent.id,
+          endEventId: loadEvent.id,
+          startedAt: lastBoundaryEvent.at,
+          endedAt: at,
+        },
+      });
+    }
+  }
+
+  const updatedTray = await tx.productTray.findUnique({ where: { id: trayId } });
+  if (!updatedTray) throw new BinderValidationError("NOT_FOUND", `Tray ${trayId} was not found.`, 404);
+  const barcodeMap = await getBarcodeMap(tx, "TRAY", [trayId]);
+  await appendAuthAudit(tx, {
+    actorUserId: actor.userId,
+    actorFullName: actor.fullName,
+    action: "TRAY_STAGE_MOVED",
+    entityType: "TRAY",
+    entityId: trayId,
+    oldValue: {
+      version: tray.version,
+      stageId: currentStage.id,
+      locationId: tray.locationId,
+      equipmentId: tray.equipmentId,
+      rackId: tray.rackId,
+      crateId: tray.palletId,
+    } as unknown as Prisma.InputJsonValue,
+    newValue: {
+      version: updatedTray.version,
+      stageId: nextStage.id,
+      locationId: location.id,
+      equipmentId: equipment?.id ?? null,
+      rackId: rack?.id ?? null,
+      crateId: null,
+      removedFromCrate,
+      durationMs,
+    } as unknown as Prisma.InputJsonValue,
+    reason,
+  });
+
+  return { tray: mapTrayRow(updatedTray, barcodeMap), durationMs };
 }
 
 export async function moveStorageCrate(

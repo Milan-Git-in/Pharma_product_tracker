@@ -8,7 +8,9 @@ npm run test:acid
 
 The command builds a one-shot test image and runs Vitest on the private dev Compose network. The suite deliberately exercises real PostgreSQL locking, constraints, timeouts, and isolation behavior.
 
-Verified locally with `npm run test:acid`: **3 test files passed, 15 tests passed**. It includes the negative controls described below.
+Verified on the dev laptop through Docker Desktop with `npm run test:acid`: **4 test files passed, 16 tests passed**. It includes the negative controls described below and the PostgreSQL product-movement fixture.
+
+The Rack-based movement update was verified separately on the dev laptop through Docker Desktop: `tests/acid/product-movement.test.ts` passed (**1 test**). It covers missing/invalid cold-room Rack rejection without partial writes, optional Equipment at a non-cold-room destination, Rack persistence to trays and movement events, and the excursion boundary history.
 
 ## Atomicity
 
@@ -50,8 +52,8 @@ The test suite runs 100 contending atomic increments on the same row under each 
 
 | Isolation | Throughput (ops/s) | p95 (ms) | Retries (rate) |
 |---|---:|---:|---:|
-| READ COMMITTED | 121.83 | 41.34 | 0 (0%) |
-| SERIALIZABLE | 61.04 | 41.41 | 50 (50%) |
+| READ COMMITTED | 123.70 | 19.87 | 0 (0%) |
+| SERIALIZABLE | 50.78 | 57.19 | 50 (50%) |
 
 ## Authentication transactions and audit chain
 
@@ -65,4 +67,12 @@ The user and group administration screens now use session-protected routes (`/ap
 
 **Evidence:** `tests/acid/auth-audit.test.ts` checks chained hashes, transactional rollback of entries and head state, session token hash-only storage, atomic failed-attempt lockout, and runtime-role denial of audit updates/deletes. `tests/unit/auth.test.ts` checks Argon2id password verification, encrypted idempotent secret responses, idempotent token derivation, HMAC request-hash differences, CSRF comparison, and preserved Admin/HOD permission behavior. The admin directory routes were also exercised against the dev PostgreSQL stack for reads, user creation/replay, profile updates, password reset/replay, session revocation, group permission updates, and audit-chain verification.
 
-**Scope limitation:** Login, session restoration, logout, password changes, and user/group administration now use PostgreSQL. Business data such as binders, trays, movements, storage, workflow configuration, and most audit browsing still uses the local mock/localStorage layer. The development self-test retains local fixtures. A controlled production first-admin provisioning path and authentication rate limiting remain outstanding; production readiness must not be inferred from this phase.
+**Scope limitation:** Login, session restoration, logout, password changes, and user/group administration use PostgreSQL. Product barcode resolution, binder traces, tray movements, crate operations, and legacy tray-label reissue are also PostgreSQL-backed. Other business workflows, reports, and most audit browsing may still use the local mock/localStorage layer. The development self-test retains local fixtures. A controlled production first-admin provisioning path and authentication rate limiting remain outstanding; production readiness must not be inferred from this phase.
+
+## Product movement and barcode reissue
+
+The product movement console now resolves barcodes, loads binder traces and storage hierarchy, and performs crate operations against PostgreSQL. A tray phase move runs in one `withIdempotency` transaction: it locks the binder and tray, checks the expected tray version and configured workflow transition, validates the actor's current role, destination, and equipment, updates the tray, records stage and cold-room boundary events, maintains `ColdRoomExcursion`, and appends the audit entry. A crated tray must identify its current crate in the request; the same transaction detaches it, so a failed movement leaves the tray and crate assignment unchanged. Every movement request includes an idempotency key and stale versions return `409` rather than overwriting a concurrent change.
+
+Legacy `BND-` tray labels are not changed automatically. An authorized user must explicitly confirm reissue and provide a reason. The allocation replacements, tray version increments, barcode counter update, and old/new mapping audit append commit together. The old labels stop resolving after commit; reprint and replace the physical labels before further handling. Product barcode issuance follows the same transactional idempotency and audit pattern.
+
+**Verification:** `npx tsc --noEmit` passed; `npm run test:unit` passed 4 files/11 tests; `npm run test:acid` passed 4 files/16 tests, including a rollback-only database fixture that verifies crate-detachment confirmation, version advancement, ordered UNLOAD/LOAD events, excursion closure, audited reissue of 501 labels, and canonical barcode replacement. `npm run stack:up` completed, the migration container exited successfully, both app and database reported healthy, and `GET /api/health/ready` returned `{"status":"ok"}`. These checks ran on the dev laptop through Docker Desktop, not the target Linux server. The previous scope limitation still applies to other business workflows and reports.
