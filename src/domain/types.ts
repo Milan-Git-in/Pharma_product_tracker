@@ -158,6 +158,8 @@ export interface Binder {
   batchNo: string;
   batchSize?: string;
   trayCount?: number;
+  /** Per-batch hold-time limit override in minutes; null/undefined = standard rules. */
+  holdLimitMinutes?: number | null;
   issuedTrayCount?: number;
   barcode?: string;
   unitBarcodes?: string[];
@@ -186,6 +188,8 @@ export interface NewBinderData {
   batchNo: string;
   batchSize: string;
   trayCount: number;
+  /** Optional per-batch hold-time limit override in minutes. */
+  holdLimitMinutes?: number | null;
   departmentId: string;
   locationId: string;
   equipmentId?: string;

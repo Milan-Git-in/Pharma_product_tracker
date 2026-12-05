@@ -128,6 +128,10 @@ export default function BinderDetailPage() {
     reason: string;
   }>>({});
   const [auditOpen, setAuditOpen] = useState(false);
+  const [holdLimitOpen, setHoldLimitOpen] = useState(false);
+  const [holdLimitInput, setHoldLimitInput] = useState("");
+  const [holdLimitReason, setHoldLimitReason] = useState("");
+  const [holdLimitSaving, setHoldLimitSaving] = useState(false);
   const canIssueTrays = can(currentUser, "binder.create") || can(currentUser, "barcode.manage");
   const canEditTray = can(currentUser, "binder.edit") || can(currentUser, "barcode.manage");
   const canReissueTrayLabels = can(currentUser, "barcode.manage");
@@ -328,6 +332,52 @@ export default function BinderDetailPage() {
   );
   const currentStage = trace?.stages.find((stage) => stage.id === trace.binder.stageId);
   const legacyTrayBarcodeCount = trace?.trays.filter((tray) => /^BND-/i.test(tray.barcode)).length ?? 0;
+
+  const openHoldLimitDialog = () => {
+    setHoldLimitInput(trace?.binder.holdLimitMinutes != null ? String(trace.binder.holdLimitMinutes) : "");
+    setHoldLimitReason("");
+    setHoldLimitOpen(true);
+  };
+
+  const saveHoldLimit = async () => {
+    if (!trace || !currentUser) return;
+    const raw = holdLimitInput.trim();
+    const minutes = raw === "" ? null : Number(raw);
+    if (minutes !== null && (!Number.isSafeInteger(minutes) || minutes < 1 || minutes > 525600)) {
+      setFeedback({ type: "error", message: "Enter a whole number of minutes between 1 and 525600, or leave blank to use standard rules." });
+      return;
+    }
+    setHoldLimitSaving(true);
+    setFeedback(null);
+    try {
+      const response = await bindersClient.updateHoldLimit(
+        trace.binder.id,
+        minutes,
+        holdLimitReason.trim(),
+        trace.binder.version,
+      );
+      if (!response.ok || !response.data) {
+        setFeedback({ type: "error", message: response.error?.message || "Could not update the hold-time limit." });
+        return;
+      }
+      setBinders((current) =>
+        current.map((item) => (item.id === trace.binder.id ? response.data!.binder : item))
+      );
+      setHoldLimitOpen(false);
+      setFeedback({
+        type: "success",
+        message:
+          minutes === null
+            ? "Hold-time override cleared — standard workflow rules now apply to this batch."
+            : `Hold-time limit for this batch set to ${minutes} minutes.`,
+      });
+      setRefreshVersion((version) => version + 1);
+    } catch (error) {
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setHoldLimitSaving(false);
+    }
+  };
 
   const issueTrayLabels = async () => {
     if (!trace || !currentUser) return;
@@ -567,7 +617,7 @@ export default function BinderDetailPage() {
           </section>
         ) : (
           <>
-            <section className="grid gap-4 rounded-xl bg-surface-container-lowest p-6 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+            <section className="grid gap-4 rounded-xl bg-surface-container-lowest p-6 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
               <div>
                 <p className="text-xs uppercase tracking-wide text-on-surface-variant">Product</p>
                 <p className="mt-1 font-semibold text-on-surface">{trace.binder.productName}</p>
@@ -591,6 +641,28 @@ export default function BinderDetailPage() {
                 <p className="text-sm text-on-surface-variant">
                   Created {fmtDateTime(trace.binder.createdAt)}
                 </p>
+              </div>
+              <div>
+                <p className="text-xs uppercase tracking-wide text-on-surface-variant">Hold-time limit</p>
+                <p className="mt-1 font-semibold text-on-surface">
+                  {trace.binder.holdLimitMinutes != null
+                    ? `${trace.binder.holdLimitMinutes.toLocaleString()} min override`
+                    : "Standard rules"}
+                </p>
+                <p className="text-sm text-on-surface-variant">
+                  {trace.binder.holdLimitMinutes != null
+                    ? "Custom limit for this batch"
+                    : "Workflow hold-time rules apply"}
+                </p>
+                {canEditTray && (
+                  <button
+                    type="button"
+                    onClick={openHoldLimitDialog}
+                    className="mt-2 min-h-9 rounded-lg border border-outline-variant px-3 text-xs font-semibold text-on-surface-variant hover:border-primary hover:text-primary"
+                  >
+                    {trace.binder.holdLimitMinutes != null ? "Edit override" : "Set override"}
+                  </button>
+                )}
               </div>
             </section>
 
@@ -968,6 +1040,65 @@ export default function BinderDetailPage() {
           </>
         )}
       </main>
+      <Modal
+        isOpen={holdLimitOpen}
+        onClose={() => {
+          if (!holdLimitSaving) setHoldLimitOpen(false);
+        }}
+        title="Batch hold-time limit"
+        subtitle="Override the standard workflow hold-time rule for this batch only."
+        maxWidth="md"
+      >
+        <div className="space-y-4">
+          <label className="flex flex-col gap-1 text-sm font-medium text-on-surface">
+            Limit in minutes
+            <input
+              type="number"
+              min={1}
+              max={525600}
+              step={1}
+              value={holdLimitInput}
+              onChange={(event) => setHoldLimitInput(event.target.value)}
+              placeholder="Leave blank to use standard rules"
+              className="min-h-11 rounded-lg border border-outline-variant bg-surface px-3 text-sm text-on-surface"
+            />
+          </label>
+          <p className="text-xs text-on-surface-variant">
+            Leave blank to clear the override and return this batch to the standard hold-time rules. Values are whole minutes, up to 525,600 (1 year).
+          </p>
+          <label className="flex flex-col gap-1 text-sm font-medium text-on-surface">
+            Reason for change
+            <textarea
+              value={holdLimitReason}
+              onChange={(event) => setHoldLimitReason(event.target.value)}
+              minLength={5}
+              maxLength={2_000}
+              rows={3}
+              className="rounded-lg border border-outline-variant bg-surface px-3 py-2"
+              placeholder="Explain why this batch needs a custom hold-time limit"
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={holdLimitSaving}
+              onClick={() => setHoldLimitOpen(false)}
+              className="min-h-10 rounded-lg border border-outline-variant px-4 text-sm font-semibold text-on-surface disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={holdLimitSaving || holdLimitReason.trim().length < 5}
+              onClick={() => void saveHoldLimit()}
+              className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-50"
+            >
+              {holdLimitSaving ? "Saving…" : "Save limit"}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
       <Modal
         isOpen={reissueOpen}
         onClose={() => {

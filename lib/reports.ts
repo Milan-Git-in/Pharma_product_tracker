@@ -205,6 +205,7 @@ export async function getMovementHoldTimeReport(db: DbClient, actor: AuthUserDto
       elapsedMs: clock.elapsedMs,
       limitMs: clock.limitMs,
       percent: clock.percent,
+      limitOverridden: clock.limitOverridden === true,
       ...(clock.productName ? { productName: clock.productName } : {}),
       ...(clock.lotNo ? { lotNo: clock.lotNo } : {}),
       ...(clock.batchNo ? { batchNo: clock.batchNo } : {}),

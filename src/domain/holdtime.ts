@@ -27,6 +27,8 @@ export interface ComputedHoldClock {
   elapsedMs: number;
   limitMs: number;
   warnAtPercent: number;
+  /** True when the binder's per-batch holdLimitMinutes replaced the rule limit. */
+  limitOverridden?: boolean;
   percent: number;
   level: HoldLevel;
   open: boolean;
@@ -42,6 +44,8 @@ export interface HoldClockBinderInfo {
   lotNo: string;
   batchNo: string;
   departmentId: string;
+  /** Per-batch hold limit override in minutes; replaces rule.limitMinutes when > 0. */
+  holdLimitMinutes?: number | null;
 }
 
 const STAGE_PREFIXES = ["STAGE_ENTER:", "STAGE_EXIT:"] as const;
@@ -119,7 +123,12 @@ export function computeTrayClocks(
       }
     }
 
-    const limitMs = rule.limitMinutes * 60_000;
+    const overrideMinutes =
+      binder?.holdLimitMinutes !== null && binder?.holdLimitMinutes !== undefined && binder.holdLimitMinutes > 0
+        ? binder.holdLimitMinutes
+        : null;
+    const effectiveLimitMinutes = overrideMinutes ?? rule.limitMinutes;
+    const limitMs = effectiveLimitMinutes * 60_000;
     const emit = (
       startedAtMs: number,
       startedAt: string,
@@ -140,6 +149,7 @@ export function computeTrayClocks(
         elapsedMs,
         limitMs,
         warnAtPercent: rule.warnAtPercent,
+        ...(overrideMinutes !== null ? { limitOverridden: true } : {}),
         percent: limitMs > 0 ? (elapsedMs / limitMs) * 100 : 0,
         level: levelFor(elapsedMs, limitMs, rule.warnAtPercent),
         open: stoppedAtMs === undefined,

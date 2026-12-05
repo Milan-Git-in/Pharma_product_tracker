@@ -83,6 +83,7 @@ function mapBinderRow(
     batchNo: string;
     batchSize: string | null;
     trayCount: number | null;
+    holdLimitMinutes: number | null;
     departmentId: string;
     receivedFromFillingAt: Date;
     stageId: string;
@@ -109,6 +110,7 @@ function mapBinderRow(
     batchNo: b.batchNo,
     ...(b.batchSize ? { batchSize: b.batchSize } : {}),
     ...(b.trayCount !== null ? { trayCount: b.trayCount } : {}),
+    ...(b.holdLimitMinutes !== null ? { holdLimitMinutes: b.holdLimitMinutes } : {}),
     barcode: barcodeMap.get(b.id) ?? b.id,
     departmentId: b.departmentId,
     receivedFromFillingAt: b.receivedFromFillingAt.toISOString(),
@@ -331,6 +333,12 @@ export async function createBinder(
   if (!Number.isSafeInteger(payload.trayCount) || payload.trayCount < 1 || payload.trayCount > MAX_TRAYS_PER_BATCH) {
     throw new BinderValidationError("INVALID_TRAY_COUNT", `Tray count must be a whole number between 1 and ${MAX_TRAYS_PER_BATCH}.`);
   }
+  if (
+    payload.holdLimitMinutes !== undefined && payload.holdLimitMinutes !== null &&
+    (!Number.isSafeInteger(payload.holdLimitMinutes) || payload.holdLimitMinutes < 1 || payload.holdLimitMinutes > 525_600)
+  ) {
+    throw new BinderValidationError("INVALID_HOLD_LIMIT", "Hold limit must be a whole number of minutes between 1 and 525600 (1 year), or empty for standard rules.");
+  }
   if (!payload.remarks || payload.remarks.trim().length < 5) {
     throw new BinderValidationError("VALIDATION_ERROR", "Creation remarks must contain at least 5 characters.");
   }
@@ -398,6 +406,7 @@ export async function createBinder(
       batchNoCanonical,
       batchSize: payload.batchSize.trim(),
       trayCount: payload.trayCount,
+      holdLimitMinutes: payload.holdLimitMinutes ?? null,
       departmentId: department.id,
       receivedFromFillingAt: now,
       stageId: initialStage.id,
@@ -526,6 +535,62 @@ export async function issueBinderBarcode(
     entityType: "BINDER",
     entityId: binderId,
     newValue: { barcode },
+    reason: reason.trim(),
+  });
+
+  return { binder: binderDto };
+}
+
+/** Set or clear a binder's per-batch hold-time limit override (minutes). */
+export async function updateBinderHoldLimit(
+  tx: Prisma.TransactionClient,
+  binderId: string,
+  holdLimitMinutes: number | null,
+  actor: AuthUserDto,
+  reason: string,
+  expectedVersion?: number,
+): Promise<{ binder: Binder }> {
+  if (!reason || reason.trim().length < 5 || reason.trim().length > 2_000) {
+    throw new BinderValidationError("VALIDATION_ERROR", "A reason of at least five characters is required.");
+  }
+  if (
+    holdLimitMinutes !== null &&
+    (!Number.isSafeInteger(holdLimitMinutes) || holdLimitMinutes < 1 || holdLimitMinutes > 525_600)
+  ) {
+    throw new BinderValidationError("INVALID_HOLD_LIMIT", "Hold limit must be a whole number of minutes between 1 and 525600 (1 year), or null for standard rules.");
+  }
+
+  const lockedRows = await tx.$queryRaw<Array<{ id: string; version: number; holdLimitMinutes: number | null }>>`
+    SELECT "id", "version", "holdLimitMinutes" FROM "Binder" WHERE "id" = ${binderId} FOR UPDATE
+  `;
+  const current = lockedRows[0];
+  if (!current) {
+    throw new BinderValidationError("NOT_FOUND", `Binder with ID ${binderId} not found.`, 404);
+  }
+  if (expectedVersion !== undefined && current.version !== expectedVersion) {
+    throw new BinderValidationError("VERSION_CONFLICT", "This batch record changed. Reload it and retry.", 409);
+  }
+
+  const updated = await tx.binder.update({
+    where: { id: binderId },
+    data: { holdLimitMinutes, version: { increment: 1 } },
+  });
+
+  const binderBarcode = await tx.barcodeAllocation.findUnique({
+    where: { entityType_entityId: { entityType: "BINDER", entityId: binderId } },
+    select: { barcode: true },
+  });
+  const binderDto = mapBinderRow(updated, new Map(binderBarcode ? [[binderId, binderBarcode.barcode]] : []));
+
+  await appendAuthAudit(tx, {
+    actorUserId: actor.userId,
+    actorFullName: actor.fullName,
+    action: "BINDER_HOLD_LIMIT_CHANGED",
+    entityType: "BINDER",
+    entityId: binderId,
+    field: "holdLimitMinutes",
+    oldValue: { holdLimitMinutes: current.holdLimitMinutes } as Prisma.InputJsonValue,
+    newValue: { holdLimitMinutes } as Prisma.InputJsonValue,
     reason: reason.trim(),
   });
 

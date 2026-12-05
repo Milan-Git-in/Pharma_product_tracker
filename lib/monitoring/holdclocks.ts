@@ -37,7 +37,7 @@ export async function computeAllHoldClocks(
         binderId: true,
         stageId: true,
         binder: {
-          select: { productName: true, lotNo: true, batchNo: true, departmentId: true },
+          select: { productName: true, lotNo: true, batchNo: true, departmentId: true, holdLimitMinutes: true },
         },
       },
       orderBy: { id: "asc" },
@@ -100,6 +100,7 @@ export async function computeAllHoldClocks(
         lotNo: tray.binder.lotNo,
         batchNo: tray.binder.batchNo,
         departmentId: tray.binder.departmentId,
+        holdLimitMinutes: tray.binder.holdLimitMinutes,
       });
     }
     const trayEvents = eventsByTray.get(tray.id) ?? [];
@@ -212,7 +213,7 @@ export async function findClockForTray(
         binderId: true,
         stageId: true,
         binder: {
-          select: { productName: true, lotNo: true, batchNo: true, departmentId: true },
+          select: { productName: true, lotNo: true, batchNo: true, departmentId: true, holdLimitMinutes: true },
         },
       },
     }),
@@ -253,6 +254,7 @@ export async function findClockForTray(
     lotNo: tray.binder.lotNo,
     batchNo: tray.binder.batchNo,
     departmentId: tray.binder.departmentId,
+    holdLimitMinutes: tray.binder.holdLimitMinutes,
   };
   const clocks = computeTrayClocks(
     tray,

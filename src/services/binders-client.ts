@@ -162,6 +162,19 @@ export const bindersClient = {
     return mutation("PATCH", `/api/trays/${encodeURIComponent(id)}`, { updates, reason });
   },
 
+  updateHoldLimit(
+    id: string,
+    holdLimitMinutes: number | null,
+    reason: string,
+    expectedVersion?: number,
+  ): Promise<ApiResponse<{ binder: Binder }>> {
+    return mutation("PATCH", `/api/binders/${encodeURIComponent(id)}`, {
+      holdLimitMinutes,
+      reason,
+      ...(expectedVersion !== undefined ? { expectedVersion } : {}),
+    });
+  },
+
   getEquipment(): Promise<ApiResponse<Equipment[]>> {
     return request<Equipment[]>("/api/equipment");
   },

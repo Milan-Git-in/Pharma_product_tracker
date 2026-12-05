@@ -23,6 +23,7 @@ const emptyForm: NewBinderData = {
   departmentId: "",
   locationId: "",
   remarks: "",
+  holdLimitMinutes: null,
 };
 
 const inputClass =
@@ -41,6 +42,7 @@ export default function CreateEditBinderPage() {
   const [createdBinder, setCreatedBinder] = useState<{ id: string; barcode?: string; createdAt: string; trayCount: number } | null>(null);
 
   const canCreate = !!currentUser && can(currentUser, "binder.create");
+  const canEdit = !!currentUser && can(currentUser, "binder.edit");
 
   useEffect(() => {
     let active = true;
@@ -241,6 +243,27 @@ export default function CreateEditBinderPage() {
                 <span className="block text-xs font-semibold uppercase text-on-surface-variant">Initial workflow phase</span>
                 <span className="mt-1 block font-medium text-on-surface">{startStage?.name || (loading ? "Loading..." : "No START phase configured")}</span>
               </div>
+              {canEdit && (
+                <label className={labelClass}>
+                  Hold-time limit override (minutes)
+                  <input
+                    type="number"
+                    className={inputClass}
+                    value={form.holdLimitMinutes ?? ""}
+                    onChange={(event) => {
+                      const raw = event.target.value;
+                      updateField("holdLimitMinutes", raw === "" ? null : Number(raw));
+                    }}
+                    min={1}
+                    max={525600}
+                    step={1}
+                    placeholder="Standard workflow rules"
+                  />
+                  <span className="mt-1 block normal-case tracking-normal text-on-surface-variant">
+                    Optional. Leave blank to use the standard hold-time rules; set a value to override the limit for this batch.
+                  </span>
+                </label>
+              )}
             </div>
           </section>
 
