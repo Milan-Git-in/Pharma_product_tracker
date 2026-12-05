@@ -1,7 +1,9 @@
 import { AppUserStatus, Prisma } from "@prisma/client";
 import { withTx } from "../db/tx";
+import { getSystemConfigValue } from "../config/workflow";
+import { SEED_SECURITY_POLICY } from "../../src/config/seed";
+import type { SecurityPolicy } from "../../src/domain/types";
 import {
-  IDLE_SESSION_MS,
   SESSION_TOUCH_INTERVAL_MS,
   hashSessionToken,
   sessionTouchIsDue,
@@ -36,8 +38,16 @@ export async function resolveAuthSession(token: string, now = new Date()): Promi
       return null;
     }
 
-    const idleCutoff = new Date(now.getTime() - IDLE_SESSION_MS);
-    const activeMemberships = session.user.groupMemberships.filter((membership) => membership.group.active);
+    const [policy, activeMemberships] = await Promise.all([
+      getSystemConfigValue<SecurityPolicy>(tx, "security_policy", SEED_SECURITY_POLICY),
+      Promise.resolve(session.user.groupMemberships.filter((membership) => membership.group.active)),
+    ]);
+    const idleMs = Math.min(Math.max(policy.idleLockMinutes, 1), 24 * 60) * 60 * 1000;
+    const idleCutoff = new Date(now.getTime() - idleMs);
+    const passwordExpired =
+      policy.expiryDays > 0 &&
+      session.user.passwordChangedAt !== null &&
+      now.getTime() - session.user.passwordChangedAt.getTime() > policy.expiryDays * 86_400_000;
     const invalid =
       session.expiresAt <= now ||
       session.lastSeenAt <= idleCutoff ||
@@ -63,8 +73,10 @@ export async function resolveAuthSession(token: string, now = new Date()): Promi
       });
     }
 
+    const dto = toAuthUserDto(session.user);
+    if (passwordExpired) dto.mustChangePassword = true;
     return {
-      user: toAuthUserDto(session.user),
+      user: dto,
       expiresAt: session.expiresAt,
     };
   });

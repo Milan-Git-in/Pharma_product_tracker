@@ -11,6 +11,7 @@ import {
   type AqlPendingBatch,
   type AqlStatus,
 } from "@/services/aql-client";
+import { fmtDateTime } from "@/services/format";
 
 export default function AqlInspectionPage() {
   const { currentUser } = useSession();
@@ -335,7 +336,7 @@ export default function AqlInspectionPage() {
                           </span>
                         )}
                         <span className="text-on-surface-variant">
-                          {new Date(check.signedAt).toLocaleString()} · {check.signedByName}
+                          {fmtDateTime(check.signedAt)} · {check.signedByName}
                         </span>
                       </div>
                       <span className="text-xs text-on-surface-variant">

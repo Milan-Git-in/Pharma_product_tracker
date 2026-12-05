@@ -5,9 +5,10 @@ import AppLayout from "@/components/layout/AppLayout";
 import { useSession } from "@/services/session";
 import { can } from "@/services/permission";
 import { mastersClient } from "@/services/masters-client";
-import { reportsClient, type ReportFilters, type ReportType } from "@/services/reports-client";
+import { reportsClient, type ReportFilters, type ReportPerson, type ReportType } from "@/services/reports-client";
+import { exportReportToPdf } from "@/services/export";
 import { fmtDateTimeFull } from "@/services/format";
-import type { Department, Location } from "@/domain/types";
+import type { Department, Location, Rack } from "@/domain/types";
 
 type ReportCard = {
   type: ReportType;
@@ -89,6 +90,8 @@ export default function ReportsHubPage() {
   const { currentUser } = useSession();
   const [departments, setDepartments] = useState<Department[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
+  const [racks, setRacks] = useState<Rack[]>([]);
+  const [persons, setPersons] = useState<ReportPerson[]>([]);
   const [filters, setFilters] = useState<ReportFilters>({
     from: daysAgoISO(7),
     to: todayISO(),
@@ -96,6 +99,7 @@ export default function ReportsHubPage() {
   const [binderId, setBinderId] = useState("");
   const [selected, setSelected] = useState<ReportCard | null>(null);
   const [report, setReport] = useState<Record<string, unknown> | null>(null);
+  const [section, setSection] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [generatedAt, setGeneratedAt] = useState<string | null>(null);
@@ -106,6 +110,11 @@ export default function ReportsHubPage() {
       if (cancelled || !res.ok || !res.data) return;
       setDepartments(res.data.departments ?? []);
       setLocations((res.data.locations ?? []) as Location[]);
+      setRacks((res.data.racks ?? []) as Rack[]);
+    });
+    reportsClient.getPersons().then((res) => {
+      if (cancelled || !res.ok || !res.data) return;
+      setPersons(res.data.persons ?? []);
     });
     return () => {
       cancelled = true;
@@ -121,6 +130,7 @@ export default function ReportsHubPage() {
     async (card: ReportCard, fmt?: "SCREEN" | "CSV" | "PDF") => {
       if (!currentUser || loading) return;
       setSelected(card);
+      setSection("");
       setLoading(true);
       setError("");
       setReport(null);
@@ -142,39 +152,82 @@ export default function ReportsHubPage() {
     [binderId, currentUser, filters, loading],
   );
 
-  const exportCsv = useCallback(async () => {
-    if (!selected || !report) return;
+  /** Tabular sections present in the current report payload, in display order. */
+  const sections = useMemo(() => {
+    if (!report) return [] as { key: string; label: string; rows: Record<string, unknown>[] }[];
     const data = report as Record<string, unknown>;
-    const rows = Array.isArray(data.rows) ? (data.rows as Record<string, unknown>[]) : [];
-    const csv = rowsToCsv(rows);
-    if (!csv) {
-      setError("This report has no tabular rows to export.");
-      return;
-    }
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${selected.type}-${todayISO()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    void reportsClient.logPrint(selected.type, "CSV", filters, (report.checksum as string) ?? undefined);
-  }, [filters, report, selected]);
-
-  const previewRows = useMemo(() => {
-    if (!report) return [] as Record<string, unknown>[];
-    const data = report as Record<string, unknown>;
-    if (Array.isArray(data.rows)) return data.rows as Record<string, unknown>[];
-    if (Array.isArray(data.events)) return data.events as Record<string, unknown>[];
-    if (Array.isArray(data.trays)) return data.trays as Record<string, unknown>[];
-    return [];
+    const defs: { key: string; label: string }[] = [
+      { key: "clocks", label: "Hold-Time Clocks" },
+      { key: "rows", label: "Rows" },
+      { key: "events", label: "Movement Events" },
+      { key: "trays", label: "Trays" },
+      { key: "signatures", label: "Signatures" },
+    ];
+    return defs
+      .filter((d) => Array.isArray(data[d.key]) && (data[d.key] as unknown[]).length > 0)
+      .map((d) => ({
+        ...d,
+        rows: data[d.key] as Record<string, unknown>[],
+      }));
   }, [report]);
+
+  const activeSection = sections.find((s) => s.key === section) ?? sections[0] ?? null;
+
+  const previewRows = activeSection?.rows ?? [];
 
   const previewColumns = useMemo(() => {
     const cols = new Set<string>();
     previewRows.slice(0, 50).forEach((row) => Object.keys(row).forEach((k) => cols.add(k)));
     return Array.from(cols).slice(0, 8);
   }, [previewRows]);
+
+  const exportCsv = useCallback(async () => {
+    if (!selected || !report || !activeSection) return;
+    const csv = rowsToCsv(activeSection.rows);
+    if (!csv) {
+      setError("This section has no tabular rows to export.");
+      return;
+    }
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${selected.type}-${activeSection.key}-${todayISO()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    void reportsClient.logPrint(selected.type, "CSV", filters, (report.checksum as string) ?? undefined);
+  }, [activeSection, filters, report, selected]);
+
+  const exportPdf = useCallback(async () => {
+    if (!selected || !report || !activeSection || !currentUser) return;
+    const columns = previewColumns.length > 0
+      ? previewColumns
+      : Array.from(new Set(activeSection.rows.flatMap((r) => Object.keys(r)))).slice(0, 12);
+    await exportReportToPdf({
+      title: selected.title,
+      code: selected.code,
+      columns,
+      rows: activeSection.rows,
+      filters: {
+        from: filters.from,
+        to: filters.to,
+        departmentId: filters.departmentId,
+        userId: filters.userId,
+        locationId: filters.locationId,
+        rackId: filters.rackId,
+        binderId: filters.binderId,
+        section: activeSection.label,
+      },
+      checksum: report.checksum as string | undefined,
+      generatedAt: generatedAt ?? undefined,
+      printedBy: {
+        userId: currentUser.userId,
+        fullName: currentUser.fullName,
+      },
+      filename: `${selected.type}-${activeSection.key}-${todayISO()}.pdf`,
+    });
+    void reportsClient.logPrint(selected.type, "PDF", filters, (report.checksum as string) ?? undefined);
+  }, [activeSection, currentUser, filters, generatedAt, previewColumns, report, selected]);
 
   const totals = report
     ? ((report as Record<string, unknown>).totals as Record<string, unknown> | null | undefined)
@@ -284,6 +337,40 @@ export default function ReportsHubPage() {
 <span className="material-symbols-outlined text-outline text-[18px] absolute right-2.5 top-2.5 pointer-events-none">expand_more</span>
 </div>
 </div>
+{/*  Person (operator)  */}
+<div className="space-y-space-xs">
+<label className="font-caption text-caption text-on-surface-variant font-bold uppercase tracking-wider block">Person / Operator</label>
+<div className="relative">
+<select
+  className="w-full min-h-[38px] px-space-sm pr-8 rounded bg-surface-container-lowest border border-outline-variant font-body-sm text-body-sm text-on-surface appearance-none focus:outline-none focus:ring-1 focus:ring-primary-container cursor-pointer"
+  onChange={(e) => setFilters((f) => ({ ...f, userId: e.target.value || undefined }))}
+  value={filters.userId ?? ""}
+>
+<option value="">All Personnel</option>
+{persons.map((p) => (
+<option key={p.userId} value={p.userId}>{p.fullName} ({p.userId})</option>
+))}
+</select>
+<span className="material-symbols-outlined text-outline text-[18px] absolute right-2.5 top-2.5 pointer-events-none">expand_more</span>
+</div>
+</div>
+{/*  Rack  */}
+<div className="space-y-space-xs">
+<label className="font-caption text-caption text-on-surface-variant font-bold uppercase tracking-wider block">Rack</label>
+<div className="relative">
+<select
+  className="w-full min-h-[38px] px-space-sm pr-8 rounded bg-surface-container-lowest border border-outline-variant font-body-sm text-body-sm text-on-surface appearance-none focus:outline-none focus:ring-1 focus:ring-primary-container cursor-pointer"
+  onChange={(e) => setFilters((f) => ({ ...f, rackId: e.target.value || undefined }))}
+  value={filters.rackId ?? ""}
+>
+<option value="">All Racks</option>
+{racks.filter((r) => r.active).map((r) => (
+<option key={r.id} value={r.id}>{r.code}</option>
+))}
+</select>
+<span className="material-symbols-outlined text-outline text-[18px] absolute right-2.5 top-2.5 pointer-events-none">expand_more</span>
+</div>
+</div>
 {/*  Binder ID (batch report)  */}
 <div className="space-y-space-xs">
 <label className="font-caption text-caption text-on-surface-variant font-bold uppercase tracking-wider block">Binder ID (Batch Report)</label>
@@ -384,20 +471,16 @@ export default function ReportsHubPage() {
   type="button"
 >
 <span className="material-symbols-outlined text-[18px]">table_view</span>
-<span>Export CSV</span>
+<span>Export Data (CSV)</span>
 </button>
 <button
   className="min-h-[44px] px-3 rounded bg-surface-container-lowest border border-outline-variant hover:bg-surface-container text-on-surface font-body-sm text-body-sm font-medium transition-colors flex items-center gap-1.5 shadow-xs disabled:opacity-50"
-  disabled={!report}
-  onClick={() => {
-    if (selected && report) {
-      void reportsClient.logPrint(selected.type, "PDF", filters, report.checksum as string | undefined);
-    }
-  }}
+  disabled={!report || !activeSection || activeSection.rows.length === 0}
+  onClick={() => void exportPdf()}
   type="button"
 >
 <span className="material-symbols-outlined text-[18px]">picture_as_pdf</span>
-<span>Log PDF Export</span>
+<span>Export PDF</span>
 </button>
 </div>
 </div>
@@ -423,6 +506,25 @@ export default function ReportsHubPage() {
 <div className="px-space-md py-space-sm bg-error-container/40 text-on-error-container font-body-sm text-body-sm flex items-center gap-2">
 <span className="material-symbols-outlined text-[18px]">error</span>
 <span>{error}</span>
+</div>
+)}
+{/*  Section Tabs  */}
+{sections.length > 1 && (
+<div className="px-space-md py-space-xs bg-surface-container-low border-b border-outline-variant flex flex-wrap gap-space-xs">
+{sections.map((s) => (
+<button
+  className={`min-h-[32px] px-3 rounded font-label-sm text-label-sm font-semibold transition-colors ${
+    activeSection?.key === s.key
+      ? "bg-primary-container text-on-primary"
+      : "bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container"
+  }`}
+  key={s.key}
+  onClick={() => setSection(s.key)}
+  type="button"
+>
+{ s.label } <span className="opacity-70">({s.rows.length})</span>
+</button>
+))}
 </div>
 )}
 {/*  Preview Table  */}

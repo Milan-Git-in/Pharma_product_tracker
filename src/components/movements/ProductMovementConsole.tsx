@@ -12,6 +12,8 @@ import { useSession } from "@/services/session";
 import Modal from "@/components/ui/Modal";
 import { bindersClient } from "@/services/binders-client";
 import { mastersClient } from "@/services/masters-client";
+import { fmtDateTime } from "@/services/format";
+import RecordAuditDrawer from "@/components/audit/RecordAuditDrawer";
 
 interface ProductTrace {
   binder: Binder;
@@ -59,8 +61,7 @@ function formatElapsed(milliseconds: number): string {
 }
 
 function formatTimestamp(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  return fmtDateTime(value);
 }
 
 export default function ProductMovementConsole() {
@@ -71,6 +72,7 @@ export default function ProductMovementConsole() {
   const crateScannerControlsRef = useRef<IScannerControls | null>(null);
   const [barcode, setBarcode] = useState("");
   const [trace, setTrace] = useState<ProductTrace | null>(null);
+  const [auditOpen, setAuditOpen] = useState(false);
   const [storageScanResult, setStorageScanResult] = useState<StorageScanResult | null>(null);
   const [scannedCrate, setScannedCrate] = useState<StorageCrate | null>(null);
   const [crateEditor, setCrateEditor] = useState<StorageCrate | null>(null);
@@ -195,6 +197,7 @@ export default function ProductMovementConsole() {
     !!currentUser && currentRole === "ADMIN" && can(currentUser, "barcode.manage");
   const canEditTrayDetails =
     !!currentUser && (can(currentUser, "binder.edit") || can(currentUser, "barcode.manage"));
+  const canViewAudit = !!currentUser && can(currentUser, "audit.view");
 
   const lastStageEntry = trace?.events
     .filter((event) => event.trayId === selectedTrayId && event.type === "STAGE_ENTER" && event.stageId === selectedTray?.stageId)
@@ -974,11 +977,23 @@ export default function ProductMovementConsole() {
                     </Link>
                   )}
                 </div>
-                <span className="rounded-full bg-primary-container/20 px-3 py-1 text-sm font-semibold text-primary">
-                  {selectedTray
-                    ? currentStage?.name || selectedTray.stageId
-                    : trace.binder.stageSummary || currentStage?.name || trace.binder.stageId}
-                </span>
+                <div className="flex flex-col items-end gap-2">
+                  <span className="rounded-full bg-primary-container/20 px-3 py-1 text-sm font-semibold text-primary">
+                    {selectedTray
+                      ? currentStage?.name || selectedTray.stageId
+                      : trace.binder.stageSummary || currentStage?.name || trace.binder.stageId}
+                  </span>
+                  {canViewAudit && (
+                    <button
+                      type="button"
+                      onClick={() => setAuditOpen(true)}
+                      className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-outline-variant px-3 text-xs font-semibold text-on-surface hover:bg-surface-container"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">history</span>
+                      Audit trail
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-3">
                 <div className="rounded-md bg-surface-container-lowest p-3">
@@ -1535,6 +1550,15 @@ export default function ProductMovementConsole() {
             </div>
           </form>
         </Modal>
+      )}
+      {trace && canViewAudit && (
+        <RecordAuditDrawer
+          isOpen={auditOpen}
+          onClose={() => setAuditOpen(false)}
+          entityId={trace.binder.id}
+          entityType="BINDER"
+          entityTitle={`${trace.binder.productName} · ${trace.binder.lotNo} · ${trace.binder.batchNo}`}
+        />
       )}
     </section>
   );

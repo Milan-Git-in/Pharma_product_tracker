@@ -10,6 +10,7 @@ import { bindersClient } from "@/services/binders-client";
 import { monitoringClient } from "@/services/monitoring-client";
 import type { Binder } from "@/domain/types";
 import type { SecurityPolicy } from "@/domain/types";
+import { fmtDateTime } from "@/services/format";
 
 const FALLBACK_POLICY: SecurityPolicy = {
   minLength: 8,
@@ -185,7 +186,7 @@ export default function SessionLockPage() {
 <span className="font-semibold text-on-surface">{binder.stageSummary || binder.stageId}</span>
 </td>
 <td className="py-3.5 px-4 font-label-sm text-label-sm font-mono text-on-surface-variant">
-{new Date(binder.updatedAt || binder.createdAt).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })}
+{fmtDateTime(binder.updatedAt || binder.createdAt)}
 </td>
 </tr>
 ))}

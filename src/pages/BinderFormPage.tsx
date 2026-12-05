@@ -10,6 +10,7 @@ import { MAX_TRAYS_PER_BATCH } from "@/domain/barcode";
 import { Department, Location, NewBinderData, WorkflowStage } from "@/domain/types";
 import { can } from "@/services/permission";
 import { useSession } from "@/services/session";
+import { fmtDateTime } from "@/services/format";
 
 const emptyForm: NewBinderData = {
   productName: "",
@@ -151,7 +152,7 @@ export default function CreateEditBinderPage() {
           <div role="status" className="rounded-lg border border-secondary/30 bg-secondary-container/30 p-4">
             <p className="font-semibold text-on-surface">Batch created successfully</p>
             <p className="mt-1 text-sm text-on-surface-variant">
-              Created {new Date(createdBinder.createdAt).toLocaleString()}
+              Created {fmtDateTime(createdBinder.createdAt)}
               {createdBinder.barcode ? ` · Batch label ${createdBinder.barcode}` : ""}
               {` · capacity for ${createdBinder.trayCount} trays; labels can be issued in batches`}
             </p>

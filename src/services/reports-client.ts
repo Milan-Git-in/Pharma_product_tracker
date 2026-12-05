@@ -14,7 +14,14 @@ export type ReportFilters = {
   departmentId?: string;
   userId?: string;
   locationId?: string;
+  rackId?: string;
   binderId?: string;
+};
+
+export type ReportPerson = {
+  userId: string;
+  fullName: string;
+  departmentId: string;
 };
 
 export type ReportEnvelope<T> = T & { checksum?: string };
@@ -44,6 +51,15 @@ export const reportsClient = {
       `/api/reports/${encodeURIComponent(type)}${qs}`,
       undefined,
       "REPORT_FAILED",
+    );
+  },
+
+  /** Personnel options for the report "person" filter (URS URPT). */
+  getPersons(): Promise<ApiResponse<{ persons: ReportPerson[] }>> {
+    return apiRequest<{ persons: ReportPerson[] }>(
+      "/api/reports/persons",
+      undefined,
+      "REPORT_PERSONS_FAILED",
     );
   },
 

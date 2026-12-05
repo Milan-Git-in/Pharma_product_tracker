@@ -12,10 +12,12 @@ import { MAX_TRAYS_PER_BATCH } from "@/domain/barcode";
 import { downloadTrayLabelsA4Pdf } from "@/services/labelPrint";
 import { createIdempotencyKey } from "@/services/auth-client";
 import { useSession } from "@/services/session";
+import RecordAuditDrawer from "@/components/audit/RecordAuditDrawer";
 import { can } from "@/services/permission";
 import { aqlClient, type AqlCheck, type AqlStatus } from "@/services/aql-client";
 import { getProductIdentityKey } from "@/domain/storage";
 import Modal from "@/components/ui/Modal";
+import { fmtDateTime } from "@/services/format";
 
 interface BinderTrace {
   binder: Binder;
@@ -125,9 +127,11 @@ export default function BinderDetailPage() {
     crateId: string;
     reason: string;
   }>>({});
+  const [auditOpen, setAuditOpen] = useState(false);
   const canIssueTrays = can(currentUser, "binder.create") || can(currentUser, "barcode.manage");
   const canEditTray = can(currentUser, "binder.edit") || can(currentUser, "barcode.manage");
   const canReissueTrayLabels = can(currentUser, "barcode.manage");
+  const canViewAudit = can(currentUser, "audit.view");
   const isQa = Boolean(currentUser?.roles?.includes("QA"));
   const isAdmin = Boolean(currentUser?.roles?.includes("ADMIN"));
   const binderById = useMemo(
@@ -529,6 +533,15 @@ export default function BinderDetailPage() {
               ))}
             </select>
           </label>
+          {canViewAudit && trace && (
+            <button
+              type="button"
+              onClick={() => setAuditOpen(true)}
+              className="min-h-11 rounded-lg border border-outline-variant px-4 py-2 text-sm font-semibold text-on-surface hover:bg-surface-container"
+            >
+              Audit Trail
+            </button>
+          )}
         </header>
 
         {feedback && (
@@ -576,7 +589,7 @@ export default function BinderDetailPage() {
                   {trace.binder.stageSummary || currentStage?.name || trace.binder.stageId}
                 </p>
                 <p className="text-sm text-on-surface-variant">
-                  Created {new Date(trace.binder.createdAt).toLocaleString()}
+                  Created {fmtDateTime(trace.binder.createdAt)}
                 </p>
               </div>
             </section>
@@ -755,7 +768,7 @@ export default function BinderDetailPage() {
                                   <li key={event.id} className="border-l-2 border-primary/30 pl-2 text-xs">
                                     <div className="flex flex-wrap justify-between gap-1">
                                       <strong>{event.type} · {trace.stages.find((item) => item.id === event.stageId)?.name || event.stageId}</strong>
-                                      <time>{new Date(event.at).toLocaleString()}</time>
+                                      <time>{fmtDateTime(event.at)}</time>
                                     </div>
                                     <p className="mt-1 text-on-surface-variant">
                                       {actorNames.get(event.by) || event.by}
@@ -891,7 +904,7 @@ export default function BinderDetailPage() {
                                 </span>
                               )}
                               <span className="text-on-surface-variant">
-                                {new Date(check.signedAt).toLocaleString()} · {check.signedByName}
+                                {fmtDateTime(check.signedAt)} · {check.signedByName}
                               </span>
                             </div>
                             <p className="mt-1 text-xs text-on-surface-variant">
@@ -901,7 +914,7 @@ export default function BinderDetailPage() {
                             </p>
                             {check.undoneAt && (
                               <p className="mt-0.5 text-xs text-on-surface-variant">
-                                Undone {new Date(check.undoneAt).toLocaleString()} by {check.undoneByName}
+                                Undone {fmtDateTime(check.undoneAt)} by {check.undoneByName}
                               </p>
                             )}
                           </div>
@@ -941,7 +954,7 @@ export default function BinderDetailPage() {
                 <ol className="mt-4 divide-y divide-outline-variant">
                   {trace.events.filter((event) => !event.trayId).map((event) => (
                     <li key={event.id} className="grid gap-1 py-3 text-sm sm:grid-cols-[12rem_1fr_1fr]">
-                      <time className="text-on-surface-variant">{new Date(event.at).toLocaleString()}</time>
+                      <time className="text-on-surface-variant">{fmtDateTime(event.at)}</time>
                       <span className="font-medium text-on-surface">{event.type}</span>
                       <span className="text-on-surface-variant">
                         By {actorNames.get(event.by) || event.by}
@@ -1180,6 +1193,16 @@ export default function BinderDetailPage() {
           </div>
         </div>
       </Modal>
+
+      {canViewAudit && trace && (
+        <RecordAuditDrawer
+          isOpen={auditOpen}
+          onClose={() => setAuditOpen(false)}
+          entityId={trace.binder.id}
+          entityType="BINDER"
+          entityTitle={`${trace.binder.productName} · ${trace.binder.lotNo} · ${trace.binder.batchNo}`}
+        />
+      )}
     </AppLayout>
   );
 }

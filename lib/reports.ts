@@ -15,6 +15,7 @@ export type ReportFilters = {
   departmentId?: string;
   userId?: string;
   locationId?: string;
+  rackId?: string;
 };
 
 function parseDateBound(value: string | undefined, endOfDay = false): Date | undefined {
@@ -51,6 +52,7 @@ export async function getColdRoomInventoryReport(db: DbClient, actor: AuthUserDt
   const trays = await db.productTray.findMany({
     where: {
       ...where,
+      ...(filters.rackId ? { rackId: filters.rackId } : {}),
       OR: [{ rackId: { not: null } }, { locationId: { not: null } }],
     },
     select: {
@@ -126,6 +128,7 @@ export async function getMovementHoldTimeReport(db: DbClient, actor: AuthUserDto
   const eventWhere: Prisma.MovementEventWhereInput = {
     ...(range.gte || range.lte ? { at: range } : {}),
     ...(filters.userId ? { actorUserId: filters.userId } : {}),
+    ...(filters.rackId ? { rackId: filters.rackId } : {}),
     ...(filters.departmentId || (actor.roles.includes("HOD") && !actor.roles.includes("ADMIN"))
       ? { binder: { departmentId: filters.departmentId ?? actor.departmentId } }
       : {}),

@@ -7,6 +7,7 @@ import { authClient } from "@/services/auth-client";
 import { systemClient } from "@/services/system-client";
 import { useSession } from "@/services/session";
 import type { SecurityPolicy } from "@/domain/types";
+import { fmtDate } from "@/services/format";
 
 const DEFAULT_POLICY: SecurityPolicy = {
   minLength: 8,
@@ -221,9 +222,9 @@ export default function ChangePasswordPage() {
                 </div>
                 <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
                   {mustChange ? (
-                    <>This account requires a password change{expiry ? <> — the current credential reached its {policy.expiryDays}-day cycle on <span className="font-label-sm text-on-surface font-mono">{expiry.expiresAt.toISOString().slice(0, 10)}</span></> : " before first use"}.</>
+                    <>This account requires a password change{expiry ? <> — the current credential reached its {policy.expiryDays}-day cycle on <span className="font-label-sm text-on-surface font-mono">{fmtDate(expiry.expiresAt)}</span></> : " before first use"}.</>
                   ) : expiry ? (
-                    <>The current password expires on <span className="font-label-sm text-on-surface font-mono">{expiry.expiresAt.toISOString().slice(0, 10)}</span> ({expiry.daysLeft} day{expiry.daysLeft === 1 ? "" : "s"} remaining) under the {policy.expiryDays}-day rotation policy.</>
+                    <>The current password expires on <span className="font-label-sm text-on-surface font-mono">{fmtDate(expiry.expiresAt)}</span> ({expiry.daysLeft} day{expiry.daysLeft === 1 ? "" : "s"} remaining) under the {policy.expiryDays}-day rotation policy.</>
                   ) : (
                     <>Passwords rotate every {policy.expiryDays} days under the current security policy.</>
                   )}

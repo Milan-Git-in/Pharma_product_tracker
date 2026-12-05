@@ -7,6 +7,7 @@ import { configClient } from "@/services/config-client";
 import { mastersClient } from "@/services/masters-client";
 import { Binder, BinderTraceData, Department, Equipment, HoldRule, Location, MovementEvent, ProductTray, WorkflowStage } from "@/domain/types";
 import { summarizeColdRoomTime, summarizeInspectedVials } from "@/domain/batch-report";
+import { fmtDateTime } from "@/services/format";
 
 interface StageRun {
   key: string;
@@ -86,7 +87,7 @@ function buildStageRuns(
 function formatTimestamp(value?: string): string {
   if (!value) return "In progress";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  return fmtDateTime(value);
 }
 
 function formatElapsed(milliseconds?: number): string {
@@ -383,7 +384,7 @@ export default function BatchReportPrintPage() {
                 </p>
               </div>
               <div className="text-right text-xs text-on-surface-variant">
-                <div>Generated: {new Date(clock).toLocaleString()}</div>
+                <div>Generated: {fmtDateTime(clock)}</div>
                 <div>Batch record: {trace.binder.id}</div>
                 <div>Compliance summary: <strong>{overallStatus}</strong></div>
               </div>

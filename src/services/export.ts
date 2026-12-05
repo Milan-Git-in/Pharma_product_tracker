@@ -258,3 +258,130 @@ export async function exportAuditToPdf(
     filename || `Audit_Trail_Dossier_${new Date().toISOString().slice(0, 10)}.pdf`
   );
 }
+
+export type ReportPdfOptions = {
+  title: string;
+  code?: string;
+  columns: string[];
+  rows: Record<string, unknown>[];
+  filters?: Record<string, unknown>;
+  checksum?: string;
+  generatedAt?: string;
+  printedBy: { fullName: string; userId: string } | null;
+  filename?: string;
+};
+
+/**
+ * Export a generated report as an official PDF (SPEC R9 footer on every page).
+ * URPT-3/URPT-4: human-readable, non-editable copy of the on-screen data.
+ */
+export async function exportReportToPdf(options: ReportPdfOptions): Promise<void> {
+  const {
+    title,
+    code,
+    columns,
+    rows,
+    filters = {},
+    checksum,
+    generatedAt,
+    printedBy,
+    filename,
+  } = options;
+
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+
+  const printTimestamp = fmtDateTime(TimeService.now());
+  const operatorName = printedBy ? `${printedBy.fullName} (${printedBy.userId})` : "Authorized User";
+  const primaryColor: [number, number, number] = [15, 95, 122];
+  const slateDark: [number, number, number] = [25, 28, 30];
+  const slateMuted: [number, number, number] = [100, 116, 139];
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(14);
+  doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+  doc.text("Company Pharmaceutical Limited — Biopharma Division", 14, 15);
+
+  doc.setFontSize(11);
+  doc.setTextColor(slateDark[0], slateDark[1], slateDark[2]);
+  doc.text(`Electronic Product Tracking System — ${title}${code ? ` (${code})` : ""}`, 14, 21);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(slateMuted[0], slateMuted[1], slateMuted[2]);
+  doc.text("Generated Report · 21 CFR Part 11", 14, 26);
+
+  const filterSummary = Object.entries(filters)
+    .filter(([, v]) => v !== undefined && v !== null && v !== "")
+    .map(([k, v]) => `${k}: ${String(v)}`)
+    .join("  |  ");
+
+  doc.setDrawColor(191, 200, 205);
+  doc.setFillColor(242, 244, 246);
+  doc.roundedRect(14, 29, 269, 14, 1.5, 1.5, "FD");
+  doc.setFontSize(7.5);
+  doc.setTextColor(slateDark[0], slateDark[1], slateDark[2]);
+  doc.setFont("helvetica", "bold");
+  doc.text("Applied Filter Criteria:", 17, 34);
+  doc.setFont("helvetica", "normal");
+  doc.text(filterSummary || "None — unfiltered dataset", 48, 34);
+  doc.setFont("helvetica", "bold");
+  doc.text(`Dataset Records: ${rows.length} Rows`, 17, 39);
+  doc.setFont("helvetica", "normal");
+  if (checksum) {
+    doc.text(`Dataset Integrity Checksum: ${checksum.slice(0, 16).toUpperCase()} (SHA-256)`, 80, 39);
+  }
+  doc.text(`Generated at: ${fmtDateTime(generatedAt ?? TimeService.now())} (UTC)`, 210, 39);
+
+  const cellText = (value: unknown): string => {
+    if (value === null || value === undefined) return "—";
+    if (typeof value === "object") return JSON.stringify(value);
+    return String(value);
+  };
+
+  autoTable(doc, {
+    head: [columns],
+    body: rows.map((row) => columns.map((col) => cellText(row[col]))),
+    startY: 46,
+    theme: "plain",
+    styles: {
+      fontSize: 7,
+      cellPadding: 2,
+      font: "helvetica",
+      textColor: [25, 28, 30],
+      lineColor: [224, 227, 229],
+      lineWidth: 0.2,
+      valign: "middle",
+      overflow: "linebreak",
+    },
+    headStyles: {
+      fillColor: primaryColor,
+      textColor: [255, 255, 255],
+      fontStyle: "bold",
+      fontSize: 7.5,
+    },
+    margin: { left: 14, right: 14, bottom: 15 },
+  });
+
+  const totalPages = (doc as unknown as { getNumberOfPages: () => number }).getNumberOfPages();
+  for (let i = 1; i <= totalPages; i++) {
+    doc.setPage(i);
+    if (i > 1) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7);
+      doc.setTextColor(slateMuted[0], slateMuted[1], slateMuted[2]);
+      doc.text(`Company Pharmaceutical Limited · ${title}`, 14, 10);
+      if (checksum) doc.text(`Checksum: ${checksum.slice(0, 16).toUpperCase()}`, 250, 10);
+      doc.setDrawColor(220, 220, 220);
+      doc.line(14, 12, 283, 12);
+    }
+    doc.setDrawColor(220, 220, 220);
+    doc.line(14, 200, 283, 200);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(slateMuted[0], slateMuted[1], slateMuted[2]);
+    doc.text(`Printed by ${operatorName} on ${printTimestamp} — Page ${i} of ${totalPages}`, 14, 204);
+  }
+
+  const safeTitle = title.replace(/[^A-Za-z0-9_-]+/g, "_");
+  doc.save(filename ?? `${safeTitle}_${new Date().toISOString().slice(0, 10)}.pdf`);
+}

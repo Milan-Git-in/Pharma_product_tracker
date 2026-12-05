@@ -82,8 +82,10 @@ export const auditClient = {
     return request<AuditEntry[]>(`/api/admin/audit${qs ? `?${qs}` : ""}`);
   },
 
-  getAuditRecord(entityId: string): Promise<ApiResponse<AuditEntry[]>> {
-    return request<AuditEntry[]>(`/api/admin/audit?entityId=${encodeURIComponent(entityId)}`);
+  getAuditRecord(entityId: string, entityType?: string): Promise<ApiResponse<AuditEntry[]>> {
+    const params = new URLSearchParams({ entityId });
+    if (entityType) params.set("entityType", entityType);
+    return request<AuditEntry[]>(`/api/admin/audit?${params.toString()}`);
   },
 
   verifyAuditChain(): Promise<ApiResponse<AuditVerifyResult>> {

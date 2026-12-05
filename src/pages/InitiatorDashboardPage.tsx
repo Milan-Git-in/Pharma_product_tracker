@@ -8,7 +8,7 @@ import { Binder, WorkflowStage } from "@/domain/types";
 import { bindersClient } from "@/services/binders-client";
 import { configClient } from "@/services/config-client";
 import { reportsClient } from "@/services/reports-client";
-import { fmtDateTimeFull } from "@/services/format";
+import { fmtDateTime, fmtDateTimeFull } from "@/services/format";
 import { Storage } from "@/services/storage";
 
 type ClockRow = {
@@ -267,7 +267,7 @@ export default function InitiatorDashboardPage() {
                   <Link href={reportHref} className="text-primary hover:underline">{binder.batchNo}</Link>
                 </td>
                 <td className="px-4 py-3 text-on-surface-variant">{binder.stageSummary || stageMap.get(binder.stageId) || binder.stageId}</td>
-                <td className="px-4 py-3 text-xs text-on-surface-variant">{new Date(binder.updatedAt || binder.createdAt).toLocaleString()}</td>
+                <td className="px-4 py-3 text-xs text-on-surface-variant">{fmtDateTime(binder.updatedAt || binder.createdAt)}</td>
               </tr>
             );
           })}

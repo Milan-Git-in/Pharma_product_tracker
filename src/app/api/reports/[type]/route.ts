@@ -24,6 +24,7 @@ function filtersFrom(request: NextRequest): ReportFilters {
     departmentId: url.searchParams.get("departmentId") ?? undefined,
     userId: url.searchParams.get("userId") ?? undefined,
     locationId: url.searchParams.get("locationId") ?? undefined,
+    rackId: url.searchParams.get("rackId") ?? undefined,
   };
 }
 

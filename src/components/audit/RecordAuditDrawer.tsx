@@ -32,7 +32,7 @@ export const RecordAuditDrawer: React.FC<RecordAuditDrawerProps> = ({
   const loadRecordAudit = async () => {
     setLoading(true);
     try {
-      const res = await auditClient.getAuditRecord(entityId);
+      const res = await auditClient.getAuditRecord(entityId, entityType === "RECORD" ? undefined : entityType);
       if (res.ok && res.data) {
         setEntries(res.data);
       }

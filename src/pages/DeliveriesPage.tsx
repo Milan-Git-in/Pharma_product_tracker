@@ -5,12 +5,15 @@ import AppLayout from "@/components/layout/AppLayout";
 import { useSession } from "@/services/session";
 import { deliveriesClient, type Delivery, type DeliveryStatus } from "@/services/deliveries-client";
 import { fmtDateTimeFull } from "@/services/format";
+import { can } from "@/services/permission";
+import RecordAuditDrawer from "@/components/audit/RecordAuditDrawer";
 
 const CAN_MANAGE = (roles?: readonly string[]) => !!roles?.includes("INITIATOR");
 
 export default function DeliveriesPage() {
   const { currentUser } = useSession();
   const canManage = CAN_MANAGE(currentUser?.roles);
+  const canViewAudit = can(currentUser, "audit.view");
 
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [statusFilter, setStatusFilter] = useState<"" | DeliveryStatus>("");
@@ -34,6 +37,7 @@ export default function DeliveriesPage() {
   const [editReason, setEditReason] = useState("");
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState("");
+  const [auditOpen, setAuditOpen] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -336,6 +340,17 @@ export default function DeliveriesPage() {
             Created {fmtDateTimeFull(new Date(selected.createdAt))} by {selected.createdByName} • v{selected.version}
           </p>
 </div>
+{canViewAudit && (
+<button
+  className="min-h-[44px] px-3 rounded-lg border border-outline-variant text-primary font-label-sm text-label-sm font-semibold hover:bg-surface-container flex items-center gap-1"
+  onClick={() => setAuditOpen(true)}
+  title="View audit trail for this delivery"
+  type="button"
+>
+<span className="material-symbols-outlined text-[18px]">history</span>
+<span>Audit</span>
+</button>
+)}
 <button className="min-h-[44px] min-w-[44px] rounded-lg text-outline hover:text-on-surface flex items-center justify-center" onClick={() => setSelected(null)} type="button">
 <span className="material-symbols-outlined text-[20px]">close</span>
 </button>
@@ -405,6 +420,15 @@ Only initiators can change delivery codes or status.
 </div>
 )}
       </div>
+      {selected && canViewAudit && (
+        <RecordAuditDrawer
+          isOpen={auditOpen}
+          onClose={() => setAuditOpen(false)}
+          entityId={selected.id}
+          entityType="DELIVERY"
+          entityTitle={`Delivery ${selected.code}`}
+        />
+      )}
     </AppLayout>
   );
 }
