@@ -529,7 +529,7 @@ export default function BarcodeDesignerLabelPrintPage() {
   };
 
   return (
-    <AppLayout screenCode="S21">
+    <AppLayout>
       <div className="flex flex-col w-full gap-space-lg pb-space-xl text-left">
         {/* Header Section */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-space-md pt-space-md">
@@ -543,7 +543,7 @@ export default function BarcodeDesignerLabelPrintPage() {
               </span>
             </div>
             <h1 className="font-headline-lg text-2xl font-bold text-on-surface tracking-tight">
-              S21 Barcode Designer &amp; Label Print
+              Barcode Designer &amp; Label Print
             </h1>
             <p className="font-body-md text-sm text-on-surface-variant max-w-2xl">
               Configure barcode formats, print validated labels, and create the rooms, racks, rows, and pallets used by storage tracking.

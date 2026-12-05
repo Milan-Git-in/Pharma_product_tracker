@@ -181,13 +181,13 @@ export default function ReportsHubPage() {
     : null;
 
   return (
-    <AppLayout screenCode="S12">
+    <AppLayout>
       <div className="flex flex-col w-full">
 {/*  Page Header  */}
 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-space-md mb-margin pb-space-md border-b border-outline-variant">
 <div className="flex flex-col gap-space-xs">
 <div className="flex flex-wrap items-center gap-space-sm">
-<h1 className="font-headline-lg text-headline-lg text-on-surface font-bold tracking-tight">S12 Reports Hub</h1>
+<h1 className="font-headline-lg text-headline-lg text-on-surface font-bold tracking-tight">Reports Hub</h1>
 <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant">
 <span className="w-1.5 h-1.5 rounded-full bg-secondary"></span>
 <span className="font-label-sm text-label-sm text-primary-container font-semibold uppercase tracking-wider">21 CFR §11.10(b) Validated Query Engine</span>

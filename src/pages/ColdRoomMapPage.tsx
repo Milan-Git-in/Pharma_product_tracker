@@ -549,11 +549,10 @@ export default function ColdRoomMapPage() {
     !filteredRoomIds || filteredRoomIds[kind].has(id);
 
   return (
-    <AppLayout screenCode="S10">
+    <AppLayout>
       <div className="mx-auto max-w-7xl space-y-6 pb-10">
         <header>
-          <p className="font-mono text-xs font-semibold text-primary">S10 · BARCODE STORAGE MAP</p>
-          <h1 className="mt-1 text-2xl font-bold text-on-surface">{term("coldRoom")} inventory &amp; trace</h1>
+          <h1 className="text-2xl font-bold text-on-surface">{term("coldRoom")} inventory &amp; trace</h1>
           <p className="mt-2 text-sm text-on-surface-variant">
             Drill down {term("coldRoom")} → rack → row → crate → trays, or scan/search any level to jump straight to it.
           </p>

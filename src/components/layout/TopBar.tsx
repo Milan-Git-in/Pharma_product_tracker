@@ -8,11 +8,7 @@ import { monitoringClient } from "@/services/monitoring-client";
 
 const appVersion = packageJson.version;
 
-interface TopBarProps {
-  currentScreenCode?: string;
-}
-
-export const TopBar: React.FC<TopBarProps> = ({ currentScreenCode = "" }) => {
+export const TopBar: React.FC = () => {
   const { currentUser, currentRole, setRole, logout, serverTimeStr } = useSession();
   const { showToast } = useToast();
   const router = useRouter();
@@ -80,13 +76,6 @@ export const TopBar: React.FC<TopBarProps> = ({ currentScreenCode = "" }) => {
           </div>
         </Link>
 
-        {currentScreenCode && (
-          <div className="hidden lg:flex items-center ml-4 pl-4 border-l border-outline-variant/40">
-            <span className="px-2.5 py-1 rounded-md bg-surface-container font-mono text-xs font-semibold text-primary border border-outline-variant/30">
-              {currentScreenCode}
-            </span>
-          </div>
-        )}
       </div>
 
       {/* Center / Global Status & Server Time */}

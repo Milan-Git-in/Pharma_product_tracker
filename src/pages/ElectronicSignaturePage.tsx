@@ -135,7 +135,7 @@ export default function ElectronicSignatureDialogPage() {
     .toUpperCase();
 
   return (
-    <AppLayout screenCode="S04">
+    <AppLayout>
       <div className="flex flex-col w-full pb-space-xl">
 {/*  Top Banner / Operational Context Header  */}
 <section className="mb-space-lg">
@@ -152,7 +152,7 @@ export default function ElectronicSignatureDialogPage() {
           </span>
 </div>
 <h1 className="font-headline-lg text-headline-lg text-primary tracking-tight mt-1">
-          S04 Electronic Signature Ceremony
+          Electronic Signature Ceremony
         </h1>
 <p className="font-body-md text-body-md text-on-surface-variant max-w-4xl">
           Cryptographically bound electronic signatures for batch release and custody handover. Compliant with FDA 21 CFR Part 11 §11.50 (printed name, date/time, meaning) and §11.200 (signature components).

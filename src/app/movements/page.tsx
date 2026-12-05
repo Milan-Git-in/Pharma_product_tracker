@@ -5,7 +5,7 @@ import ProductMovementConsole from "@/components/movements/ProductMovementConsol
 
 export default function MovementsPage() {
   return (
-    <AppLayout screenCode="S09">
+    <AppLayout>
       <div className="mb-4">
         <h1 className="text-2xl font-bold text-on-surface">Tray &amp; Crate Movement</h1>
         <p className="mt-1 text-sm text-on-surface-variant">

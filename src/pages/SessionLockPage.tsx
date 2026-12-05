@@ -105,7 +105,7 @@ export default function SessionLockPage() {
   const countdown = `${String(Math.floor(secondsLeft / 60)).padStart(2, "0")}:${String(secondsLeft % 60).padStart(2, "0")}`;
 
   return (
-    <AppLayout screenCode="S03">
+    <AppLayout>
       <div className="flex flex-col w-full relative">
 {/*  In-flight Dashboard Content (live snapshot behind the lock overlay)  */}
 <div aria-hidden="true" className="w-full space-y-space-md opacity-45 pointer-events-none select-none transition duration-300 filter blur-[1.5px]">

@@ -414,7 +414,7 @@ export default function MastersCatalogPage() {
   };
 
   return (
-    <AppLayout screenCode="S20">
+    <AppLayout>
       <div className="flex flex-col w-full gap-space-lg py-space-lg text-left">
         {/* Header & GMP Strip */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-space-md">
@@ -428,7 +428,7 @@ export default function MastersCatalogPage() {
               </span>
             </div>
             <h1 className="font-headline-xl text-headline-xl text-on-surface tracking-tight font-bold">
-              S20 Masters Catalog
+              Masters Catalog
             </h1>
             <p className="font-body-md text-body-md text-on-surface-variant max-w-2xl">
               Manage validated master entities (Departments, Locations, Racks, Pallets) under strict GMP change control and electronic audit trail.

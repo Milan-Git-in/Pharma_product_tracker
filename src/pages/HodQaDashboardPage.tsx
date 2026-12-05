@@ -130,7 +130,7 @@ export default function HODQADashboardPage() {
   const lastMovement = eventsToday[0];
 
   return (
-    <AppLayout screenCode="S05">
+    <AppLayout>
       <div className="flex flex-col w-full pb-margin-lg">
 {/*  Page Header & Action Bar  */}
 <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-space-md mb-space-lg">

@@ -329,7 +329,6 @@ export default function BatchReportPrintPage() {
 
       <header className="no-print sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant bg-surface-container-lowest px-4 py-3 shadow-sm">
         <div>
-          <p className="font-mono text-xs font-semibold text-primary">S15 · BATCH REPORT</p>
           <h1 className="text-lg font-bold">Batch movement and SOP report</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">

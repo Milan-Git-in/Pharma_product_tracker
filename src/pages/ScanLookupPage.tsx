@@ -6,7 +6,7 @@ import ProductMovementConsole from "@/components/movements/ProductMovementConsol
 
 export default function ScanLookupPage() {
   return (
-    <AppLayout screenCode="S11">
+    <AppLayout>
       <div className="mb-4">
         <h1 className="text-2xl font-bold text-on-surface">Live Product Scan &amp; Trace</h1>
         <p className="mt-1 text-sm text-on-surface-variant">

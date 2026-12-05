@@ -134,15 +134,12 @@ export default function DeliveriesPage() {
       : "bg-error-container text-on-error-container";
 
   return (
-    <AppLayout screenCode="S25">
+    <AppLayout>
       <div className="flex flex-col w-full">
 {/*  Header  */}
 <div className="px-space-lg py-space-md bg-surface-container-lowest shadow-sm flex flex-col xl:flex-row xl:items-center xl:justify-between gap-space-md">
 <div className="flex flex-col gap-0.5">
-<div className="flex items-center gap-space-sm">
-<span className="px-2 py-0.5 rounded bg-primary-container text-on-primary font-label-sm text-label-sm font-semibold tracking-wider">S25</span>
 <h1 className="font-headline-lg text-headline-lg text-primary font-bold tracking-tight">Deliveries &amp; Shipment IDs</h1>
-</div>
 <p className="font-body-md text-body-md text-on-surface-variant max-w-3xl">
         Post-packaging shipment identifiers (e.g. IN101, CA123). Original barcodes and product IDs remain the scan/trace identity — delivery codes are shipment-level labels only.
       </p>

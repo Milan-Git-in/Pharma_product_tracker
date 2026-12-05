@@ -108,13 +108,12 @@ export default function BackupRestoreSystemStatusPage() {
     : null;
 
   return (
-    <AppLayout screenCode="S24">
+    <AppLayout>
       <div className="flex flex-col w-full">
 {/*  Top Command & Action Bar  */}
 <div className="px-space-lg py-space-md bg-surface-container-lowest shadow-sm flex flex-col xl:flex-row xl:items-center xl:justify-between gap-space-md">
 <div className="flex flex-col gap-0.5">
 <div className="flex items-center gap-space-sm">
-<span className="px-2 py-0.5 rounded bg-primary-container text-on-primary font-label-sm text-label-sm font-semibold tracking-wider">S24</span>
 <h1 className="font-headline-lg text-headline-lg text-primary font-bold tracking-tight">Backup, Restore &amp; System Status</h1>
 <span className="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-medium flex items-center gap-1">
 <span className="material-symbols-outlined text-[14px]">verified_user</span>

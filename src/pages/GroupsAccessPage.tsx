@@ -60,7 +60,7 @@ const MODULE_DEFINITIONS: ModulePrivilege[] = [
     id: "reports",
     name: "Reports",
     code: "MOD_REP_S12",
-    description: "Compliance dossiers, hold-time logs, S12/S15",
+    description: "Compliance dossiers, hold-time logs, and batch reports",
     capabilities: [
       { key: "view", label: "View", perm: "report.view" },
       { key: "create", label: "Generate", perm: "report.generate" },
@@ -74,7 +74,7 @@ const MODULE_DEFINITIONS: ModulePrivilege[] = [
     id: "audit",
     name: "Audit Trail",
     code: "MOD_AUDIT_S17",
-    description: "S17 Immutable ledger & cryptographic verification",
+    description: "Immutable audit ledger & cryptographic verification",
     capabilities: [
       { key: "view", label: "View", perm: "audit.view" },
       {
@@ -112,7 +112,7 @@ const MODULE_DEFINITIONS: ModulePrivilege[] = [
     id: "users",
     name: "Users",
     code: "MOD_USR_S18",
-    description: "S18 Directory & account lifecycle management",
+    description: "User directory & account lifecycle management",
     capabilities: [
       { key: "view", label: "View", perm: "user.manage" },
       { key: "create", label: "Create", perm: "user.manage" },
@@ -404,7 +404,7 @@ export default function GroupsAccessPage() {
   };
 
   return (
-    <AppLayout screenCode="S19">
+    <AppLayout>
       <div className="flex flex-col w-full pb-12 text-left">
         {/* Top Level Metadata & Breadcrumb Header */}
         <div className="flex flex-col gap-space-sm mb-space-md">
@@ -418,7 +418,7 @@ export default function GroupsAccessPage() {
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
             <div className="flex flex-col">
               <h1 className="font-headline-xl text-2xl font-bold text-primary tracking-tight">
-                S19 Groups &amp; Access Rights
+                Groups &amp; Access Rights
               </h1>
               <p className="font-body-md text-xs text-on-surface-variant max-w-3xl">
                 Configure role-based access control (RBAC), electronic signature authorization tiers, and system privileges under 21 CFR §11.10(g).
@@ -463,7 +463,7 @@ export default function GroupsAccessPage() {
             className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-surface-container-lowest text-primary font-headline-sm text-xs font-semibold shadow-xs hover:bg-surface-container border border-outline-variant/40 transition min-h-[44px] shrink-0 self-start md:self-auto"
           >
             <span className="material-symbols-outlined text-[18px]">history</span>
-            <span>View Permission Audit History (S17)</span>
+            <span>View Permission Audit History</span>
           </Link>
         </div>
 
@@ -707,9 +707,6 @@ export default function GroupsAccessPage() {
                               <div className="flex flex-col">
                                 <span className="font-semibold text-on-surface text-xs leading-tight">
                                   {module.name}
-                                </span>
-                                <span className="font-mono text-[10px] text-outline">
-                                  {module.code}
                                 </span>
                               </div>
                             </div>

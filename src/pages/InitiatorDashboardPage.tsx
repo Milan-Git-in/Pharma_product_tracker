@@ -176,7 +176,7 @@ export default function InitiatorDashboardPage() {
   }, [refreshTick]);
 
   return (
-    <AppLayout screenCode="S05">
+    <AppLayout>
       <div className="flex flex-col w-full pb-12">
 {/*  Top Section / Breadcrumb & Header  */}
 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 py-4 mb-2">
@@ -189,7 +189,7 @@ export default function InitiatorDashboardPage() {
 <span className="text-primary font-semibold">INITIATOR WORKSTATION</span>
 </nav>
 <div className="flex items-baseline gap-3 mt-1">
-<h1 className="font-headline-lg text-headline-lg text-on-surface font-semibold tracking-tight">S05 Initiator Dashboard</h1>
+<h1 className="font-headline-lg text-headline-lg text-on-surface font-semibold tracking-tight">Initiator Dashboard</h1>
 <span className="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm uppercase tracking-wider font-semibold">Live Mode</span>
 </div>
 <p className="font-body-sm text-body-sm text-on-surface-variant max-w-2xl">

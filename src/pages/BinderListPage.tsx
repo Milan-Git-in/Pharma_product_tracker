@@ -117,11 +117,10 @@ export default function BinderListPage() {
   };
 
   return (
-    <AppLayout screenCode="S06">
+    <AppLayout>
       <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 pb-12">
         <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="font-mono text-xs font-semibold text-primary">S06 · BATCH REGISTER</p>
             <h1 className="mt-1 text-2xl font-bold text-on-surface">Binder list &amp; barcode lookup</h1>
             <p className="mt-2 text-sm text-on-surface-variant">
               Scan or enter a tray or storage code to open its label or see the matching location contents.

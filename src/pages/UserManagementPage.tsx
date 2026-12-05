@@ -352,7 +352,7 @@ export default function UserManagementPage() {
   };
 
   return (
-    <AppLayout screenCode="S18">
+    <AppLayout>
       <div className="flex flex-col w-full pb-16 text-left">
         {/* Top Compliance Alert Banner */}
         <div className="w-full bg-surface-container-low px-space-md py-2.5 rounded-lg mb-space-md flex flex-wrap items-center justify-between gap-space-sm shadow-xs">
@@ -380,7 +380,7 @@ export default function UserManagementPage() {
           <div className="flex flex-col">
             <div className="flex flex-wrap items-center gap-space-sm mb-1">
               <h1 className="font-headline-lg text-2xl font-bold text-on-surface tracking-tight">
-                S18 User Management
+                User Management
               </h1>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-secondary-container text-on-secondary-container font-mono text-xs font-semibold">
                 <span className="material-symbols-outlined text-[14px]">shield</span>

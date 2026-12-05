@@ -6,19 +6,17 @@ import DevMenu from "@/components/dev/DevMenu";
 
 interface AppLayoutProps {
   children: React.ReactNode;
-  screenCode?: string;
   hideSidebar?: boolean;
 }
 
 export const AppLayout: React.FC<AppLayoutProps> = ({
   children,
-  screenCode,
   hideSidebar = false,
 }) => {
   return (
       <ToastProvider>
         <div className="min-h-screen bg-surface font-body-md text-on-surface antialiased flex flex-col">
-          <TopBar currentScreenCode={screenCode} />
+          <TopBar />
           <div className="flex-1 flex pt-16">
             {!hideSidebar && <Sidebar />}
             <main

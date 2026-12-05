@@ -228,7 +228,7 @@ export default function AuditTrailPage() {
   // Render Access Restriction if user lacks audit.view (e.g. INITIATOR or HOD)
   if (!hasViewPermission) {
     return (
-      <AppLayout screenCode="S17">
+      <AppLayout>
         <div className="flex flex-col items-center justify-center min-h-[60vh] max-w-lg mx-auto text-center p-8 bg-surface-container-lowest rounded-xl border border-outline-variant/50 shadow-sm">
           <div className="w-16 h-16 rounded-2xl bg-amber-100 flex items-center justify-center text-amber-800 mb-4">
             <span className="material-symbols-outlined text-[32px]">shield_lock</span>
@@ -261,7 +261,7 @@ export default function AuditTrailPage() {
   }
 
   return (
-    <AppLayout screenCode="S17">
+    <AppLayout>
       <div className="flex flex-col w-full pb-12 text-left">
         {/* Top Regulatory & Integrity Banner */}
         <div className="flex items-center justify-between px-space-md py-2.5 bg-surface-container rounded-lg mb-4 text-on-surface shadow-xs flex-wrap gap-2">
@@ -293,7 +293,7 @@ export default function AuditTrailPage() {
           <div className="flex flex-col">
             <div className="flex items-center gap-3">
               <h1 className="font-headline-lg text-2xl font-bold text-on-surface tracking-tight">
-                S17 Audit Trail Viewer
+                Audit Trail Viewer
               </h1>
               <span className="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-mono text-[11px] uppercase font-bold">
                 GMP Official

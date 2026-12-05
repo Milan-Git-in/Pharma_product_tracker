@@ -126,10 +126,9 @@ export default function CreateEditBinderPage() {
   };
 
   return (
-    <AppLayout screenCode="S07">
+    <AppLayout>
       <div className="mx-auto w-full max-w-5xl space-y-6 pb-10">
         <header>
-          <p className="font-mono text-xs font-semibold text-primary">S07 · BATCH INTAKE</p>
           <h1 className="mt-1 text-2xl font-bold text-on-surface">Create product batch</h1>
           <p className="mt-2 max-w-3xl text-sm text-on-surface-variant">
             Batch creation time, initial phase, QR label, and creator are recorded automatically. Add an intake remark to begin the movement history.

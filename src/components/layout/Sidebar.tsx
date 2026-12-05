@@ -9,7 +9,6 @@ interface NavItem {
   title: string;
   href: string;
   icon: string;
-  code: string;
   allowedRoles: Role[];
   permission?: string;
 }
@@ -27,47 +26,44 @@ export const Sidebar: React.FC = () => {
     {
       heading: "Operations",
       items: [
-        { title: "Dashboard", href: "/", icon: "dashboard", code: "S05", allowedRoles: ["INITIATOR", "ADMIN"] },
-        { title: `${term("binder")} List`, href: "/binders", icon: "folder_open", code: "S06", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
-        { title: `Create ${term("binder")}`, href: "/binders/new", icon: "note_add", code: "S07", allowedRoles: ["INITIATOR", "ADMIN"], permission: "binder.create" },
-        { title: `${term("binder")} Detail`, href: "/binders/detail", icon: "feed", code: "S08", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
-        { title: `${term("coldRoom")} Map`, href: "/cold-room-map", icon: "ac_unit", code: "S10", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
-        { title: "Scan & Lookup", href: "/scan-lookup", icon: "barcode_scanner", code: "S11", allowedRoles: ["INITIATOR"] },
-        { title: "Tray & Crate Movement", href: "/movements", icon: "sync_alt", code: "S09", allowedRoles: ["INITIATOR", "ADMIN"], permission: "movement.perform" },
-        { title: "Deliveries", href: "/deliveries", icon: "local_shipping", code: "S25", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
+        { title: "Dashboard", href: "/", icon: "dashboard", allowedRoles: ["INITIATOR", "ADMIN"] },
+        { title: `${term("binder")} List`, href: "/binders", icon: "folder_open", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
+        { title: `Create ${term("binder")}`, href: "/binders/new", icon: "note_add", allowedRoles: ["INITIATOR", "ADMIN"], permission: "binder.create" },
+        { title: `${term("binder")} Detail`, href: "/binders/detail", icon: "feed", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
+        { title: `${term("coldRoom")} Map`, href: "/cold-room-map", icon: "ac_unit", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
+        { title: "Scan & Lookup", href: "/scan-lookup", icon: "barcode_scanner", allowedRoles: ["INITIATOR"] },
+        { title: "Tray & Crate Movement", href: "/movements", icon: "sync_alt", allowedRoles: ["INITIATOR", "ADMIN"], permission: "movement.perform" },
+        { title: "Deliveries", href: "/deliveries", icon: "local_shipping", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
       ],
     },
     {
       heading: "Review & Quality",
       items: [
-        { title: "HOD / QA Dashboard", href: "/dashboard/hod-qa", icon: "fact_check", code: "S05", allowedRoles: ["HOD", "QA", "ADMIN"] },
-        { title: "AQL Inspection", href: "/aql-inspection", icon: "biotech", code: "S26", allowedRoles: ["HOD", "QA", "ADMIN"] },
-        { title: "Reports Hub", href: "/reports", icon: "bar_chart", code: "S12", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
-        { title: "Batch Print Layout", href: "/reports/batch-print", icon: "print", code: "S15", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
-        { title: "Audit Trail Viewer", href: "/audit-trail", icon: "history_toggle_off", code: "S17", allowedRoles: ["QA", "ADMIN"] },
+        { title: "HOD / QA Dashboard", href: "/dashboard/hod-qa", icon: "fact_check", allowedRoles: ["HOD", "QA", "ADMIN"] },
+        { title: "AQL Inspection", href: "/aql-inspection", icon: "biotech", allowedRoles: ["HOD", "QA", "ADMIN"] },
+        { title: "Reports Hub", href: "/reports", icon: "bar_chart", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
+        { title: "Batch Print Layout", href: "/reports/batch-print", icon: "print", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
+        { title: "Audit Trail Viewer", href: "/audit-trail", icon: "history_toggle_off", allowedRoles: ["QA", "ADMIN"] },
       ],
     },
     {
       heading: "Administration",
       items: [
-        { title: "User Management", href: "/admin/users", icon: "manage_accounts", code: "S18", allowedRoles: ["ADMIN"] },
-        { title: "Groups & Rights", href: "/admin/groups", icon: "shield_person", code: "S19", allowedRoles: ["ADMIN"] },
-        { title: "Masters Catalog", href: "/admin/masters", icon: "dataset", code: "S20", allowedRoles: ["ADMIN"] },
-        { title: "Barcode Designer", href: "/admin/barcode-designer", icon: "qr_code_2", code: "S21", allowedRoles: ["ADMIN"] },
-        { title: "Workflow Stages", href: "/admin/workflow/stages", icon: "account_tree", code: "S22", allowedRoles: ["ADMIN"] },
-        { title: "Hold Time Rules", href: "/admin/workflow/hold-time-rules", icon: "timer", code: "S22", allowedRoles: ["ADMIN"] },
-        { title: "Signature Routing", href: "/admin/workflow/signature-routing", icon: "route", code: "S22", allowedRoles: ["ADMIN"] },
-        { title: "Backup & Status", href: "/admin/system-status", icon: "settings_backup_restore", code: "S24", allowedRoles: ["ADMIN"] },
+        { title: "User Management", href: "/admin/users", icon: "manage_accounts", allowedRoles: ["ADMIN"] },
+        { title: "Groups & Rights", href: "/admin/groups", icon: "shield_person", allowedRoles: ["ADMIN"] },
+        { title: "Masters Catalog", href: "/admin/masters", icon: "dataset", allowedRoles: ["ADMIN"] },
+        { title: "Barcode Designer", href: "/admin/barcode-designer", icon: "qr_code_2", allowedRoles: ["ADMIN"] },
+        { title: "Workflow Stages", href: "/admin/workflow/stages", icon: "account_tree", allowedRoles: ["ADMIN"] },
+        { title: "Hold Time Rules", href: "/admin/workflow/hold-time-rules", icon: "timer", allowedRoles: ["ADMIN"] },
+        { title: "Signature Routing", href: "/admin/workflow/signature-routing", icon: "route", allowedRoles: ["ADMIN"] },
+        { title: "Backup & Status", href: "/admin/system-status", icon: "settings_backup_restore", allowedRoles: ["ADMIN"] },
       ],
     },
     {
-      heading: "Security & States",
+      heading: "Account",
       items: [
-        { title: "Login Screen", href: "/login", icon: "login", code: "S01", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
-        { title: "Change Password", href: "/change-password", icon: "password", code: "S02", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
-        { title: "Session Lock Overlay", href: "/session-lock", icon: "screen_lock_landscape", code: "S03", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
-        { title: "Electronic Signature", href: "/electronic-signature", icon: "draw", code: "S04", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
-        { title: "Network Failure State", href: "/network-failure", icon: "wifi_off", code: "S24", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
+        { title: "Change Password", href: "/change-password", icon: "password", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
+        { title: "Electronic Signature", href: "/electronic-signature", icon: "draw", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
       ],
     },
   ];
@@ -99,13 +95,13 @@ export const Sidebar: React.FC = () => {
               {section.heading}
             </div>
             <div className="space-y-0.5 mt-1">
-              {section.items.map((item, itemIdx) => {
+              {section.items.map((item) => {
                 const active = isActive(item.href);
                 return (
                   <Link
-                    key={itemIdx}
+                    key={item.href}
                     href={item.href}
-                    className={`group relative flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors duration-150 min-h-[40px] ${
+                    className={`group relative flex items-center px-2.5 py-2 rounded-lg text-xs transition-colors duration-150 min-h-[40px] ${
                       active
                         ? "bg-primary/10 text-primary font-semibold"
                         : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
@@ -124,15 +120,6 @@ export const Sidebar: React.FC = () => {
                       </span>
                       <span className="truncate">{item.title}</span>
                     </div>
-                    <span
-                      className={`font-mono text-[10px] px-1.5 py-0.2 rounded transition-colors duration-150 ${
-                        active
-                          ? "bg-primary/15 text-primary"
-                          : "bg-surface-container text-outline group-hover:bg-surface-container-high"
-                      }`}
-                    >
-                      {item.code}
-                    </span>
                   </Link>
                 );
               })}
@@ -141,7 +128,7 @@ export const Sidebar: React.FC = () => {
         ))}
       </div>
 
-      {/* Sticky Bottom Context Ribbon (SPEC §1 & Layout) */}
+      {/* Sticky Bottom Context Ribbon */}
       <div className="flex-shrink-0 border-t border-outline-variant/40 bg-surface-container-lowest">
         <div className="p-2.5 mx-3 my-2 rounded-lg bg-surface-container-low border border-outline-variant/40 flex items-center justify-between">
           <div className="flex flex-col text-left">

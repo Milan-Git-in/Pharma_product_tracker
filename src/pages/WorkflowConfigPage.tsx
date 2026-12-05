@@ -566,7 +566,7 @@ export default function WorkflowConfigPage({ initialTab = "stages" }: WorkflowCo
   };
 
   return (
-    <AppLayout screenCode="S22">
+    <AppLayout>
       <div className="flex flex-col w-full pb-16 text-left">
         {/* Top Command & Compliance Header */}
         <section className="p-space-lg bg-surface-container-lowest shadow-xs rounded-xl mb-space-md border border-outline-variant/40 flex flex-col gap-space-md">
@@ -597,7 +597,7 @@ export default function WorkflowConfigPage({ initialTab = "stages" }: WorkflowCo
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-space-md">
             <div className="flex flex-col max-w-3xl">
               <h1 className="font-headline-lg text-2xl text-primary font-bold tracking-tight">
-                S22 Workflow &amp; Rules Configuration
+                Workflow &amp; Rules Configuration
               </h1>
               <p className="font-body-md text-xs text-on-surface-variant mt-1 leading-relaxed">
                 Configure validated stage sequences, allowed transitions, hold-time parameters, and multi-tier cryptographic sign-off rules under strict GMP change control.

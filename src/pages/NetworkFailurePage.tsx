@@ -96,7 +96,7 @@ export default function NetworkFailureStatePage() {
     .toUpperCase();
 
   return (
-    <AppLayout screenCode="S24">
+    <AppLayout>
       <div className="flex flex-col w-full relative">
 {/*  Prominent GMP Regulatory Network Failure Banner  */}
 <section className={`w-full ${simulated ? "bg-error text-on-error" : "bg-secondary-container text-on-secondary-container"} px-space-lg py-space-md shadow-md relative overflow-hidden`}>

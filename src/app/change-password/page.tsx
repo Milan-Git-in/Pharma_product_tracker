@@ -49,7 +49,7 @@ export default function ChangePasswordPage() {
   };
 
   return (
-    <AppLayout screenCode="S02">
+    <AppLayout>
       <div className="flex flex-col w-full pb-margin-lg">
 {/*  Top Breadcrumb & Metadata Track  */}
 <div className="flex flex-col md:flex-row md:items-center justify-between gap-space-sm py-space-md mb-space-sm">
@@ -62,7 +62,7 @@ export default function ChangePasswordPage() {
 <span className="font-caption text-caption uppercase tracking-wider text-secondary font-semibold">Change Password</span>
 </div>
 <div className="flex flex-wrap items-center gap-space-sm mt-1">
-<h1 className="font-headline-lg text-headline-lg font-semibold text-primary tracking-tight">S02 Change Password</h1>
+<h1 className="font-headline-lg text-headline-lg font-semibold text-primary tracking-tight">Change Password</h1>
 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-secondary-container/60 text-on-secondary-container font-label-sm text-label-sm font-mono font-medium">
 <span className="w-1.5 h-1.5 rounded-full bg-secondary"></span>
           Policy: SOP-IT-019 (60-Day Expiry)
