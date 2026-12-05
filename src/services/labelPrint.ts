@@ -37,7 +37,7 @@ export interface TrayLabelPdfItem {
   lotNo: string;
   batchNo: string;
   quantity: number;
-  inspectionStatus: "INSPECTED" | "UNINSPECTED";
+  inspectionStatus: "INSPECTED" | "UNINSPECTED" | "PARTIALLY_INSPECTED";
   creationDate: string;
   expirationDate?: string;
 }
@@ -320,7 +320,7 @@ export async function downloadTrayLabelsA4Pdf(
     doc.setFontSize(4.2);
     doc.setTextColor(45, 45, 45);
     doc.text(
-      `Qty: ${item.quantity}  ·  Inspection: ${item.inspectionStatus === "INSPECTED" ? "Inspected" : "Uninspected"}`,
+      `Qty: ${item.quantity}  ·  Inspection: ${item.inspectionStatus === "INSPECTED" ? "Inspected" : item.inspectionStatus === "PARTIALLY_INSPECTED" ? "Partially Inspected" : "Uninspected"}`,
       x + 2,
       y + 29
     );

@@ -1,10 +1,134 @@
 "use client";
 
-import React from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import AppLayout from "@/components/layout/AppLayout";
+import { useSession } from "@/services/session";
+import { monitoringClient } from "@/services/monitoring-client";
+import { reportsClient } from "@/services/reports-client";
+import { signaturesClient, type PendingSignatureItem } from "@/services/signatures-client";
+import { fmtDateTimeFull } from "@/services/format";
+
+type ClockRow = {
+  clockKey: string;
+  trayId: string;
+  binderId: string;
+  ruleId: string;
+  ruleName?: string;
+  level: "OK" | "WARNING" | "EXCEEDED";
+  startedAt: string;
+  elapsedMs: number;
+  limitMs: number;
+  percent: number;
+  productName?: string;
+  lotNo?: string;
+  batchNo?: string;
+};
+
+type MovementEventRow = {
+  id: string;
+  at: string;
+  type: string;
+  remarks: string;
+  by?: string;
+  actor?: { fullName?: string };
+  binder?: { productName: string; lotNo: string; batchNo: string };
+};
+
+function fmtDuration(ms: number): string {
+  const totalMin = Math.floor(ms / 60_000);
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
+}
+
+function todayRange(): { from: string; to: string } {
+  const now = new Date();
+  const from = new Date(now);
+  from.setHours(0, 0, 0, 0);
+  return { from: from.toISOString(), to: now.toISOString() };
+}
 
 export default function HODQADashboardPage() {
+  const { currentUser } = useSession();
+  const [clocks, setClocks] = useState<ClockRow[]>([]);
+  const [totals, setTotals] = useState({ events: 0, exceededClocks: 0, warningClocks: 0 });
+  const [coldRoomCount, setColdRoomCount] = useState<number | null>(null);
+  const [eventsToday, setEventsToday] = useState<MovementEventRow[]>([]);
+  const [pending, setPending] = useState<PendingSignatureItem[]>([]);
+  const [search, setSearch] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    const range = todayRange();
+    const [holdRes, coldRes, pendingRes] = await Promise.all([
+      reportsClient.getReport<{ totals: typeof totals; clocks: ClockRow[]; events: MovementEventRow[] }>(
+        "movement-hold-time",
+        { from: new Date(Date.now() - 7 * 86_400_000).toISOString() },
+      ),
+      reportsClient.getReport<{ items?: unknown[]; rows?: unknown[] }>("cold-room-inventory"),
+      signaturesClient.getPendingSignatures(),
+    ]);
+    if (holdRes.ok && holdRes.data) {
+      setClocks(holdRes.data.clocks ?? []);
+      setTotals(holdRes.data.totals ?? { events: 0, exceededClocks: 0, warningClocks: 0 });
+      const todayEvents = (holdRes.data.events ?? []).filter(
+        (e) => Date.parse(e.at) >= Date.parse(range.from),
+      );
+      setEventsToday(todayEvents.slice(0, 8));
+      // Recount today's movements from the same payload
+      setTotals((t) => ({ ...t, events: todayEvents.length }));
+    }
+    if (coldRes.ok && coldRes.data) {
+      const rows = (coldRes.data as { items?: unknown[]; rows?: unknown[] }).items
+        ?? (coldRes.data as { rows?: unknown[] }).rows
+        ?? [];
+      setColdRoomCount(rows.length);
+    }
+    if (pendingRes.ok && pendingRes.data) setPending(pendingRes.data.items);
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    const timer = setInterval(() => void refresh(), 30_000);
+    return () => clearInterval(timer);
+  }, [refresh]);
+
+  const filteredClocks = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const sorted = [...clocks].sort((a, b) => b.percent - a.percent);
+    if (!q) return sorted;
+    return sorted.filter((c) =>
+      [c.productName, c.lotNo, c.batchNo, c.ruleName, c.binderId]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q)),
+    );
+  }, [clocks, search]);
+
+  const ackAlert = async (clockKey: string) => {
+    if (busy) return;
+    const remarks = window.prompt("Acknowledgement remarks (required):");
+    if (remarks === null) return;
+    if (remarks.trim().length < 3) {
+      setNotice("Remarks are required to acknowledge an alert.");
+      return;
+    }
+    setBusy(true);
+    const res = await monitoringClient.acknowledgeAlert(clockKey, remarks.trim());
+    setBusy(false);
+    if (res.ok) {
+      setNotice("Alert acknowledged and recorded in the audit chain.");
+      await refresh();
+    } else {
+      setNotice(res.error?.message || "Acknowledgement failed.");
+    }
+  };
+
+  const exceeded = clocks.filter((c) => c.level === "EXCEEDED");
+  const warning = clocks.filter((c) => c.level === "WARNING");
+  const lastMovement = eventsToday[0];
+
   return (
     <AppLayout screenCode="S05">
       <div className="flex flex-col w-full pb-margin-lg">
@@ -19,55 +143,57 @@ export default function HODQADashboardPage() {
 <span className="text-primary font-semibold">HOD &amp; QA Dashboard</span>
 </div>
 <div className="flex flex-wrap items-baseline gap-space-sm">
-<h1 className="font-headline-lg text-headline-lg text-on-surface font-semibold tracking-tight">S05 HOD / QA Dashboard Variant</h1>
-<span className="px-2 py-0.5 rounded bg-surface-container-high font-label-sm text-label-sm text-secondary font-mono">ROLE: APPROVER (SEC-L3)</span>
+<h1 className="font-headline-lg text-headline-lg text-on-surface font-semibold tracking-tight">HOD / QA Dashboard</h1>
+<span className="px-2 py-0.5 rounded bg-surface-container-high font-label-sm text-label-sm text-secondary font-mono">
+  ROLE: {currentUser?.roles?.join("+") ?? "USER"}
+</span>
 </div>
 <p className="font-body-md text-body-md text-on-surface-variant max-w-3xl">
-        Regulatory supervision, hold-time deviation trends, and electronic signature sign-off queue compliant with 21 CFR Part 11 mandates.
+        Live hold-time clocks, deviation watchlist, and the electronic signature sign-off queue — scoped to your department.
       </p>
 </div>
-{/*  Quick Tool Actions  */}
 <div className="flex flex-wrap items-center gap-space-sm">
-<div className="relative">
-<button className="min-h-[44px] px-3.5 py-2 rounded-lg bg-surface-container-lowest shadow-sm hover:bg-surface-container text-on-surface font-body-sm text-body-sm font-medium flex items-center gap-2 transition-colors cursor-pointer" id="sectionFilterBtn" >
-<span className="material-symbols-outlined text-[18px] text-secondary">tune</span>
-<span>Batch Approval Filter: <strong className="font-semibold text-primary">All Sections</strong></span>
-<span className="material-symbols-outlined text-[18px] text-on-surface-variant">arrow_drop_down</span>
+<button
+  className="min-h-[44px] px-4 py-2 rounded-lg bg-surface-container-lowest shadow-sm hover:bg-surface-container text-on-surface font-body-sm text-body-sm font-medium flex items-center gap-2 transition-colors cursor-pointer"
+  onClick={() => void refresh()}
+  type="button"
+>
+<span className="material-symbols-outlined text-[18px] text-secondary">sync</span>
+<span>Refresh</span>
 </button>
-<div className="hidden absolute right-0 mt-1 w-64 rounded-lg bg-surface-container-lowest shadow-xl z-30 py-1 font-body-sm text-body-sm" id="filterMenu">
-<div className="px-3 py-1.5 text-on-surface-variant font-label-sm text-label-sm uppercase">Cleanroom Enclosures</div>
-<button className="w-full text-left px-3 py-2 text-primary font-semibold bg-surface-container-low flex items-center justify-between">
-<span>All Sections (Global)</span>
-<span className="material-symbols-outlined text-[16px]">check</span>
-</button>
-<button className="w-full text-left px-3 py-2 text-on-surface hover:bg-surface-container-low">Line 04 - High Speed Syringes</button>
-<button className="w-full text-left px-3 py-2 text-on-surface hover:bg-surface-container-low">Line 02 - Cartridge Line</button>
-<button className="w-full text-left px-3 py-2 text-on-surface hover:bg-surface-container-low">Cold Storage Vaults (CR-01 &amp; 02)</button>
-</div>
-</div>
-<button className="min-h-[44px] px-4 py-2 rounded-lg bg-primary-container text-on-primary font-body-sm text-body-sm font-semibold flex items-center gap-2 shadow-sm hover:opacity-95 transition-all cursor-pointer">
+<Link
+  className="min-h-[44px] px-4 py-2 rounded-lg bg-primary-container text-on-primary font-body-sm text-body-sm font-semibold flex items-center gap-2 shadow-sm hover:opacity-95 transition-all"
+  href="#/reports"
+>
 <span className="material-symbols-outlined text-[18px]">picture_as_pdf</span>
-<span>Export Audit Package (PDF)</span>
-</button>
+<span>Reports Hub</span>
+</Link>
 </div>
 </div>
-{/*  Row of 4 Real-time KPI Metric Cards  */}
+{notice && (
+<div className="mb-space-md p-space-sm rounded-lg bg-surface-container-lowest shadow-sm flex items-center gap-space-sm">
+<span className="material-symbols-outlined text-secondary text-[18px]">info</span>
+<span className="font-body-sm text-body-sm text-on-surface">{notice}</span>
+<button className="ml-auto font-label-sm text-label-sm text-primary" onClick={() => setNotice(null)} type="button">Dismiss</button>
+</div>
+)}
+{/*  Row of 4 KPI Metric Cards  */}
 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md mb-space-lg">
 {/*  Card 1: Cold Rooms  */}
 <div className="p-space-md rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between min-h-[120px] relative overflow-hidden">
 <div className="flex items-center justify-between">
-<span className="font-caption text-caption text-on-surface-variant uppercase tracking-wider font-semibold">Products in Cold Rooms</span>
+<span className="font-caption text-caption text-on-surface-variant uppercase tracking-wider font-semibold">Cold Room Lots</span>
 <div className="w-7 h-7 rounded-lg bg-surface-container-low text-secondary flex items-center justify-center">
 <span className="material-symbols-outlined text-[18px]">ac_unit</span>
 </div>
 </div>
 <div className="my-space-xs flex items-baseline gap-space-sm">
-<span className="font-headline-xl text-headline-xl font-bold text-on-surface font-mono">18</span>
-<span className="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-semibold">Active Lots</span>
+<span className="font-headline-xl text-headline-xl font-bold text-on-surface font-mono">{coldRoomCount ?? "—"}</span>
+<span className="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-semibold">Active</span>
 </div>
 <div className="font-caption text-caption text-on-surface-variant flex items-center gap-1">
 <span className="material-symbols-outlined text-[14px] text-secondary">inventory_2</span>
-<span>Across CR-01 &amp; CR-02 (84% capacity) • 4 Racks</span>
+<span>Cold-room inventory report</span>
 </div>
 </div>
 {/*  Card 2: Hold-Time Warnings  */}
@@ -79,29 +205,31 @@ export default function HODQADashboardPage() {
 </div>
 </div>
 <div className="my-space-xs flex items-baseline gap-space-sm">
-<span className="font-headline-xl text-headline-xl font-bold text-on-surface font-mono">3</span>
+<span className="font-headline-xl text-headline-xl font-bold text-on-surface font-mono">{warning.length}</span>
 <span className="px-2 py-0.5 rounded-full bg-surface-container-highest text-tertiary font-label-sm text-label-sm font-semibold">Amber Alert</span>
 </div>
 <div className="font-caption text-caption text-on-surface-variant flex items-center gap-1">
 <span className="material-symbols-outlined text-[14px] text-tertiary">warning</span>
-<span>≥80% of 1h stage window utilized</span>
+<span>Open clocks ≥ warn threshold</span>
 </div>
 </div>
 {/*  Card 3: Hold-Time Exceeded  */}
-<div className="p-space-md rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between min-h-[120px] relative overflow-hidden bg-gradient-to-br from-surface-container-lowest via-surface-container-lowest to-error-container/30">
+<div className={`p-space-md rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between min-h-[120px] relative overflow-hidden ${exceeded.length > 0 ? "bg-gradient-to-br from-surface-container-lowest via-surface-container-lowest to-error-container/30" : ""}`}>
 <div className="flex items-center justify-between">
-<span className="font-caption text-caption text-error uppercase tracking-wider font-bold">Hold-Time EXCEEDED</span>
-<div className="w-7 h-7 rounded-lg bg-error-container text-on-error-container flex items-center justify-center animate-pulse">
-<span className="material-symbols-outlined text-[18px]">crisis_alert</span>
+<span className={`font-caption text-caption uppercase tracking-wider font-bold ${exceeded.length > 0 ? "text-error" : "text-on-surface-variant"}`}>Hold-Time EXCEEDED</span>
+<div className={`w-7 h-7 rounded-lg flex items-center justify-center ${exceeded.length > 0 ? "bg-error-container text-on-error-container animate-pulse" : "bg-surface-container-low text-on-surface-variant"}`}>
+<span className="material-symbols-outlined text-[18px]">{exceeded.length > 0 ? "crisis_alert" : "check_circle"}</span>
 </div>
 </div>
 <div className="my-space-xs flex items-baseline gap-space-sm">
-<span className="font-headline-xl text-headline-xl font-bold text-error font-mono">1</span>
-<span className="px-2 py-0.5 rounded-full bg-error text-on-error font-label-sm text-label-sm font-bold tracking-wide">QA ACTION REQ</span>
+<span className={`font-headline-xl text-headline-xl font-bold font-mono ${exceeded.length > 0 ? "text-error" : "text-on-surface"}`}>{exceeded.length}</span>
+<span className={`px-2 py-0.5 rounded-full font-label-sm text-label-sm font-bold tracking-wide ${exceeded.length > 0 ? "bg-error text-on-error" : "bg-secondary-container text-on-secondary-container"}`}>
+  {exceeded.length > 0 ? "QA ACTION REQ" : "CLEAR"}
+</span>
 </div>
-<div className="font-caption text-caption text-error font-medium flex items-center gap-1">
-<span className="material-symbols-outlined text-[14px]">report_problem</span>
-<span>Critical deviation SOP-GMP-088 triggered</span>
+<div className={`font-caption text-caption flex items-center gap-1 ${exceeded.length > 0 ? "text-error font-medium" : "text-on-surface-variant"}`}>
+<span className="material-symbols-outlined text-[14px]">{exceeded.length > 0 ? "report_problem" : "verified"}</span>
+<span>{exceeded.length > 0 ? "Deviation review required" : "No excursions detected"}</span>
 </div>
 </div>
 {/*  Card 4: Movements Today  */}
@@ -113,18 +241,22 @@ export default function HODQADashboardPage() {
 </div>
 </div>
 <div className="my-space-xs flex items-baseline gap-space-sm">
-<span className="font-headline-xl text-headline-xl font-bold text-on-surface font-mono">7</span>
+<span className="font-headline-xl text-headline-xl font-bold text-on-surface font-mono">{totals.events}</span>
 <span className="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm font-semibold">Chain Log</span>
 </div>
 <div className="font-caption text-caption text-on-surface-variant flex items-center gap-1">
 <span className="material-symbols-outlined text-[14px] text-secondary">check_circle</span>
-<span>Last recorded 12 mins ago by A. Shah</span>
+<span>
+  {lastMovement
+    ? `Last: ${lastMovement.actor?.fullName ?? lastMovement.by ?? "—"} · ${fmtDateTimeFull(new Date(lastMovement.at))}`
+    : "No movements today"}
+</span>
 </div>
 </div>
 </div>
-{/*  Main Asymmetric Workspace: 8 cols (Left) + 4 cols (Right)  */}
+{/*  Main Asymmetric Workspace  */}
 <div className="grid grid-cols-1 xl:grid-cols-12 gap-space-lg items-start">
-{/*  LEFT WIDE COLUMN: Hold-Time Watchlist (8 cols)  */}
+{/*  LEFT WIDE COLUMN: Hold-Time Watchlist  */}
 <div className="xl:col-span-8 flex flex-col gap-space-md">
 <div className="rounded-xl bg-surface-container-lowest shadow-sm overflow-hidden flex flex-col">
 {/*  Table Control Header  */}
@@ -132,273 +264,110 @@ export default function HODQADashboardPage() {
 <div className="flex items-center gap-space-sm">
 <div className="flex flex-col">
 <div className="flex items-center gap-2">
-<h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Hold-time Watchlist</h2>
-<span className="px-2 py-0.5 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm font-mono font-medium">Sorted by least time remaining</span>
+<h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Hold-Time Watchlist</h2>
+<span className="px-2 py-0.5 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm font-mono font-medium">Sorted by % of limit</span>
 </div>
-<span className="font-caption text-caption text-on-surface-variant">Real-time temperature and ambient stage hold monitors across active lots</span>
+<span className="font-caption text-caption text-on-surface-variant">Open hold clocks across active trays — WARNING/EXCEEDED only</span>
 </div>
 </div>
-{/*  Micro search & filter  */}
 <div className="flex items-center gap-space-xs">
 <div className="relative flex items-center">
 <span className="material-symbols-outlined absolute left-2.5 text-[18px] text-on-surface-variant">search</span>
-<input className="min-h-[44px] pl-9 pr-3 py-1.5 rounded-lg bg-surface-container-low text-on-surface font-body-sm text-body-sm placeholder:text-on-surface-variant focus:outline-none focus:bg-surface-container transition-colors w-52 md:w-64" placeholder="Search lot, batch, product..." type="text"/>
+<input
+  className="min-h-[44px] pl-9 pr-3 py-1.5 rounded-lg bg-surface-container-low text-on-surface font-body-sm text-body-sm placeholder:text-on-surface-variant focus:outline-none focus:bg-surface-container transition-colors w-52 md:w-64"
+  onChange={(e) => setSearch(e.target.value)}
+  placeholder="Search lot, batch, product, rule..."
+  type="text"
+  value={search}
+/>
 </div>
-<button className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg bg-surface-container-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" title="Reload live data">
+<button className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg bg-surface-container-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" onClick={() => void refresh()} title="Reload live data" type="button">
 <span className="material-symbols-outlined text-[20px]">sync</span>
 </button>
 </div>
 </div>
-{/*  Density-Optimized GMP Data Table  */}
+{/*  Data Table  */}
 <div className="overflow-x-auto w-full">
 <table className="w-full text-left border-collapse">
 <thead>
 <tr className="bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider font-semibold">
 <th className="py-2.5 px-3 min-w-[190px]">Product</th>
 <th className="py-2.5 px-3 min-w-[110px]">Lot / Batch</th>
-<th className="py-2.5 px-3 min-w-[130px]">Stage Location</th>
+<th className="py-2.5 px-3 min-w-[130px]">Hold Rule</th>
 <th className="py-2.5 px-3 min-w-[80px]">Elapsed</th>
-<th className="py-2.5 px-3 min-w-[80px]">Limit (1h)</th>
+<th className="py-2.5 px-3 min-w-[80px]">Limit</th>
 <th className="py-2.5 px-3 min-w-[160px]">Stage Progress</th>
 <th className="py-2.5 px-3 text-right min-w-[120px]">Action</th>
 </tr>
 </thead>
 <tbody className="font-body-sm text-body-sm divide-y divide-surface-container">
-{/*  Row 1: CRITICAL EXCEEDED  */}
-<tr className="bg-error-container/20 hover:bg-error-container/30 transition-colors">
+{filteredClocks.length === 0 && (
+<tr>
+<td className="py-8 px-3 text-center text-on-surface-variant" colSpan={7}>
+  {clocks.length === 0 ? "No open hold clocks at warning threshold — all lots within limits." : "No clocks match the search."}
+</td>
+</tr>
+)}
+{filteredClocks.map((clock) => {
+  const exceededRow = clock.level === "EXCEEDED";
+  const warnRow = clock.level === "WARNING";
+  const pct = Math.min(100, Math.round(clock.percent));
+  return (
+<tr className={exceededRow ? "bg-error-container/20 hover:bg-error-container/30 transition-colors" : "hover:bg-surface-container-low transition-colors"} key={clock.clockKey}>
 <td className="py-3 px-3">
 <div className="flex flex-col">
-<span className="font-semibold text-on-surface">Filgrastim 300 mcg/0.5 mL</span>
-<span className="font-caption text-caption text-on-surface-variant">PFS Biopharma Pack</span>
+<span className="font-semibold text-on-surface">{clock.productName ?? "Unknown product"}</span>
+<span className="font-caption text-caption text-on-surface-variant">Tray {clock.trayId.slice(0, 8)}</span>
 </div>
 </td>
 <td className="py-3 px-3 font-mono font-label-sm text-label-sm">
 <div className="flex flex-col">
-<span className="text-primary font-bold">LT-26A014</span>
-<span className="text-on-surface-variant">B260114</span>
+<span className={`font-bold ${exceededRow ? "text-error" : "text-primary"}`}>{clock.lotNo ?? "—"}</span>
+<span className="text-on-surface-variant">{clock.batchNo ?? ""}</span>
 </div>
 </td>
 <td className="py-3 px-3">
 <div className="flex items-center gap-1.5 text-on-surface">
-<span className="material-symbols-outlined text-[16px] text-error">ac_unit</span>
-<span>CR-01 Storage</span>
+<span className={`material-symbols-outlined text-[16px] ${exceededRow ? "text-error" : warnRow ? "text-tertiary" : "text-secondary"}`}>timer</span>
+<span>{clock.ruleName ?? clock.ruleId}</span>
 </div>
 </td>
-<td className="py-3 px-3 font-mono font-bold text-error">1h 04m</td>
-<td className="py-3 px-3 font-mono text-on-surface-variant">1h 00m</td>
+<td className={`py-3 px-3 font-mono font-bold ${exceededRow ? "text-error" : warnRow ? "text-tertiary" : "text-on-surface"}`}>{fmtDuration(clock.elapsedMs)}</td>
+<td className="py-3 px-3 font-mono text-on-surface-variant">{fmtDuration(clock.limitMs)}</td>
 <td className="py-3 px-3">
 <div className="flex flex-col gap-1">
-<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-error text-on-error font-label-sm text-[10px] font-bold w-fit tracking-wide animate-pulse">
-<span className="material-symbols-outlined text-[12px]">warning</span>
-                      +4m OVERDUE (Critical)
-                    </span>
+<span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-[10px] font-bold w-fit ${exceededRow ? "bg-error text-on-error animate-pulse" : "bg-surface-container-highest text-tertiary"}`}>
+<span className="material-symbols-outlined text-[12px]">{exceededRow ? "warning" : "timer"}</span>
+{exceededRow ? `${Math.round(clock.percent)}% — OVER LIMIT` : `${Math.max(0, Math.round(clock.limitMs > 0 ? (clock.limitMs - clock.elapsedMs) / 60000 : 0))}m remaining (${pct}%)`}
+</span>
 <div className="w-full bg-surface-container-high h-1.5 rounded-full overflow-hidden">
-<div className="bg-error h-full rounded-full" style={{"width":"100%"}}></div>
+<div className={`h-full rounded-full ${exceededRow ? "bg-error" : "bg-tertiary"}`} style={{ width: `${pct}%` }}></div>
 </div>
 </div>
 </td>
 <td className="py-3 px-3 text-right">
-<button className="min-h-[44px] px-3 py-1.5 rounded bg-error text-on-error font-label-sm text-label-sm font-bold shadow-sm hover:opacity-90 inline-flex items-center gap-1.5 transition-all cursor-pointer">
+{exceededRow ? (
+<button
+  className="min-h-[44px] px-3 py-1.5 rounded bg-error text-on-error font-label-sm text-label-sm font-bold shadow-sm hover:opacity-90 inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+  disabled={busy}
+  onClick={() => void ackAlert(clock.clockKey)}
+  type="button"
+>
 <span className="material-symbols-outlined text-[16px]">gavel</span>
-<span>Deviation</span>
+<span>Acknowledge</span>
 </button>
-</td>
-</tr>
-{/*  Row 2: WARNING (90%)  */}
-<tr className="hover:bg-surface-container-low transition-colors">
-<td className="py-3 px-3">
-<div className="flex flex-col">
-<span className="font-semibold text-on-surface">Insulin Glargine 100 IU/mL</span>
-<span className="font-caption text-caption text-on-surface-variant">3 mL Cartridges</span>
-</div>
-</td>
-<td className="py-3 px-3 font-mono font-label-sm text-label-sm">
-<div className="flex flex-col">
-<span className="text-primary font-bold">LT-26A017</span>
-<span className="text-on-surface-variant">B260117</span>
-</div>
-</td>
-<td className="py-3 px-3">
-<div className="flex items-center gap-1.5 text-on-surface">
-<span className="material-symbols-outlined text-[16px] text-tertiary">conveyor_belt</span>
-<span>Line 04 Buffer</span>
-</div>
-</td>
-<td className="py-3 px-3 font-mono font-bold text-tertiary">0h 54m</td>
-<td className="py-3 px-3 font-mono text-on-surface-variant">1h 00m</td>
-<td className="py-3 px-3">
-<div className="flex flex-col gap-1">
-<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container-highest text-tertiary font-label-sm text-[10px] font-bold w-fit">
-<span className="material-symbols-outlined text-[12px]">timer</span>
-                      6m remaining (90%)
-                    </span>
-<div className="w-full bg-surface-container-high h-1.5 rounded-full overflow-hidden">
-<div className="bg-tertiary h-full rounded-full" style={{"width":"90%"}}></div>
-</div>
-</div>
-</td>
-<td className="py-3 px-3 text-right">
-<button className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-primary font-body-sm text-body-sm font-semibold inline-flex items-center justify-center transition-colors">
+) : (
+<Link
+  className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-primary font-body-sm text-body-sm font-semibold inline-flex items-center justify-center transition-colors"
+  href={`#/binder/${encodeURIComponent(clock.binderId)}`}
+>
                     Inspect
-                  </button>
+                  </Link>
+)}
 </td>
 </tr>
-{/*  Row 3: WARNING (85%)  */}
-<tr className="hover:bg-surface-container-low transition-colors">
-<td className="py-3 px-3">
-<div className="flex flex-col">
-<span className="font-semibold text-on-surface">Adalimumab 40 mg/0.8 mL</span>
-<span className="font-caption text-caption text-on-surface-variant">Autoinjector Pack</span>
-</div>
-</td>
-<td className="py-3 px-3 font-mono font-label-sm text-label-sm">
-<div className="flex flex-col">
-<span className="text-primary font-bold">LT-26A018</span>
-<span className="text-on-surface-variant">B260118</span>
-</div>
-</td>
-<td className="py-3 px-3">
-<div className="flex items-center gap-1.5 text-on-surface">
-<span className="material-symbols-outlined text-[16px] text-secondary">ac_unit</span>
-<span>Cold Room CR-02</span>
-</div>
-</td>
-<td className="py-3 px-3 font-mono font-bold text-tertiary">0h 51m</td>
-<td className="py-3 px-3 font-mono text-on-surface-variant">1h 00m</td>
-<td className="py-3 px-3">
-<div className="flex flex-col gap-1">
-<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container-highest text-tertiary font-label-sm text-[10px] font-bold w-fit">
-<span className="material-symbols-outlined text-[12px]">timer</span>
-                      9m remaining (85%)
-                    </span>
-<div className="w-full bg-surface-container-high h-1.5 rounded-full overflow-hidden">
-<div className="bg-tertiary h-full rounded-full" style={{"width":"85%"}}></div>
-</div>
-</div>
-</td>
-<td className="py-3 px-3 text-right">
-<button className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-primary font-body-sm text-body-sm font-semibold inline-flex items-center justify-center transition-colors">
-                    Inspect
-                  </button>
-</td>
-</tr>
-{/*  Row 4: WARNING (80%)  */}
-<tr className="hover:bg-surface-container-low transition-colors">
-<td className="py-3 px-3">
-<div className="flex flex-col">
-<span className="font-semibold text-on-surface">Insulin Glargine 100 IU/mL</span>
-<span className="font-caption text-caption text-on-surface-variant">3 mL Cartridges</span>
-</div>
-</td>
-<td className="py-3 px-3 font-mono font-label-sm text-label-sm">
-<div className="flex flex-col">
-<span className="text-primary font-bold">LT-26A019</span>
-<span className="text-on-surface-variant">B260119</span>
-</div>
-</td>
-<td className="py-3 px-3">
-<div className="flex items-center gap-1.5 text-on-surface">
-<span className="material-symbols-outlined text-[16px] text-secondary">visibility</span>
-<span>Visual buffer</span>
-</div>
-</td>
-<td className="py-3 px-3 font-mono font-bold text-tertiary">0h 48m</td>
-<td className="py-3 px-3 font-mono text-on-surface-variant">1h 00m</td>
-<td className="py-3 px-3">
-<div className="flex flex-col gap-1">
-<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container-highest text-tertiary font-label-sm text-[10px] font-bold w-fit">
-<span className="material-symbols-outlined text-[12px]">timer</span>
-                      12m remaining (80%)
-                    </span>
-<div className="w-full bg-surface-container-high h-1.5 rounded-full overflow-hidden">
-<div className="bg-tertiary h-full rounded-full" style={{"width":"80%"}}></div>
-</div>
-</div>
-</td>
-<td className="py-3 px-3 text-right">
-<button className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-primary font-body-sm text-body-sm font-semibold inline-flex items-center justify-center transition-colors">
-                    Inspect
-                  </button>
-</td>
-</tr>
-{/*  Row 5: OK (36%)  */}
-<tr className="hover:bg-surface-container-low transition-colors">
-<td className="py-3 px-3">
-<div className="flex flex-col">
-<span className="font-semibold text-on-surface">Filgrastim 300 mcg/0.5 mL</span>
-<span className="font-caption text-caption text-on-surface-variant">PFS Biopharma Pack</span>
-</div>
-</td>
-<td className="py-3 px-3 font-mono font-label-sm text-label-sm">
-<div className="flex flex-col">
-<span className="text-primary font-bold">LT-26A020</span>
-<span className="text-on-surface-variant">B260120</span>
-</div>
-</td>
-<td className="py-3 px-3">
-<div className="flex items-center gap-1.5 text-on-surface">
-<span className="material-symbols-outlined text-[16px] text-secondary">pallet</span>
-<span>Pallet PL-26-000124</span>
-</div>
-</td>
-<td className="py-3 px-3 font-mono text-on-surface font-medium">0h 22m</td>
-<td className="py-3 px-3 font-mono text-on-surface-variant">1h 00m</td>
-<td className="py-3 px-3">
-<div className="flex flex-col gap-1">
-<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-[10px] font-bold w-fit">
-<span className="material-symbols-outlined text-[12px]">check_circle</span>
-                      38m remaining (36%)
-                    </span>
-<div className="w-full bg-surface-container-high h-1.5 rounded-full overflow-hidden">
-<div className="bg-secondary h-full rounded-full" style={{"width":"36%"}}></div>
-</div>
-</div>
-</td>
-<td className="py-3 px-3 text-right">
-<button className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface-variant font-body-sm text-body-sm font-semibold inline-flex items-center justify-center transition-colors">
-                    Inspect
-                  </button>
-</td>
-</tr>
-{/*  Row 6: OK (23%)  */}
-<tr className="hover:bg-surface-container-low transition-colors">
-<td className="py-3 px-3">
-<div className="flex flex-col">
-<span className="font-semibold text-on-surface">Adalimumab 40 mg/0.8 mL</span>
-<span className="font-caption text-caption text-on-surface-variant">Autoinjector Pack</span>
-</div>
-</td>
-<td className="py-3 px-3 font-mono font-label-sm text-label-sm">
-<div className="flex flex-col">
-<span className="text-primary font-bold">LT-26A021</span>
-<span className="text-on-surface-variant">B260121</span>
-</div>
-</td>
-<td className="py-3 px-3">
-<div className="flex items-center gap-1.5 text-on-surface">
-<span className="material-symbols-outlined text-[16px] text-secondary">transfer_within_a_station</span>
-<span>Filling transfer</span>
-</div>
-</td>
-<td className="py-3 px-3 font-mono text-on-surface font-medium">0h 14m</td>
-<td className="py-3 px-3 font-mono text-on-surface-variant">1h 00m</td>
-<td className="py-3 px-3">
-<div className="flex flex-col gap-1">
-<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-[10px] font-bold w-fit">
-<span className="material-symbols-outlined text-[12px]">check_circle</span>
-                      46m remaining (23%)
-                    </span>
-<div className="w-full bg-surface-container-high h-1.5 rounded-full overflow-hidden">
-<div className="bg-secondary h-full rounded-full" style={{"width":"23%"}}></div>
-</div>
-</div>
-</td>
-<td className="py-3 px-3 text-right">
-<button className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface-variant font-body-sm text-body-sm font-semibold inline-flex items-center justify-center transition-colors">
-                    Inspect
-                  </button>
-</td>
-</tr>
+);
+})}
 </tbody>
 </table>
 </div>
@@ -406,9 +375,9 @@ export default function HODQADashboardPage() {
 <div className="px-space-md py-2.5 bg-surface-container-low flex flex-wrap items-center justify-between gap-space-xs">
 <div className="flex items-center gap-2 font-caption text-caption text-on-surface-variant">
 <span className="material-symbols-outlined text-[15px] text-secondary">verified</span>
-<span>All monitored intervals comply with SOP-PTS-041 (Hold Time Verification in Packing Cleanrooms).</span>
+<span>Clocks derived from immutable MovementEvents · acknowledgements are audit-trailed.</span>
 </div>
-<span className="font-label-sm text-label-sm text-on-surface-variant font-mono">Total Lots Active: 6 displayed</span>
+<span className="font-label-sm text-label-sm text-on-surface-variant font-mono">{filteredClocks.length} of {clocks.length} active</span>
 </div>
 </div>
 {/*  Quick Regulatory Reference Box  */}
@@ -419,180 +388,101 @@ export default function HODQADashboardPage() {
 </div>
 <div className="flex flex-col">
 <span className="font-headline-sm text-body-md font-semibold text-on-surface">QA Release Deviation Trigger Notice</span>
-<span className="font-caption text-caption text-on-surface-variant">Any excursion above +0h 00m requires an immediate CAPA log, root-cause tagging, and Department HOD digital countersignature prior to batch progression.</span>
+<span className="font-caption text-caption text-on-surface-variant">Excursions above the configured limit require CAPA logging and HOD countersignature before batch progression.</span>
 </div>
 </div>
-<button className="min-h-[44px] px-3 py-2 rounded-lg bg-surface-container-lowest text-primary font-body-sm text-body-sm font-semibold hover:bg-surface-container-low transition-colors shrink-0">
-          View Protocol SOP-GMP-088
-        </button>
+<Link className="min-h-[44px] px-3 py-2 rounded-lg bg-surface-container-lowest text-primary font-body-sm text-body-sm font-semibold hover:bg-surface-container-low transition-colors shrink-0" href="#/reports">
+          View Reports
+        </Link>
 </div>
 </div>
-{/*  RIGHT NARROW COLUMN: Queue & Deviation Bar Chart (4 cols)  */}
+{/*  RIGHT NARROW COLUMN: Signature Queue & Recent Movements  */}
 <div className="xl:col-span-4 flex flex-col gap-space-md">
-{/*  Section 1: Awaiting My Review / Approval (Replacing Quick Actions)  */}
+{/*  Awaiting My Review  */}
 <div className="rounded-xl bg-surface-container-lowest shadow-sm overflow-hidden flex flex-col">
 <div className="p-space-md bg-surface-container-lowest flex items-center justify-between">
 <div className="flex items-center gap-2">
 <span className="material-symbols-outlined text-secondary text-[22px]">pending_actions</span>
-<h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Awaiting My Review</h3>
+<h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Awaiting Sign-off</h3>
 </div>
-<span className="px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm font-bold">
-            3 Pending Sign-offs
-          </span>
+<span className={`px-2.5 py-0.5 rounded-full font-label-sm text-label-sm font-bold ${pending.length > 0 ? "bg-error-container text-on-error-container" : "bg-secondary-container text-on-secondary-container"}`}>
+  {pending.length} Pending
+</span>
 </div>
 <div className="p-space-md flex flex-col gap-space-sm pt-0">
-{/*  Card 1: Urgent Deviation Review  */}
-<div className="p-3 rounded-lg bg-error-container/20 flex flex-col gap-2 relative">
+{pending.length === 0 && (
+<div className="p-3 rounded-lg bg-surface-container-low font-caption text-caption text-on-surface-variant flex items-center gap-2">
+<span className="material-symbols-outlined text-[18px] text-secondary">check_circle</span>
+No binders awaiting electronic signatures.
+</div>
+)}
+{pending.slice(0, 5).map((item) => {
+  const nextStep = item.route.steps.find((s) => s.required && !s.signed);
+  return (
+<div className={`p-3 rounded-lg flex flex-col gap-2 ${item.route.complete ? "bg-surface-container-low" : "bg-error-container/20"}`} key={item.binderId}>
 <div className="flex items-center justify-between">
-<span className="font-label-sm text-label-sm font-bold text-error font-mono flex items-center gap-1">
-<span className="w-2 h-2 rounded-full bg-error animate-ping"></span>
-                BND-2025-084
-              </span>
-<span className="px-2 py-0.5 rounded bg-error text-on-error font-label-sm text-[10px] font-bold uppercase tracking-wider">
-                Urgent Review
-              </span>
-</div>
-<div className="flex flex-col">
-<span className="font-body-md text-body-md font-semibold text-on-surface">Filgrastim 300 mcg/0.5 mL</span>
-<div className="flex items-center gap-2 font-label-sm text-label-sm font-mono text-on-surface-variant">
-<span>Lot: <strong>LT-26A014</strong></span>
-<span>•</span>
-<span>Batch: <strong>B260114</strong></span>
-</div>
-</div>
-<div className="p-2 rounded bg-surface-container-lowest font-caption text-[11px] text-error flex items-start gap-1.5">
-<span className="material-symbols-outlined text-[14px] shrink-0 mt-0.5">report_problem</span>
-<span>Hold-time excursion deviation attached (+4m). QA countersignature required for quarantine waiver.</span>
-</div>
-<div className="flex items-center justify-between text-on-surface-variant font-caption text-caption pt-1">
-<span>Initiated by: <strong>Anita Shah</strong></span>
-<span>26/02 14:15</span>
-</div>
-<button className="min-h-[44px] w-full mt-1 px-4 py-2 rounded-lg bg-primary-container text-on-primary font-body-sm text-body-sm font-semibold flex items-center justify-center gap-2 shadow-sm hover:opacity-95 transition-all cursor-pointer">
-<span className="material-symbols-outlined text-[18px]">draw</span>
-<span>Review &amp; Sign</span>
-</button>
-</div>
-{/*  Card 2: Stage 2 Inspection Release  */}
-<div className="p-3 rounded-lg bg-surface-container-low flex flex-col gap-2">
-<div className="flex items-center justify-between">
-<span className="font-label-sm text-label-sm font-bold text-primary font-mono">BND-2025-081</span>
+<span className="font-label-sm text-label-sm font-bold text-primary font-mono">{item.binderId.slice(0, 12)}</span>
 <span className="px-2 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px] font-semibold uppercase">
-                Stage 2 Inspection
-              </span>
+  {item.stageName}
+</span>
 </div>
 <div className="flex flex-col">
-<span className="font-body-md text-body-md font-semibold text-on-surface">Insulin Glargine 100 IU/mL</span>
+<span className="font-body-md text-body-md font-semibold text-on-surface">{item.productName}</span>
 <div className="flex items-center gap-2 font-label-sm text-label-sm font-mono text-on-surface-variant">
-<span>Lot: <strong>LT-26A017</strong></span>
+<span>Lot: <strong>{item.lotNo}</strong></span>
 <span>•</span>
-<span>Batch: <strong>B260117</strong></span>
+<span>Batch: <strong>{item.batchNo}</strong></span>
 </div>
 </div>
 <div className="flex items-center justify-between text-on-surface-variant font-caption text-caption pt-1">
-<span>Initiated by: <strong>Anita Shah</strong></span>
-<span>26/02 12:40</span>
+<span>Next: <strong>{nextStep ? nextStep.meaning.replace(/_/g, " ") : "—"}</strong></span>
+<span>{fmtDateTimeFull(new Date(item.createdAt))}</span>
 </div>
-<button className="min-h-[44px] w-full mt-1 px-4 py-2 rounded-lg bg-surface-container-lowest text-primary font-body-sm text-body-sm font-semibold flex items-center justify-center gap-2 hover:bg-surface-container transition-colors cursor-pointer">
+<Link
+  className="min-h-[44px] w-full mt-1 px-4 py-2 rounded-lg bg-primary-container text-on-primary font-body-sm text-body-sm font-semibold flex items-center justify-center gap-2 shadow-sm hover:opacity-95 transition-all"
+  href="#/electronic-signature"
+>
 <span className="material-symbols-outlined text-[18px]">draw</span>
 <span>Review &amp; Sign</span>
-</button>
+</Link>
 </div>
-{/*  Card 3: Cold Chain Transfer  */}
-<div className="p-3 rounded-lg bg-surface-container-low flex flex-col gap-2">
-<div className="flex items-center justify-between">
-<span className="font-label-sm text-label-sm font-bold text-primary font-mono">BND-2025-079</span>
-<span className="px-2 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px] font-semibold uppercase">
-                Cold Chain Transfer
-              </span>
-</div>
-<div className="flex flex-col">
-<span className="font-body-md text-body-md font-semibold text-on-surface">Adalimumab 40 mg/0.8 mL</span>
-<div className="flex items-center gap-2 font-label-sm text-label-sm font-mono text-on-surface-variant">
-<span>Lot: <strong>LT-26A018</strong></span>
-<span>•</span>
-<span>Batch: <strong>B260118</strong></span>
+);
+})}
 </div>
 </div>
-<div className="flex items-center justify-between text-on-surface-variant font-caption text-caption pt-1">
-<span>Initiated by: <strong>Anita Shah</strong></span>
-<span>26/02 11:20</span>
-</div>
-<button className="min-h-[44px] w-full mt-1 px-4 py-2 rounded-lg bg-surface-container-lowest text-primary font-body-sm text-body-sm font-semibold flex items-center justify-center gap-2 hover:bg-surface-container transition-colors cursor-pointer">
-<span className="material-symbols-outlined text-[18px]">draw</span>
-<span>Review &amp; Sign</span>
-</button>
-</div>
-</div>
-</div>
-{/*  Section 2: Bar Chart Card "Hold-Time Deviations Per Week"  */}
+{/*  Recent Movements Today  */}
 <div className="p-space-md rounded-xl bg-surface-container-lowest shadow-sm flex flex-col gap-space-sm">
 <div className="flex items-center justify-between">
 <div className="flex flex-col">
-<h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Hold-Time Deviations / Week</h3>
-<span className="font-caption text-caption text-on-surface-variant">Past 6 rolling production cycles (W03–W08)</span>
+<h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Recent Movements</h3>
+<span className="font-caption text-caption text-on-surface-variant">Last 24h · audit chain</span>
 </div>
-<span className="material-symbols-outlined text-secondary text-[20px]">bar_chart</span>
+<span className="material-symbols-outlined text-secondary text-[20px]">swap_horiz</span>
 </div>
-{/*  SVG Micro Chart  */}
-<div className="relative w-full h-40 pt-4 flex flex-col justify-end">
-{/*  Dotted Target Benchmark Line  */}
-<div className="absolute inset-x-0 top-1/2 flex items-center justify-between pointer-events-none z-10">
-<div className="w-full border-b border-dashed border-tertiary-container/60"></div>
-<span className="px-1.5 py-0.5 rounded bg-surface-container-high text-tertiary font-label-sm text-[9px] font-mono whitespace-nowrap ml-2">GMP Target ≤ 1/wk</span>
+<div className="flex flex-col gap-1.5">
+{eventsToday.length === 0 && (
+<span className="font-caption text-caption text-on-surface-variant">No movements recorded today.</span>
+)}
+{eventsToday.map((event) => (
+<div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-surface-container-low/60" key={event.id}>
+<div className="flex flex-col min-w-0">
+<span className="font-body-sm text-body-sm font-semibold text-on-surface truncate">
+  {event.binder?.productName ?? event.type.replace(/_/g, " ")}
+</span>
+<span className="font-caption text-caption text-on-surface-variant truncate">
+  {event.actor?.fullName ?? event.by ?? "—"} · {event.type.replace(/_/g, " ")}
+</span>
 </div>
-{/*  Weekly Columns Graphic  */}
-<div className="grid grid-cols-6 items-end gap-2 h-28 relative z-0">
-{/*  W03 (0)  */}
-<div className="flex flex-col items-center gap-1.5 h-full justify-end">
-<span className="font-label-sm text-[10px] text-on-surface-variant font-mono">0</span>
-<div className="w-full bg-surface-container-low rounded-t min-h-[4px]"></div>
-<span className="font-label-sm text-[10px] text-on-surface-variant font-mono">W03</span>
+<span className="font-label-sm text-[10px] font-mono text-on-surface-variant whitespace-nowrap">
+  {fmtDateTimeFull(new Date(event.at))}
+</span>
 </div>
-{/*  W04 (1)  */}
-<div className="flex flex-col items-center gap-1.5 h-full justify-end">
-<span className="font-label-sm text-[10px] text-on-surface font-mono font-semibold">1</span>
-<div className="w-full bg-secondary rounded-t h-[25%]"></div>
-<span className="font-label-sm text-[10px] text-on-surface-variant font-mono">W04</span>
-</div>
-{/*  W05 (2)  */}
-<div className="flex flex-col items-center gap-1.5 h-full justify-end">
-<span className="font-label-sm text-[10px] text-tertiary font-mono font-semibold">2</span>
-<div className="w-full bg-tertiary-container rounded-t h-[50%]"></div>
-<span className="font-label-sm text-[10px] text-on-surface-variant font-mono">W05</span>
-</div>
-{/*  W06 (0)  */}
-<div className="flex flex-col items-center gap-1.5 h-full justify-end">
-<span className="font-label-sm text-[10px] text-on-surface-variant font-mono">0</span>
-<div className="w-full bg-surface-container-low rounded-t min-h-[4px]"></div>
-<span className="font-label-sm text-[10px] text-on-surface-variant font-mono">W06</span>
-</div>
-{/*  W07 (1)  */}
-<div className="flex flex-col items-center gap-1.5 h-full justify-end">
-<span className="font-label-sm text-[10px] text-on-surface font-mono font-semibold">1</span>
-<div className="w-full bg-secondary rounded-t h-[25%]"></div>
-<span className="font-label-sm text-[10px] text-on-surface-variant font-mono">W07</span>
-</div>
-{/*  W08 (Current - Active Deviation)  */}
-<div className="flex flex-col items-center gap-1.5 h-full justify-end">
-<span className="font-label-sm text-[10px] text-error font-mono font-bold">1</span>
-<div className="w-full bg-error rounded-t h-[25%] shadow-sm animate-pulse"></div>
-<span className="font-label-sm text-[10px] text-error font-mono font-bold">W08*</span>
-</div>
-</div>
-</div>
-<div className="p-2 rounded-lg bg-surface-container flex items-center justify-between mt-1">
-<div className="flex items-center gap-1.5">
-<span className="w-2 h-2 rounded-full bg-secondary"></span>
-<span className="font-label-sm text-label-sm text-on-surface font-mono font-medium">Avg 0.8 / week</span>
-</div>
-<span className="px-2 py-0.5 rounded bg-surface-container-highest text-secondary font-label-sm text-[10px] font-bold font-mono">100% CAPA CLOSED</span>
+))}
 </div>
 </div>
 </div>
 </div>
-</div>
-
+      </div>
     </AppLayout>
   );
 }

@@ -34,12 +34,14 @@ export const Sidebar: React.FC = () => {
         { title: `${term("coldRoom")} Map`, href: "/cold-room-map", icon: "ac_unit", code: "S10", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
         { title: "Scan & Lookup", href: "/scan-lookup", icon: "barcode_scanner", code: "S11", allowedRoles: ["INITIATOR"] },
         { title: "Tray & Crate Movement", href: "/movements", icon: "sync_alt", code: "S09", allowedRoles: ["INITIATOR", "ADMIN"], permission: "movement.perform" },
+        { title: "Deliveries", href: "/deliveries", icon: "local_shipping", code: "S25", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
       ],
     },
     {
       heading: "Review & Quality",
       items: [
         { title: "HOD / QA Dashboard", href: "/dashboard/hod-qa", icon: "fact_check", code: "S05", allowedRoles: ["HOD", "QA", "ADMIN"] },
+        { title: "AQL Inspection", href: "/aql-inspection", icon: "biotech", code: "S26", allowedRoles: ["HOD", "QA", "ADMIN"] },
         { title: "Reports Hub", href: "/reports", icon: "bar_chart", code: "S12", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
         { title: "Batch Print Layout", href: "/reports/batch-print", icon: "print", code: "S15", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
         { title: "Audit Trail Viewer", href: "/audit-trail", icon: "history_toggle_off", code: "S17", allowedRoles: ["QA", "ADMIN"] },

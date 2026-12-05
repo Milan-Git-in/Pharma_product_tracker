@@ -1,10 +1,93 @@
 "use client";
 
-import React from "react";
-import Link from "next/link";
+import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import AppLayout from "@/components/layout/AppLayout";
+import { useSession } from "@/services/session";
+import { authClient } from "@/services/auth-client";
+import { systemClient } from "@/services/system-client";
+import type { SecurityPolicy } from "@/domain/types";
+
+const FALLBACK_POLICY: SecurityPolicy = {
+  minLength: 8,
+  hardFloor: 6,
+  requireUpper: true,
+  requireNumber: true,
+  requireSpecial: true,
+  historyCount: 3,
+  expiryDays: 60,
+  maxFailedAttempts: 5,
+  idleLockMinutes: 30,
+  autoLogoffAfterLockMinutes: 5,
+};
 
 export default function SessionLockPage() {
+  const router = useRouter();
+  const { currentUser, logout } = useSession();
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [policy, setPolicy] = useState<SecurityPolicy>(FALLBACK_POLICY);
+  const [secondsLeft, setSecondsLeft] = useState(
+    FALLBACK_POLICY.autoLogoffAfterLockMinutes * 60,
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    systemClient.getSecurityPolicy().then((res) => {
+      if (!cancelled && res.ok && res.data?.policy) {
+        setPolicy(res.data.policy);
+        setSecondsLeft(res.data.policy.autoLogoffAfterLockMinutes * 60);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (secondsLeft <= 0) {
+      void handleLogout();
+      return;
+    }
+    const timer = setInterval(() => setSecondsLeft((s) => s - 1), 1000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [secondsLeft]);
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } finally {
+      router.replace("/login");
+    }
+  };
+
+  const handleUnlock = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!currentUser || submitting) return;
+    setSubmitting(true);
+    setError("");
+    const result = await authClient.login(currentUser.userId, password);
+    setSubmitting(false);
+    if (result.ok) {
+      router.replace("/");
+    } else {
+      setError(result.error?.message || "Authentication failed. Verify your password and retry.");
+      setPassword("");
+    }
+  };
+
+  const initials = (currentUser?.fullName ?? "?")
+    .split(/\s+/)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  const countdown = `${String(Math.floor(secondsLeft / 60)).padStart(2, "0")}:${String(secondsLeft % 60).padStart(2, "0")}`;
+
   return (
     <AppLayout screenCode="S03">
       <div className="flex flex-col w-full relative">
@@ -191,7 +274,7 @@ export default function SessionLockPage() {
 <span className="px-2 py-0.5 rounded bg-surface-container font-label-sm text-label-sm text-primary font-mono font-semibold">21 CFR §11.200</span>
 </div>
 <p className="font-body-sm text-body-sm text-on-surface-variant mt-1 leading-normal">
-              Session suspended following 30 minutes of cleanroom terminal inactivity in accordance with GMP Standard Operating Procedure <span className="font-mono text-on-surface font-medium">SOP-SEC-014</span>.
+              Session suspended following {policy.idleLockMinutes} minutes of cleanroom terminal inactivity in accordance with the configured security policy.
             </p>
 </div>
 </div>
@@ -200,26 +283,16 @@ export default function SessionLockPage() {
 <div className="flex items-center justify-between">
 <div className="flex items-center gap-3">
 <div className="w-10 h-10 rounded-full bg-primary-container text-on-primary font-headline-sm text-headline-sm font-semibold flex items-center justify-center shadow-sm">
-                AS
+                {initials}
               </div>
 <div className="flex flex-col">
-<span className="font-headline-sm text-headline-sm font-semibold text-on-surface leading-tight">Anita Shah</span>
-<span className="font-caption text-caption text-on-surface-variant">Initiator • Biopharma Packing Division (Line 2)</span>
+<span className="font-headline-sm text-headline-sm font-semibold text-on-surface leading-tight">{currentUser?.fullName ?? "Unknown user"}</span>
+<span className="font-caption text-caption text-on-surface-variant">{currentUser?.roles?.join(" / ") ?? "No role"} • {currentUser?.userId ?? ""}</span>
 </div>
 </div>
 <span className="font-label-sm text-label-sm font-mono px-2 py-1 rounded bg-secondary-container text-on-secondary-container font-semibold">
-              Sec-L2 Active
+              Session Secured
             </span>
-</div>
-<div className="pt-2 flex flex-wrap items-center gap-2 text-on-surface-variant font-caption text-caption">
-<span className="inline-flex items-center gap-1 font-mono font-medium text-primary">
-<span className="material-symbols-outlined text-[15px]">inventory_2</span>
-              Batch: B260117
-            </span>
-<span>•</span>
-<span className="truncate">Insulin Glargine 100 IU/mL</span>
-<span>•</span>
-<span className="font-mono">WS-PACK-04</span>
 </div>
 </div>
 {/*  Auto-Logoff Countdown Urgent Banner  */}
@@ -228,7 +301,7 @@ export default function SessionLockPage() {
 <div className="flex-1">
 <div className="flex items-center justify-between">
 <span className="font-headline-sm text-body-md font-semibold text-on-error-container">Forced Terminal Logoff Imminent</span>
-<span className="font-label-lg text-label-lg font-mono font-bold text-error bg-surface-container-lowest px-2 py-0.5 rounded shadow-sm" id="countdownTimer">04:32</span>
+<span className="font-label-lg text-label-lg font-mono font-bold text-error bg-surface-container-lowest px-2 py-0.5 rounded shadow-sm">{countdown}</span>
 </div>
 <p className="font-caption text-caption text-on-surface-variant mt-1">
               Unsaved local batch movements and draft scan verification inputs remain safeguarded, but the local workstation session will terminate to prevent unauthorized floor manipulation.
@@ -236,34 +309,55 @@ export default function SessionLockPage() {
 </div>
 </div>
 {/*  Unlock Form  */}
-<form className="space-y-space-md" id="sessionUnlockForm" >
+<form className="space-y-space-md" onSubmit={handleUnlock}>
 <div className="space-y-1.5">
 <div className="flex items-center justify-between">
 <label className="font-caption text-caption font-semibold uppercase tracking-wider text-on-surface-variant flex items-center gap-1" htmlFor="unlockPassword">
 <span className="material-symbols-outlined text-[16px] text-primary">key</span>
                 Re-Authentication Password
               </label>
-<a className="font-caption text-caption text-primary hover:underline font-medium min-h-[32px] inline-flex items-center" href="#">
-                Forgot password?
-              </a>
 </div>
 <div className="relative flex items-center">
-<input autoComplete="current-password" className="w-full h-11 px-3.5 pr-12 rounded-lg bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none focus:ring-2 focus:ring-primary shadow-sm transition-all" id="unlockPassword" placeholder="Enter password to resume active session" required type="password"/>
-<button aria-label="Toggle password visibility" className="absolute right-1 w-10 h-10 flex items-center justify-center text-on-surface-variant hover:text-on-surface min-h-[44px] min-w-[44px]"  type="button">
-<span className="material-symbols-outlined text-[20px]" id="passwordEyeIcon">visibility</span>
+<input
+  autoComplete="current-password"
+  className="w-full h-11 px-3.5 pr-12 rounded-lg bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none focus:ring-2 focus:ring-primary shadow-sm transition-all"
+  id="unlockPassword"
+  placeholder="Enter password to resume active session"
+  required
+  type={showPassword ? "text" : "password"}
+  value={password}
+  onChange={(event) => setPassword(event.target.value)}
+/>
+<button
+  aria-label="Toggle password visibility"
+  className="absolute right-1 w-10 h-10 flex items-center justify-center text-on-surface-variant hover:text-on-surface min-h-[44px] min-w-[44px]"
+  onClick={() => setShowPassword((v) => !v)}
+  type="button"
+>
+<span className="material-symbols-outlined text-[20px]">{showPassword ? "visibility_off" : "visibility"}</span>
 </button>
 </div>
-<p className="hidden font-caption text-caption text-error font-medium mt-1" id="authErrorMsg">
-              Authentication failed. Please verify credentials against the directory.
-            </p>
+{error && (
+<p className="font-caption text-caption text-error font-medium mt-1" role="alert">
+                {error}
+              </p>
+)}
 </div>
 {/*  Action Buttons with GMP 44px min Hit Area  */}
 <div className="flex flex-col sm:flex-row items-center gap-space-sm pt-1">
-<button className="w-full sm:flex-1 min-h-[44px] px-5 py-2.5 rounded-lg bg-primary-container text-on-primary font-headline-sm text-body-md font-semibold flex items-center justify-center gap-2 hover:bg-primary transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-fixed" type="submit">
+<button
+  className="w-full sm:flex-1 min-h-[44px] px-5 py-2.5 rounded-lg bg-primary-container text-on-primary font-headline-sm text-body-md font-semibold flex items-center justify-center gap-2 hover:bg-primary transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-fixed disabled:opacity-60"
+  disabled={submitting || !currentUser}
+  type="submit"
+>
 <span className="material-symbols-outlined text-[20px]">lock_open</span>
-<span>Unlock Session</span>
+<span>{submitting ? "Verifying…" : "Unlock Session"}</span>
 </button>
-<button className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-lg bg-surface-container text-on-surface hover:bg-surface-container-high font-body-md text-body-md font-medium flex items-center justify-center gap-1.5 transition-colors focus:outline-none"  type="button">
+<button
+  className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-lg bg-surface-container text-on-surface hover:bg-surface-container-high font-body-md text-body-md font-medium flex items-center justify-center gap-1.5 transition-colors focus:outline-none"
+  onClick={() => void handleLogout()}
+  type="button"
+>
 <span className="material-symbols-outlined text-[18px] text-on-surface-variant">logout</span>
 <span>Log Out Now</span>
 </button>
@@ -271,23 +365,27 @@ export default function SessionLockPage() {
 </form>
 {/*  Switch User Link  */}
 <div className="flex items-center justify-center pt-1">
-<button className="text-on-surface-variant hover:text-primary font-body-sm text-body-sm inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded hover:bg-surface-container-low transition-colors"  type="button">
+<button
+  className="text-on-surface-variant hover:text-primary font-body-sm text-body-sm inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded hover:bg-surface-container-low transition-colors"
+  onClick={() => void handleLogout()}
+  type="button"
+>
 <span className="material-symbols-outlined text-[18px]">switch_account</span>
-<span>Switch operator account on WS-PACK-04</span>
+<span>Switch operator account</span>
 </button>
 </div>
 {/*  Regulatory Immutable Trail Footer Note  */}
 <div className="pt-space-sm bg-surface-container-lowest flex items-center justify-between text-on-surface-variant font-caption text-caption">
 <div className="flex items-center gap-1.5">
 <span className="material-symbols-outlined text-[16px] text-secondary">fingerprint</span>
-<span>Workstation ID: <strong className="font-mono text-on-surface">WS-PACK-04</strong></span>
+<span>User ID: <strong className="font-mono text-on-surface">{currentUser?.userId ?? "—"}</strong></span>
 </div>
-<span className="font-mono text-on-surface-variant">Audit Ref #AL-892144</span>
-</div>
-</div>
+<span className="font-mono text-on-surface-variant">21 CFR Part 11 Compliant</span>
 </div>
 </div>
 </div>
+</div>
+      </div>
 
     </AppLayout>
   );

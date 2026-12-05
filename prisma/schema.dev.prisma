@@ -121,6 +121,11 @@ enum BarcodeEntity {
   TRAY
 }
 
+enum DeliveryStatus {
+  ACTIVE
+  RETURNED
+}
+
 enum BarcodeFormatEntity {
   RACK
   PALLET
@@ -136,6 +141,12 @@ enum BarcodeSymbology {
 enum TrayInspectionStatus {
   INSPECTED
   UNINSPECTED
+  PARTIALLY_INSPECTED
+}
+
+enum AqlOutcome {
+  PASS
+  FAIL
 }
 
 enum BarcodeSegmentType {
@@ -183,6 +194,9 @@ model AppUser {
   signatures           Signature[]            @relation("SignatureSigner")
   auditEntries         AuditEntry[]            @relation("AuditActor")
   updatedConfigurations SystemConfig[]        @relation("ConfigUpdater")
+  deliveriesCreated    Delivery[]             @relation("DeliveryCreator")
+  aqlChecksSigned      AqlCheck[]             @relation("AqlSigner")
+  aqlChecksUndone      AqlCheck[]             @relation("AqlUndoer")
 
   @@index([departmentId, status])
 }
@@ -369,6 +383,8 @@ model Binder {
   trays               ProductTray[]
   movementEvents      MovementEvent[]
   signatures          Signature[]
+  deliveryItems       DeliveryItem[]
+  aqlChecks           AqlCheck[]
 
   @@index([departmentId, createdAt(sort: Desc), id])
   @@index([stageId, updatedAt(sort: Desc), id])
@@ -389,6 +405,8 @@ model ProductTray {
   creationDate        DateTime?          @db.Timestamptz(3)
   expirationDate      DateTime?          @db.Timestamptz(3)
   inspectionStatus    TrayInspectionStatus?
+  inspectedVialCount  Int?
+  uninspectedVialCount Int?
   palletId            String?            @db.Text
   stageId             String             @db.Text
   locationId          String?            @db.Text
@@ -406,6 +424,7 @@ model ProductTray {
   rack                Rack?              @relation("TrayRack", fields: [rackId], references: [id], onDelete: Restrict)
   movementEvents      MovementEvent[]
   coldRoomExcursions  ColdRoomExcursion[]
+  deliveryItems       DeliveryItem[]
 
   @@unique([binderId, trayNumber])
   @@unique([id, binderId])
@@ -429,6 +448,11 @@ model MovementEvent {
   locationName   String?           @db.VarChar(255)
   equipmentId    String?           @db.Text
   rackId         String?           @db.Text
+  quantitySnapshot Decimal?        @db.Decimal(18, 3)
+  inspectedVialCountSnapshot Int?
+  uninspectedVialCountSnapshot Int?
+  inspectionStatusSnapshot TrayInspectionStatus?
+  dilutionVialCount Int?
   remarks        String            @db.Text
   at             DateTime          @default(now()) @db.Timestamptz(3)
   actorUserId    String            @db.VarChar(255)
@@ -608,6 +632,34 @@ model SystemConfig {
   @@index([updatedByUserId, updatedAt(sort: Desc)])
 }
 
+model AlertAck {
+  clockKey   String   @id @db.VarChar(512)
+  trayId     String   @db.Text
+  binderId   String   @db.Text
+  ruleId     String   @db.VarChar(255)
+  level      String   @db.VarChar(16)
+  ackBy      String   @db.VarChar(255)
+  ackAt      DateTime @db.Timestamptz(3)
+  ackRemarks String   @db.Text
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([trayId])
+  @@index([binderId])
+}
+
+model BackupSnapshot {
+  id              String   @id @db.Text
+  at              DateTime @db.Timestamptz(3)
+  type            String   @db.VarChar(16)
+  counts          Json     @db.JsonB
+  checksum        String   @db.Char(64)
+  payload         Json     @db.JsonB
+  createdByUserId String?  @db.VarChar(255)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([at(sort: Desc)])
+}
+
 model AuditEntry {
   seq               BigInt   @id @default(autoincrement())
   at                DateTime @default(now()) @db.Timestamptz(3)
@@ -641,4 +693,55 @@ model AuditChainHead {
   currentHash  String      @db.Char(64)
   updatedAt    DateTime    @updatedAt @db.Timestamptz(3)
   lastEntry    AuditEntry? @relation(fields: [lastEntrySeq], references: [seq], onDelete: Restrict)
+}
+
+model Delivery {
+  id            String         @id @db.Text
+  code          String         @db.Text
+  codeCanonical String         @unique @db.VarChar(255)
+  status        DeliveryStatus @default(ACTIVE)
+  notes         String?        @db.Text
+  createdBy     String         @db.VarChar(255)
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @db.Timestamptz(3)
+  version       Int            @default(0)
+  creator       AppUser        @relation("DeliveryCreator", fields: [createdBy], references: [userId], onDelete: Restrict)
+  items         DeliveryItem[]
+
+  @@index([status, createdAt(sort: Desc)])
+}
+
+model DeliveryItem {
+  id         String       @id @db.Text
+  deliveryId String       @db.Text
+  binderId   String       @db.Text
+  trayId     String?      @db.Text
+  itemKey    String       @db.Text
+  createdAt  DateTime     @default(now()) @db.Timestamptz(3)
+  delivery   Delivery     @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  binder     Binder       @relation(fields: [binderId], references: [id], onDelete: Restrict)
+  tray       ProductTray? @relation(fields: [trayId], references: [id], onDelete: Restrict)
+
+  @@unique([deliveryId, itemKey])
+  @@index([binderId])
+  @@index([trayId])
+}
+
+model AqlCheck {
+  id            String     @id @db.Text
+  binderId      String     @db.Text
+  outcome       AqlOutcome
+  sampledTrayIds Json?     @db.JsonB
+  remarks       String?    @db.Text
+  traySnapshot  Json?      @db.JsonB
+  signedBy      String     @db.VarChar(255)
+  signedAt      DateTime   @default(now()) @db.Timestamptz(3)
+  undoneAt      DateTime?  @db.Timestamptz(3)
+  undoneBy      String?    @db.VarChar(255)
+  createdAt     DateTime   @default(now()) @db.Timestamptz(3)
+  binder        Binder     @relation(fields: [binderId], references: [id], onDelete: Restrict)
+  signer        AppUser    @relation("AqlSigner", fields: [signedBy], references: [userId], onDelete: Restrict)
+  undoer        AppUser?   @relation("AqlUndoer", fields: [undoneBy], references: [userId], onDelete: Restrict)
+
+  @@index([binderId, createdAt(sort: Desc)])
 }

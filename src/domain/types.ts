@@ -108,7 +108,9 @@ export interface ProductTray {
   quantity?: number;
   creationDate?: string;
   expirationDate?: string;
-  inspectionStatus?: "INSPECTED" | "UNINSPECTED";
+  inspectionStatus?: "INSPECTED" | "UNINSPECTED" | "PARTIALLY_INSPECTED";
+  inspectedVialCount?: number;
+  uninspectedVialCount?: number;
   crateId?: string;
   stageId: string;
   locationId?: string;
@@ -261,9 +263,16 @@ export interface HoldClock {
 export interface Alert {
   id: string;
   binderId: string;
+  trayId?: string;
   ruleId: string;
+  ruleName?: string;
   level: HoldLevel;
   raisedAt: string;
+  startedAt?: string;
+  stoppedAt?: string;
+  elapsedMs?: number;
+  limitMs?: number;
+  percent?: number;
   ackBy?: string;
   ackAt?: string;
   ackRemarks?: string;

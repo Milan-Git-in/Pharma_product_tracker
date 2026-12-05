@@ -777,8 +777,12 @@ export async function updateTrayStorage(
   if (updates.expirationDate && updates.expirationDate < updates.creationDate) {
     throw new BinderValidationError("INVALID_DATE", "Expiration date cannot be before the tray creation date.");
   }
-  if (updates.inspectionStatus !== "INSPECTED" && updates.inspectionStatus !== "UNINSPECTED") {
-    throw new BinderValidationError("INVALID_INSPECTION_STATUS", "Select Inspected or Uninspected.");
+  if (
+    updates.inspectionStatus !== "INSPECTED" &&
+    updates.inspectionStatus !== "UNINSPECTED" &&
+    updates.inspectionStatus !== "PARTIALLY_INSPECTED"
+  ) {
+    throw new BinderValidationError("INVALID_INSPECTION_STATUS", "Select a valid inspection status.");
   }
 
   const currentTray = await tx.productTray.findUnique({ where: { id: trayId } });

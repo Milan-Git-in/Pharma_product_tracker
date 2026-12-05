@@ -15,6 +15,8 @@ import BinderListPage from "@/app/binders/page";
 import BinderFormPage from "@/app/binders/new/page";
 import BinderDetailPage from "@/app/binders/detail/page";
 import MovementDialogsPage from "@/app/movements/page";
+import DeliveriesPage from "@/pages/DeliveriesPage";
+import AqlInspectionPage from "@/pages/AqlInspectionPage";
 import ColdRoomMapPage from "@/app/cold-room-map/page";
 import ScanLookupPage from "@/app/scan-lookup/page";
 import ReportsHubPage from "@/app/reports/page";
@@ -81,8 +83,10 @@ export const HashRouterApp: React.FC = () => {
         <Route path="/cold-room-map" element={<ColdRoomMapPage />} />
         <Route path="/scan-lookup" element={<ScanLookupPage />} />
         <Route path="/movements" element={<MovementDialogsPage />} />
+        <Route path="/deliveries" element={<DeliveriesPage />} />
 
         {/* Review & Quality */}
+        <Route path="/aql-inspection" element={<AqlInspectionPage />} />
         <Route path="/dashboard/hod-qa" element={<HodQaDashboardPage />} />
         <Route path="/reports" element={<ReportsHubPage />} />
         <Route path="/reports/batch-print" element={<BatchReportPrintPage />} />

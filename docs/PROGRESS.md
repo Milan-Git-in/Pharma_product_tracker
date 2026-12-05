@@ -237,11 +237,48 @@
 ---
 
 ### What is Pending:
-- **Phase 1**: Login, passwords, and idle lock (S01 Login logic, S02 Change password rules & checklist, S03 Session lock & re-authentication).
-- **Phase 6**: Binders: list, form, detail, hold-time engine (S06, S07, S08, real-time hold clocks).
-- **Phase 7**: Movements, scan, alerts (S09 movement dialogs, S11 scan lookup, alert notifications; S10 hierarchy is implemented above).
-- **Phase 8**: E-signatures and sign-off (S04 electronic signature dialog, 21 CFR Part 11 manifestation).
-- **Phase 9**: Reports and PDFs (S12 hub, S15 batch report PDF with checksum, inventory & movement reports).
-- **Phase 10**: Security policy, backup/restore, system status (S23 policy editor, S24 snapshots and network recovery).
-- **Phase 11**: Hardening and demo walkthrough.
+- **Phase 11**: Hardening and demo walkthrough (full end-to-end sign-off on target hardware).
+
+---
+
+## Hold-time alerts, e-signatures, reports & system administration
+**Status: IMPLEMENTED** · 05/12/2026
+
+### What Was Built:
+1. **Hold-clock engine (SPEC R3)**: `src/domain/holdtime.ts` computes clocks purely from immutable `MovementEvent`s (start/stop triggers per `HoldRule`); `lib/monitoring/holdclocks.ts` evaluates all trays server-side and derives WARNING/EXCEEDED alerts joined with persisted `AlertAck` rows (`clockKey = trayId|ruleId|startedAtMs`).
+2. **Alert APIs**: `GET /api/alerts`, `POST /api/alerts/ack` (remarks required, permission-gated, audited).
+3. **E-signature route (SPEC R8, 21 CFR Part 11)**: `lib/signatures.ts` — sign-route steps ordered, required meanings enforced, password re-verify, `UserESignMeaning` check, binder lock on route completion, audit entry per signature. APIs: `GET /api/binders/[id]/signatures`, `POST /api/binders/[id]/sign`, `GET /api/signatures/pending` (binders at END stage awaiting required signatures, dept-scoped for HOD).
+4. **Reports (SPEC R5/R9)**: `lib/reports.ts` — cold-room inventory, movement+hold-time, active users, batch (binderId), print log; every render/export writes a `REPORT_PRINTED` audit entry via `POST /api/reports/print` and responses carry a SHA-256 `checksum` of the canonical payload.
+5. **System administration**: `lib/backups.ts` — full-state snapshots of every business table stored in `backup_snapshots` with SHA-256 checksum, verify, and password-gated restore that wipes sessions and preserves audit history. APIs: `GET/POST /api/system/backups`, `GET /api/system/backups/[id]`, `POST .../restore`, plus `/api/system/time`, `/api/system/status`, `/api/system/security-policy` (GET/PUT, admin-gated).
+6. **Pages wired to live APIs**: SessionLockPage (real unlock via `authClient.login`, security-policy-driven idle/auto-logoff countdown), NetworkFailurePage (network-failure simulator toggle, server-time/status telemetry, re-auth modal), ElectronicSignaturePage (binder selector, real sign route + signatures), ReportsHubPage (5 report cards, filters, CSV export, print-log audit), SystemStatusPage (status cards, snapshot registry with search/filter, Backup Now, restore modal with password + reason), HodQaDashboardPage (KPI cards, hold-time watchlist with ack, signature queue, recent movements). `src/app/*/page.tsx` router copies now re-export the wired `src/pages` implementations.
+7. **Schema/migration repair**: restored three drifted migrations (`add_partial_inspection_status`, `add_inspection_count_snapshots`, `validate_inspection_count_constraints`) and `src/domain/inspection-counts.ts` from baseline `53e3e75`; re-added inspection-count columns to `schema.prisma` and `schema.dev.prisma`; applied `20261205074806_alert_ack_backup_snapshots` cleanly on the dev DB.
+8. **Validation**: `npx tsc --noEmit` clean, `next build` clean (56 routes), `npm run test:unit` 11/11 pass, `npm run test:acid` 16/16 pass on the dev Docker stack (dev laptop measurements only).
+
+---
+
+## Deliveries & shipment identifiers (S25)
+**Status: IMPLEMENTED** · 05/12/2026
+
+### What Was Built:
+1. **Schema**: `Delivery` (free-text `code` + unique `codeCanonical`, `ACTIVE|RETURNED` status, notes, optimistic `version`) and `DeliveryItem` (delivery ↔ binder/tray links, `@@unique([deliveryId, itemKey])` prevents duplicate contents per shipment) in both schema files; migration `20261205084905_add_deliveries` applied on dev. Both tables added to backup `TABLE_KEYS`/insert/delete orders.
+2. **API**: `GET/POST /api/deliveries`, `GET/PATCH /api/deliveries/[id]`. Mutations require the INITIATOR role server-side (ADMIN excluded by requirement), CSRF + idempotency-key enforced, mandatory reason on every change.
+3. **Rules**: items resolve from binder id, lot/batch canonical, tray id, or BINDER/TRAY barcode. **Delivery readiness (v2, non-linear workflow)**: a tray qualifies when its current stage `kind = END`; OR it sits at a `PROCESS` stage with a configured transition into an END-kind stage (the packing stage — structural check, survives renames); OR it sits at a `STORAGE` stage whose most recent `STAGE_ENTER` for a *different* stage was END-kind — i.e. packed then returned to cold room (checked via `MovementEvent` history; cold-room self-loops ignored). Whole-binder items require every tray ready (binder `stageId` is static post-creation). Contents immutable after creation; code/status/notes changes write per-field audit entries with old→new values; `SELECT ... FOR UPDATE` + version check prevents lost updates.
+4. **Workflow made reversible**: trays circulate non-linearly per client requirement — added `WorkflowTransition` rows so every stage can return to cold room and adjacent stages are bidirectional (`packed → packing` unpack, `packed → cold room`), mirrored in `SEED_STAGES`. Packed stays the END-kind stage; no new delivery stage added per client ("Packed, simple as it is").
+5. **UI**: `DeliveriesPage` at `/deliveries` (S25, sidebar under Operations) — searchable/filterable registry, create modal accepting one identifier per line, detail modal with immutable contents table and initiator-only edit form (code, status, notes, reason). Non-initiators get view-only.
+6. **Identity separation**: delivery codes never participate in barcode allocation, scanning, trace, hold clocks, or reports — product identity is unchanged, per requirement.
+7. **Smoke-tested on dev Docker stack** (rebuilt app image): unauthenticated rejected; non-final-stage binder/tray rejected (`STAGE_NOT_FINAL`); HOD forbidden (INITIATOR-only); create resolves lot ref + tray id; case-insensitive duplicate code → 409; idempotent replay returns same delivery; PATCH code/status with reason + optimistic version (stale → 409, missing reason → 400); list filters; `DELIVERY_CREATED`/`DELIVERY_UPDATED` audit entries verified in DB. Found and fixed a real bug: `DeliveryItem.itemKey` was globally unique, which would have blocked reshipping a returned binder — now `@@unique([deliveryId, itemKey])` (migration `20261205101500_fix_delivery_item_key_scope`). **v2 deep-check smoke (7/7)**: tray at VI rejected, cold-room tray without packed history rejected, whole binder with unpacked trays rejected, packed→cold-room tray accepted, same tray in a second delivery accepted.
+8. **Validation**: `npx tsc --noEmit` clean, `next build` clean, Docker image rebuilt and verified live on `localhost:3000`.
+
+---
+
+## AQL inspection (post-inspection acceptance check)
+**Status: IMPLEMENTED (v2 — all-trays-inspected gate + diluted-vial sampling + dedicated workbench page)** · 05/12/2026
+
+### What Was Built:
+1. **Schema**: `AqlOutcome` enum (PASS/FAIL) + `AqlCheck` table — binder FK, outcome, sampled trays with per-tray `vialsTaken` (JSONB), remarks, `traySnapshot` (per-tray pre-failure inspection state for exact undo), signer/undoer AppUser FKs, `undoneAt`/`undoneBy`. Migration `20261205110000_add_aql_checks` applied on dev; added to backup TABLE_KEYS/orders. No schema change needed for v2 — `sampledTrayIds` JSONB carries the richer shape.
+2. **Rules** (`lib/aql.ts`, v2): eligibility = batch has trays AND **every tray `inspectionStatus = INSPECTED`** AND no tray at an END-kind stage. Stage order deliberately ignored — trays move back and forth between cold room and inspection, so "fully inspected" is the only reliable gate (v1 used a /visual/i stage-name match; removed). Sampling: QA picks trays (suggested draw = top 2 / middle 2 / bottom 2 by tray number) and enters vials taken per tray; taken vials are **diluted** — `quantity` and `inspectedVialCount` decrement atomically under `FOR UPDATE` for PASS and FAIL alike (validated ≤ inspected count). FAIL additionally resets every tray to `UNINSPECTED` (vial counts zeroed, respecting the DB CHECK) using a snapshot taken **after** dilution so undo never restores consumed vials. Both outcomes require QA role + Argon2id password re-entry; FAIL requires remarks ≥5 chars. Undo = ADMIN role + password, FAIL records only, once.
+3. **API**: `GET /api/aql?binderId=` (status + eligibility + history), `GET /api/aql/pending` (batches awaiting AQL: all trays INSPECTED, none at END, no active PASS), `POST /api/aql` (sign, idempotent; body `samples: [{trayId, vialsTaken}]`), `POST /api/aql/[id]/undo`. Audit: `AQL_CHECK_SIGNED`, `AQL_CHECK_UNDONE`, `AQL_PASSWORD_REJECTED`, `AQL_UNDO_PASSWORD_REJECTED`.
+4. **UI**: dedicated **AQL Inspection** page (`/aql-inspection`, sidebar "Review & Quality", HOD/QA/ADMIN) — pending-batch queue, batch lookup by id, tray table with inspection/vial counts, sign dialog (outcome toggle, tray checkboxes with per-tray vials-taken inputs, remarks, password). BinderDetailPage keeps its AQL section (history + admin undo) updated to the same samples/vials model.
+5. **Smoke-tested on dev Docker stack**: v1 15/15; v2 22/22 — pending queue includes/excludes correctly, all-inspected eligibility gate, dilution decrements `quantity`+`inspectedVialCount` per sampled tray (verified in DB: PASS took 2+3 vials, a second FAIL check took them again → 96/94 remaining), exceeds-inspected 409, role/password gates, FAIL reset + admin undo restoring post-dilution state, double-undo/PASS-undo 409. Test trays restored afterwards; AqlCheck records remain as demo history.
+6. **Validation**: `npx tsc --noEmit` clean, `next build` clean (61 routes incl. `/api/aql/pending`, `/aql-inspection`), Docker image rebuilt and verified live.
 

@@ -13,6 +13,7 @@ import { downloadTrayLabelsA4Pdf } from "@/services/labelPrint";
 import { createIdempotencyKey } from "@/services/auth-client";
 import { useSession } from "@/services/session";
 import { can } from "@/services/permission";
+import { aqlClient, type AqlCheck, type AqlStatus } from "@/services/aql-client";
 import { getProductIdentityKey } from "@/domain/storage";
 import Modal from "@/components/ui/Modal";
 
@@ -105,17 +106,30 @@ export default function BinderDetailPage() {
   const [feedback, setFeedback] = useState<{ type: "error" | "success"; message: string } | null>(null);
   const [crates, setCrates] = useState<StorageCrate[]>([]);
   const [storageTrays, setStorageTrays] = useState<ProductTray[]>([]);
+  const [aql, setAql] = useState<AqlStatus | null>(null);
+  const [aqlOpen, setAqlOpen] = useState(false);
+  const [aqlOutcome, setAqlOutcome] = useState<"PASS" | "FAIL">("PASS");
+  const [aqlSamples, setAqlSamples] = useState<Set<string>>(new Set());
+  const [aqlVials, setAqlVials] = useState<Record<string, number>>({});
+  const [aqlRemarks, setAqlRemarks] = useState("");
+  const [aqlPassword, setAqlPassword] = useState("");
+  const [aqlSubmitting, setAqlSubmitting] = useState(false);
+  const [undoTarget, setUndoTarget] = useState<AqlCheck | null>(null);
+  const [undoPassword, setUndoPassword] = useState("");
+  const [undoSubmitting, setUndoSubmitting] = useState(false);
   const [trayDrafts, setTrayDrafts] = useState<Record<string, {
     quantity: string;
     creationDate: string;
     expirationDate: string;
-    inspectionStatus: "INSPECTED" | "UNINSPECTED";
+    inspectionStatus: NonNullable<ProductTray["inspectionStatus"]>;
     crateId: string;
     reason: string;
   }>>({});
   const canIssueTrays = can(currentUser, "binder.create") || can(currentUser, "barcode.manage");
   const canEditTray = can(currentUser, "binder.edit") || can(currentUser, "barcode.manage");
   const canReissueTrayLabels = can(currentUser, "barcode.manage");
+  const isQa = Boolean(currentUser?.roles?.includes("QA"));
+  const isAdmin = Boolean(currentUser?.roles?.includes("ADMIN"));
   const binderById = useMemo(
     () => new Map(binders.map((binder) => [binder.id, binder])),
     [binders]
@@ -271,6 +285,25 @@ export default function BinderDetailPage() {
     };
   }, [selectedId, refreshVersion]);
 
+  useEffect(() => {
+    if (!selectedId) {
+      setAql(null);
+      return;
+    }
+    let active = true;
+    aqlClient.getStatus(selectedId)
+      .then((response) => {
+        if (!active) return;
+        setAql(response.ok && response.data ? response.data : null);
+      })
+      .catch(() => {
+        if (active) setAql(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedId, refreshVersion]);
+
   const targetTrayId = getRouteTrayId();
   const trayCapacity = trace?.binder.trayCount ?? Number(capacityInput);
   const remainingTraySlots = trace ? Math.max(0, trayCapacity - trace.trays.length) : 0;
@@ -384,6 +417,91 @@ export default function BinderDetailPage() {
       setFeedback({ type: "error", message: error instanceof Error ? error.message : String(error) });
     } finally {
       setPrinting(false);
+    }
+  };
+
+  const openAqlDialog = () => {
+    const suggested = aql?.eligibility.suggestedSampleTrayIds ?? [];
+    setAqlOutcome("PASS");
+    setAqlSamples(new Set(suggested));
+    setAqlVials(Object.fromEntries(suggested.map((trayId) => [trayId, 0])));
+    setAqlRemarks("");
+    setAqlPassword("");
+    setAqlOpen(true);
+  };
+
+  const toggleAqlSample = (trayId: string) => {
+    setAqlSamples((current) => {
+      const next = new Set(current);
+      if (next.has(trayId)) {
+        next.delete(trayId);
+        setAqlVials((vials) => {
+          const copy = { ...vials };
+          delete copy[trayId];
+          return copy;
+        });
+      } else {
+        next.add(trayId);
+        setAqlVials((vials) => ({ ...vials, [trayId]: vials[trayId] ?? 0 }));
+      }
+      return next;
+    });
+  };
+
+  const submitAqlCheck = async () => {
+    if (!trace || !currentUser) return;
+    setAqlSubmitting(true);
+    setFeedback(null);
+    try {
+      const response = await aqlClient.createCheck({
+        binderId: trace.binder.id,
+        outcome: aqlOutcome,
+        samples: Array.from(aqlSamples).map((trayId) => ({
+          trayId,
+          vialsTaken: Number.isSafeInteger(aqlVials[trayId]) ? aqlVials[trayId] : 0,
+        })),
+        remarks: aqlRemarks.trim() || undefined,
+        password: aqlPassword,
+      });
+      if (!response.ok || !response.data) {
+        setFeedback({ type: "error", message: response.error?.message || "Could not record the AQL check." });
+        return;
+      }
+      setAqlOpen(false);
+      setAqlPassword("");
+      setFeedback({
+        type: "success",
+        message:
+          response.data.check.outcome === "FAIL"
+            ? `AQL FAIL signed — ${response.data.check.traysAffected} tray(s) marked uninspected.`
+            : `AQL PASS signed — ${response.data.check.sampledTrays.reduce((sum, tray) => sum + tray.vialsTaken, 0)} vial(s) recorded as diluted.`,
+      });
+      setRefreshVersion((version) => version + 1);
+    } catch (error) {
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setAqlSubmitting(false);
+    }
+  };
+
+  const submitAqlUndo = async () => {
+    if (!undoTarget) return;
+    setUndoSubmitting(true);
+    setFeedback(null);
+    try {
+      const response = await aqlClient.undoCheck(undoTarget.id, undoPassword);
+      if (!response.ok || !response.data) {
+        setFeedback({ type: "error", message: response.error?.message || "Could not undo the AQL check." });
+        return;
+      }
+      setUndoTarget(null);
+      setUndoPassword("");
+      setFeedback({ type: "success", message: "AQL check undone; tray inspection state restored." });
+      setRefreshVersion((version) => version + 1);
+    } catch (error) {
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setUndoSubmitting(false);
     }
   };
 
@@ -560,10 +678,11 @@ export default function BinderDetailPage() {
                                   <label className="text-xs font-semibold text-on-surface-variant">
                                     Inspection
                                     <select value={inspectionStatus}
-                                      onChange={(event) => updateTrayDraft(tray, { inspectionStatus: event.target.value as "INSPECTED" | "UNINSPECTED" })}
+                                      onChange={(event) => updateTrayDraft(tray, { inspectionStatus: event.target.value as NonNullable<ProductTray["inspectionStatus"]> })}
                                       disabled={!canEditTray}
                                       className="mt-1 min-h-10 w-full rounded border border-outline-variant bg-surface px-2 text-sm text-on-surface">
                                       <option value="UNINSPECTED">Uninspected</option>
+                                      <option value="PARTIALLY_INSPECTED">Partially Inspected</option>
                                       <option value="INSPECTED">Inspected</option>
                                     </select>
                                   </label>
@@ -722,6 +841,91 @@ export default function BinderDetailPage() {
             </section>
 
             <section className="rounded-xl bg-surface-container-lowest p-6 shadow-sm">
+              <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                <div>
+                  <h2 className="text-lg font-semibold text-on-surface">AQL inspection</h2>
+                  <p className="mt-1 max-w-2xl text-sm text-on-surface-variant">
+                    Acceptance check once every tray of this batch is fully inspected. QA signs each
+                    result with password re-entry; sampled vials are recorded as diluted and a failure
+                    marks every tray uninspected — undoable only by an Admin.
+                  </p>
+                </div>
+                {isQa && aql?.eligibility.eligible && (
+                  <button
+                    type="button"
+                    onClick={openAqlDialog}
+                    className="min-h-11 shrink-0 rounded-lg bg-primary px-4 py-2 font-semibold text-on-primary"
+                  >
+                    New AQL check
+                  </button>
+                )}
+              </div>
+
+              {aql === null ? (
+                <p className="mt-4 text-sm text-on-surface-variant">Loading AQL status…</p>
+              ) : (
+                <>
+                  {!aql.eligibility.eligible && (
+                    <p className="mt-4 rounded-lg bg-surface-container-low p-3 text-sm text-on-surface-variant">
+                      {aql.eligibility.reason}
+                    </p>
+                  )}
+                  {aql.checks.length === 0 ? (
+                    <p className="mt-4 text-sm text-on-surface-variant">No AQL checks recorded for this batch.</p>
+                  ) : (
+                    <ul className="mt-4 divide-y divide-outline-variant">
+                      {aql.checks.map((check) => (
+                        <li key={check.id} className="flex flex-col gap-2 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                                check.outcome === "FAIL"
+                                  ? "bg-error-container text-on-error-container"
+                                  : "bg-emerald-100 text-emerald-900"
+                              }`}>
+                                {check.outcome === "FAIL" ? "FAIL" : "PASS"}
+                              </span>
+                              {check.undoneAt && (
+                                <span className="rounded-full bg-surface-container-high px-2 py-0.5 text-xs font-medium text-on-surface-variant">
+                                  Undone
+                                </span>
+                              )}
+                              <span className="text-on-surface-variant">
+                                {new Date(check.signedAt).toLocaleString()} · {check.signedByName}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-xs text-on-surface-variant">
+                              Samples: trays {check.sampledTrays.map((tray) => `${tray.trayNumber}${tray.vialsTaken > 0 ? ` (${tray.vialsTaken} vial${tray.vialsTaken === 1 ? "" : "s"})` : ""}`).join(", ") || "—"}
+                              {check.outcome === "FAIL" ? ` · ${check.traysAffected} tray(s) marked uninspected` : ""}
+                              {check.remarks ? ` · ${check.remarks}` : ""}
+                            </p>
+                            {check.undoneAt && (
+                              <p className="mt-0.5 text-xs text-on-surface-variant">
+                                Undone {new Date(check.undoneAt).toLocaleString()} by {check.undoneByName}
+                              </p>
+                            )}
+                          </div>
+                          {isAdmin && check.outcome === "FAIL" && !check.undoneAt && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setUndoPassword("");
+                                setUndoTarget(check);
+                              }}
+                              className="min-h-10 shrink-0 rounded-lg border border-error/50 px-3 text-sm font-semibold text-error"
+                            >
+                              Undo
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+            </section>
+
+            <section className="rounded-xl bg-surface-container-lowest p-6 shadow-sm">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-lg font-semibold text-on-surface">Batch-level history</h2>
                 <Link
@@ -799,6 +1003,179 @@ export default function BinderDetailPage() {
               className="min-h-10 rounded-lg bg-error px-4 text-sm font-semibold text-on-error disabled:opacity-50"
             >
               {reissuing ? "Reissuing…" : "Confirm reissue"}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={aqlOpen}
+        onClose={() => {
+          if (!aqlSubmitting) setAqlOpen(false);
+        }}
+        title="Record AQL inspection"
+        subtitle="Sign the result with your password. A failure marks every tray of this batch uninspected."
+        maxWidth="lg"
+      >
+        <div className="space-y-4">
+          {aqlOutcome === "FAIL" && (
+            <div className="rounded-lg border border-error/40 bg-error-container/30 p-4 text-sm text-on-error-container">
+              <p className="font-semibold">A failed AQL check marks ALL trays of this batch uninspected.</p>
+              <p className="mt-1">This cannot be reversed by QA — only an Admin can undo it.</p>
+            </div>
+          )}
+          <div className="flex gap-2">
+            {(["PASS", "FAIL"] as const).map((outcome) => (
+              <button
+                key={outcome}
+                type="button"
+                onClick={() => setAqlOutcome(outcome)}
+                className={`min-h-10 flex-1 rounded-lg border px-4 text-sm font-semibold ${
+                  aqlOutcome === outcome
+                    ? outcome === "FAIL"
+                      ? "border-error bg-error text-on-error"
+                      : "border-primary bg-primary text-on-primary"
+                    : "border-outline-variant text-on-surface"
+                }`}
+              >
+                {outcome === "FAIL" ? "Fail" : "Pass"}
+              </button>
+            ))}
+          </div>
+          <fieldset>
+            <legend className="text-sm font-medium text-on-surface">Sampled trays</legend>
+            <p className="mt-1 text-xs text-on-surface-variant">
+              Suggested draw: top 2, middle 2, bottom 2 trays. Enter how many vials were taken from each
+              sampled tray — taken vials are recorded as diluted and reduce the tray quantity.
+            </p>
+            <div className="mt-2 grid max-h-64 gap-1 overflow-y-auto rounded-lg border border-outline-variant p-2 sm:grid-cols-2">
+              {(aql?.eligibility.trays ?? []).map((tray) => (
+                <div key={tray.trayId} className="flex items-center gap-2 rounded px-2 py-1 text-sm text-on-surface hover:bg-surface-container-low">
+                  <input
+                    type="checkbox"
+                    checked={aqlSamples.has(tray.trayId)}
+                    onChange={() => toggleAqlSample(tray.trayId)}
+                  />
+                  <span className="flex-1">
+                    Tray {tray.trayNumber} · {tray.stageName}
+                    <span className="block text-[11px] text-on-surface-variant">
+                      {tray.inspectedVialCount ?? "—"} inspected{tray.quantity !== null ? ` / ${tray.quantity} total` : ""}
+                    </span>
+                  </span>
+                  {aqlSamples.has(tray.trayId) && (
+                    <label className="flex items-center gap-1 text-xs text-on-surface-variant">
+                      Vials
+                      <input
+                        type="number"
+                        min={0}
+                        max={tray.inspectedVialCount ?? tray.quantity ?? 10000}
+                        step={1}
+                        value={aqlVials[tray.trayId] ?? 0}
+                        onChange={(event) => {
+                          const parsed = Number.parseInt(event.target.value, 10);
+                          setAqlVials((vials) => ({
+                            ...vials,
+                            [tray.trayId]: Number.isFinite(parsed) && parsed >= 0 ? parsed : 0,
+                          }));
+                        }}
+                        className="w-16 rounded border border-outline-variant bg-surface px-2 py-1 text-right"
+                      />
+                    </label>
+                  )}
+                </div>
+              ))}
+            </div>
+          </fieldset>
+          <label className="flex flex-col gap-1 text-sm font-medium text-on-surface">
+            Remarks{aqlOutcome === "FAIL" ? " (required)" : " (optional)"}
+            <textarea
+              value={aqlRemarks}
+              onChange={(event) => setAqlRemarks(event.target.value)}
+              minLength={aqlOutcome === "FAIL" ? 5 : undefined}
+              maxLength={2_000}
+              rows={3}
+              className="rounded-lg border border-outline-variant bg-surface px-3 py-2"
+              placeholder={aqlOutcome === "FAIL" ? "Describe the AQL failure" : "Optional notes"}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-medium text-on-surface">
+            Confirm with your password
+            <input
+              type="password"
+              value={aqlPassword}
+              onChange={(event) => setAqlPassword(event.target.value)}
+              autoComplete="current-password"
+              className="min-h-10 rounded-lg border border-outline-variant bg-surface px-3"
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={aqlSubmitting}
+              onClick={() => setAqlOpen(false)}
+              className="min-h-10 rounded-lg border border-outline-variant px-4 text-sm font-semibold text-on-surface disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={
+                aqlSubmitting ||
+                aqlSamples.size === 0 ||
+                aqlPassword.length === 0 ||
+                (aqlOutcome === "FAIL" && aqlRemarks.trim().length < 5)
+              }
+              onClick={() => void submitAqlCheck()}
+              className={`min-h-10 rounded-lg px-4 text-sm font-semibold text-on-primary disabled:opacity-50 ${
+                aqlOutcome === "FAIL" ? "bg-error" : "bg-primary"
+              }`}
+            >
+              {aqlSubmitting ? "Signing…" : `Sign ${aqlOutcome === "FAIL" ? "failure" : "pass"}`}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={undoTarget !== null}
+        onClose={() => {
+          if (!undoSubmitting) setUndoTarget(null);
+        }}
+        title="Undo failed AQL check"
+        subtitle="Restores the inspection state every tray had before this failure was signed."
+        maxWidth="md"
+      >
+        <div className="space-y-4">
+          <div className="rounded-lg border border-error/40 bg-error-container/30 p-4 text-sm text-on-error-container">
+            <p className="font-semibold">This restores {undoTarget?.traysAffected ?? 0} tray(s) to their pre-failure inspection state.</p>
+            <p className="mt-1">The undo itself is recorded in the audit trail and cannot be repeated.</p>
+          </div>
+          <label className="flex flex-col gap-1 text-sm font-medium text-on-surface">
+            Confirm with your Admin password
+            <input
+              type="password"
+              value={undoPassword}
+              onChange={(event) => setUndoPassword(event.target.value)}
+              autoComplete="current-password"
+              className="min-h-10 rounded-lg border border-outline-variant bg-surface px-3"
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={undoSubmitting}
+              onClick={() => setUndoTarget(null)}
+              className="min-h-10 rounded-lg border border-outline-variant px-4 text-sm font-semibold text-on-surface disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={undoSubmitting || undoPassword.length === 0}
+              onClick={() => void submitAqlUndo()}
+              className="min-h-10 rounded-lg bg-error px-4 text-sm font-semibold text-on-error disabled:opacity-50"
+            >
+              {undoSubmitting ? "Undoing…" : "Confirm undo"}
             </button>
           </div>
         </div>
