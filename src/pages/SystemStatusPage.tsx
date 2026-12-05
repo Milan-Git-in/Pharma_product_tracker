@@ -136,7 +136,7 @@ export default function BackupRestoreSystemStatusPage() {
 <span>Refresh Status</span>
 </button>
 <button
-  className="min-h-[44px] px-space-lg rounded-lg bg-primary-container hover:bg-primary text-on-primary font-body-sm text-body-sm font-semibold transition-all flex items-center gap-space-xs shadow-sm disabled:opacity-50"
+  className="min-h-[44px] px-space-lg rounded-lg bg-primary-container hover:bg-primary text-on-primary font-body-sm text-body-sm font-semibold transition flex items-center gap-space-xs shadow-sm disabled:opacity-50"
   disabled={!canManageBackups || busy}
   onClick={() => void handleBackupNow()}
   title={canManageBackups ? "Create a manual snapshot now" : "Requires backup.manage permission"}

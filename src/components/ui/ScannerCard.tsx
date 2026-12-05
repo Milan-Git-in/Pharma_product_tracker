@@ -39,7 +39,7 @@ export const ScannerCard: React.FC<{
           <input
             type="text"
             placeholder={placeholder}
-            className="w-full pl-9 pr-24 py-2.5 bg-surface-container-low border border-outline-variant/60 rounded-lg text-xs font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-primary focus:bg-surface-container-lowest transition-all"
+            className="w-full pl-9 pr-24 py-2.5 bg-surface-container-low border border-outline-variant/60 rounded-lg text-xs font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-primary focus:bg-surface-container-lowest transition"
             defaultValue="PL-26-000124"
           />
           <span className="absolute right-2.5 top-1/2 -translate-y-1/2 font-mono text-[10px] text-outline px-1.5 py-0.5 bg-surface-container rounded border border-outline-variant/40">

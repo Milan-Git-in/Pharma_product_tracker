@@ -6,6 +6,9 @@ import AppLayout from "@/components/layout/AppLayout";
 import { useSession } from "@/services/session";
 import { authClient } from "@/services/auth-client";
 import { systemClient } from "@/services/system-client";
+import { bindersClient } from "@/services/binders-client";
+import { monitoringClient } from "@/services/monitoring-client";
+import type { Binder } from "@/domain/types";
 import type { SecurityPolicy } from "@/domain/types";
 
 const FALLBACK_POLICY: SecurityPolicy = {
@@ -32,6 +35,8 @@ export default function SessionLockPage() {
   const [secondsLeft, setSecondsLeft] = useState(
     FALLBACK_POLICY.autoLogoffAfterLockMinutes * 60,
   );
+  const [recentBinders, setRecentBinders] = useState<Binder[]>([]);
+  const [openAlerts, setOpenAlerts] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -40,6 +45,17 @@ export default function SessionLockPage() {
         setPolicy(res.data.policy);
         setSecondsLeft(res.data.policy.autoLogoffAfterLockMinutes * 60);
       }
+    });
+    bindersClient.getBinders().then((res) => {
+      if (cancelled || !res.ok || !res.data) return;
+      const sorted = [...res.data].sort(
+        (a, b) => Date.parse(b.updatedAt || b.createdAt) - Date.parse(a.updatedAt || a.createdAt),
+      );
+      setRecentBinders(sorted.slice(0, 6));
+    });
+    monitoringClient.getAlerts().then((res) => {
+      if (cancelled || !res.ok || !res.data) return;
+      setOpenAlerts(res.data.alerts.length);
     });
     return () => {
       cancelled = true;
@@ -91,15 +107,15 @@ export default function SessionLockPage() {
   return (
     <AppLayout screenCode="S03">
       <div className="flex flex-col w-full relative">
-{/*  In-flight Dashboard Content (Simulated Live Biopharma Terminal in Background)  */}
-<div aria-hidden="true" className="w-full space-y-space-md opacity-45 pointer-events-none select-none transition-all duration-300 filter blur-[1.5px]">
+{/*  In-flight Dashboard Content (live snapshot behind the lock overlay)  */}
+<div aria-hidden="true" className="w-full space-y-space-md opacity-45 pointer-events-none select-none transition duration-300 filter blur-[1.5px]">
 {/*  Top KPI & Operational Context Bar  */}
 <div className="grid grid-cols-1 md:grid-cols-4 gap-gutter">
 <div className="bg-surface-container-lowest p-space-md rounded-lg shadow-sm flex items-center justify-between">
 <div>
-<span className="font-caption text-caption text-on-surface-variant uppercase tracking-wider block">Target Line</span>
-<span className="font-headline-sm text-headline-sm text-primary font-semibold">Packaging Line 02</span>
-<span className="font-label-sm text-label-sm text-secondary block mt-0.5">Continuous Monitoring Active</span>
+<span className="font-caption text-caption text-on-surface-variant uppercase tracking-wider block">Active Batches</span>
+<span className="font-headline-sm text-headline-sm text-primary font-semibold">{recentBinders.length}</span>
+<span className="font-label-sm text-label-sm text-secondary block mt-0.5">Tracked in your scope</span>
 </div>
 <div className="w-10 h-10 rounded-full bg-secondary-container flex items-center justify-center text-on-secondary-container">
 <span className="material-symbols-outlined text-[22px]">precision_manufacturing</span>
@@ -107,9 +123,9 @@ export default function SessionLockPage() {
 </div>
 <div className="bg-surface-container-lowest p-space-md rounded-lg shadow-sm flex items-center justify-between">
 <div>
-<span className="font-caption text-caption text-on-surface-variant uppercase tracking-wider block">Active Batch</span>
-<span className="font-label-lg text-label-lg font-mono text-on-surface font-semibold">B260117</span>
-<span className="font-body-sm text-body-sm text-on-surface-variant block truncate max-w-[150px]">Insulin Glargine 100 IU</span>
+<span className="font-caption text-caption text-on-surface-variant uppercase tracking-wider block">Latest Batch</span>
+<span className="font-label-lg text-label-lg font-mono text-on-surface font-semibold truncate max-w-[160px]">{recentBinders[0]?.batchNo ?? "—"}</span>
+<span className="font-body-sm text-body-sm text-on-surface-variant block truncate max-w-[160px]">{recentBinders[0]?.productName ?? "No batches yet"}</span>
 </div>
 <div className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-primary">
 <span className="material-symbols-outlined text-[22px]">medication</span>
@@ -117,137 +133,66 @@ export default function SessionLockPage() {
 </div>
 <div className="bg-surface-container-lowest p-space-md rounded-lg shadow-sm flex items-center justify-between">
 <div>
-<span className="font-caption text-caption text-on-surface-variant uppercase tracking-wider block">Cumulative Hold Alert</span>
-<span className="font-label-lg text-label-lg font-mono text-error font-semibold">0h 48m / 1h 00m</span>
-<span className="font-caption text-caption text-error font-medium block">Stage Hold Limit: 80%</span>
+<span className="font-caption text-caption text-on-surface-variant uppercase tracking-wider block">Open Hold Alerts</span>
+<span className={`font-label-lg text-label-lg font-mono font-semibold ${(openAlerts ?? 0) > 0 ? "text-error" : "text-on-surface"}`}>{openAlerts ?? "—"}</span>
+<span className="font-caption text-caption text-on-surface-variant block">{(openAlerts ?? 0) > 0 ? "Requires QA review" : "All clocks nominal"}</span>
 </div>
-<div className="w-10 h-10 rounded-full bg-error-container/60 flex items-center justify-center text-error">
-<span className="material-symbols-outlined text-[22px]">timer</span>
+<div className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant">
+<span className="material-symbols-outlined text-[22px]">sensors</span>
 </div>
 </div>
 <div className="bg-surface-container-lowest p-space-md rounded-lg shadow-sm flex items-center justify-between">
 <div>
-<span className="font-caption text-caption text-on-surface-variant uppercase tracking-wider block">Terminal Node</span>
-<span className="font-label-lg text-label-lg font-mono text-on-surface">WS-PACK-04</span>
-<span className="font-label-sm text-label-sm text-on-surface-variant">Cleanroom Class D</span>
+<span className="font-caption text-caption text-on-surface-variant uppercase tracking-wider block">Signed-in Operator</span>
+<span className="font-label-lg text-label-lg font-mono text-on-surface truncate max-w-[160px]">{currentUser?.userId ?? "—"}</span>
+<span className="font-label-sm text-label-sm text-on-surface-variant">{currentUser?.fullName ?? ""}</span>
 </div>
 <div className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant">
 <span className="material-symbols-outlined text-[22px]">desktop_windows</span>
 </div>
 </div>
 </div>
-{/*  Active Line 2 Batches Data Table  */}
+{/*  Active Batches Tracking Table  */}
 <div className="bg-surface-container-lowest rounded-lg shadow-sm overflow-hidden">
 <div className="p-space-md bg-surface-container-low flex items-center justify-between">
 <div className="flex items-center gap-space-sm">
 <span className="material-symbols-outlined text-primary text-[20px]">view_timeline</span>
-<span className="font-headline-sm text-headline-sm text-on-surface font-semibold">Packing Line 2 • Active Lot Tracking Matrix</span>
-<span className="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-variant text-on-surface-variant font-mono">SOP-PKG-0822-v4</span>
-</div>
-<div className="flex items-center gap-2">
-<span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm font-mono">
-<span className="w-1.5 h-1.5 rounded-full bg-secondary"></span>
-            Sync: Nominal
-          </span>
+<span className="font-headline-sm text-headline-sm text-on-surface font-semibold">Recently Updated Batches</span>
+<span className="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-variant text-on-surface-variant font-mono">Live data</span>
 </div>
 </div>
+{recentBinders.length === 0 ? (
+<p className="p-4 font-body-sm text-body-sm text-on-surface-variant">No batch records in scope.</p>
+) : (
 <div className="overflow-x-auto">
 <table className="w-full text-left">
 <thead>
 <tr className="bg-surface-container-low/50 text-on-surface-variant font-caption text-caption uppercase tracking-wider">
-<th className="py-3 px-4">Lot ID</th>
+<th className="py-3 px-4">Lot Number</th>
 <th className="py-3 px-4">Batch Number</th>
-<th className="py-3 px-4">Product Name / Strength</th>
-<th className="py-3 px-4">Current Stage &amp; Station</th>
-<th className="py-3 px-4">Hold Clock &amp; Status</th>
-<th className="py-3 px-4">Pallet &amp; Cold Room</th>
+<th className="py-3 px-4">Product</th>
+<th className="py-3 px-4">Current Stage</th>
+<th className="py-3 px-4">Last Updated</th>
 </tr>
 </thead>
 <tbody className="divide-y divide-surface-container font-body-sm text-body-sm">
-{/*  Row 1: Attention/Amber  */}
-<tr className="bg-surface-container-lowest">
-<td className="py-3.5 px-4 font-label-md text-label-md font-mono font-semibold text-primary">LT-26A017</td>
-<td className="py-3.5 px-4 font-label-md text-label-md font-mono text-on-surface">B260117</td>
-<td className="py-3.5 px-4 font-medium text-on-surface">
-                Insulin Glargine 100 IU/mL
-                <span className="block font-caption text-caption text-on-surface-variant">3 mL Cartridge • Pack Type A</span>
-</td>
+{recentBinders.map((binder) => (
+<tr className="bg-surface-container-lowest" key={binder.id}>
+<td className="py-3.5 px-4 font-label-md text-label-md font-mono font-semibold text-primary">{binder.lotNo}</td>
+<td className="py-3.5 px-4 font-label-md text-label-md font-mono text-on-surface">{binder.batchNo}</td>
+<td className="py-3.5 px-4 font-medium text-on-surface">{binder.productName}{binder.strength ? <span className="block font-caption text-caption text-on-surface-variant">{binder.strength}</span> : null}</td>
 <td className="py-3.5 px-4">
-<div className="flex items-center gap-1.5">
-<span className="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
-<span className="font-semibold text-on-surface">Visual Inspection</span>
-</div>
-<span className="font-caption text-caption text-on-surface-variant block">Automated Camera 02</span>
-</td>
-<td className="py-3.5 px-4">
-<span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm font-mono font-semibold">
-<span className="w-2 h-2 rounded-full bg-error"></span>
-                  0h 48m (Max 1h)
-                </span>
+<span className="font-semibold text-on-surface">{binder.stageSummary || binder.stageId}</span>
 </td>
 <td className="py-3.5 px-4 font-label-sm text-label-sm font-mono text-on-surface-variant">
-                PL-26-000124 • CR-02
-              </td>
+{new Date(binder.updatedAt || binder.createdAt).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })}
+</td>
 </tr>
-{/*  Row 2: Nominal  */}
-<tr className="bg-surface-container-lowest">
-<td className="py-3.5 px-4 font-label-md text-label-md font-mono font-semibold text-primary">LT-26A018</td>
-<td className="py-3.5 px-4 font-label-md text-label-md font-mono text-on-surface">B260118</td>
-<td className="py-3.5 px-4 font-medium text-on-surface">
-                Adalimumab 40 mg/0.8 mL
-                <span className="block font-caption text-caption text-on-surface-variant">Prefilled Syringe • Carton Tier 1</span>
-</td>
-<td className="py-3.5 px-4">
-<div className="flex items-center gap-1.5">
-<span className="w-2 h-2 rounded-full bg-secondary"></span>
-<span>Cold Room Staging</span>
-</div>
-<span className="font-caption text-caption text-on-surface-variant block">Rack RK-CR01-001</span>
-</td>
-<td className="py-3.5 px-4">
-<span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-mono font-semibold">
-<span className="w-2 h-2 rounded-full bg-primary"></span>
-                  0h 22m (OK)
-                </span>
-</td>
-<td className="py-3.5 px-4 font-label-sm text-label-sm font-mono text-on-surface-variant">
-                PL-26-000125 • CR-01
-              </td>
-</tr>
+))}
 </tbody>
 </table>
 </div>
-</div>
-{/*  Secondary Line Health Graph Area  */}
-<div className="grid grid-cols-1 lg:grid-cols-3 gap-gutter">
-<div className="bg-surface-container-lowest p-space-md rounded-lg shadow-sm col-span-2">
-<div className="flex items-center justify-between mb-3">
-<span className="font-headline-sm text-headline-sm text-on-surface font-semibold">Cold Chain Temperature Integrity (CR-01 / CR-02)</span>
-<span className="font-label-sm text-label-sm text-on-surface-variant font-mono">Range: +2.0°C to +8.0°C</span>
-</div>
-<div className="h-32 w-full bg-surface-container-low rounded flex items-center justify-center p-4">
-<svg className="w-full h-full text-secondary" fill="none" preserveAspectRatio="none" viewBox="0 0 600 100">
-<path d="M0 60 Q 50 55, 100 62 T 200 58 T 300 65 T 400 60 T 500 62 T 600 59" fill="none" stroke="currentColor" strokeWidth="2.5"></path>
-<path d="M0 60 Q 50 55, 100 62 T 200 58 T 300 65 T 400 60 T 500 62 T 600 59 L 600 100 L 0 100 Z" fill="currentColor" fill-opacity="0.08"></path>
-</svg>
-</div>
-</div>
-<div className="bg-surface-container-lowest p-space-md rounded-lg shadow-sm flex flex-col justify-between">
-<div>
-<span className="font-headline-sm text-headline-sm text-on-surface font-semibold block mb-1">Station Equipment Check</span>
-<span className="font-caption text-caption text-on-surface-variant">All thermal sensors calibrated through Q3-2025</span>
-</div>
-<div className="space-y-2 mt-4">
-<div className="p-2 rounded bg-surface-container-low flex items-center justify-between">
-<span className="font-body-sm text-body-sm text-on-surface">Vision Cam 02</span>
-<span className="font-label-sm text-label-sm text-secondary font-mono">Online • 99.8%</span>
-</div>
-<div className="p-2 rounded bg-surface-container-low flex items-center justify-between">
-<span className="font-body-sm text-body-sm text-on-surface">Cartoner Seal Unit</span>
-<span className="font-label-sm text-label-sm text-secondary font-mono">Online • 212°C</span>
-</div>
-</div>
-</div>
+)}
 </div>
 </div>
 {/*  Focused GMP Session Lock Modal Overlay  */}
@@ -320,7 +265,7 @@ export default function SessionLockPage() {
 <div className="relative flex items-center">
 <input
   autoComplete="current-password"
-  className="w-full h-11 px-3.5 pr-12 rounded-lg bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none focus:ring-2 focus:ring-primary shadow-sm transition-all"
+  className="w-full h-11 px-3.5 pr-12 rounded-lg bg-surface-container-lowest text-on-surface font-body-md text-body-md outline-none focus:ring-2 focus:ring-primary shadow-sm transition"
   id="unlockPassword"
   placeholder="Enter password to resume active session"
   required

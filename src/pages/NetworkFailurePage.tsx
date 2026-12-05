@@ -335,7 +335,7 @@ export default function NetworkFailureStatePage() {
   onChange={(event) => handleToggle(event.target.checked)}
   type="checkbox"
 />
-<div className="w-12 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:bg-error after:content-[''] after:absolute after:top-[14px] after:left-[8px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full"></div>
+<div className="w-12 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:bg-error after:content-[''] after:absolute after:top-[14px] after:left-[8px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition peer-checked:after:translate-x-full"></div>
 </label>
 </div>
 <div className="p-2 rounded bg-surface-container-lowest text-on-surface font-body-sm text-body-sm flex items-start gap-2">

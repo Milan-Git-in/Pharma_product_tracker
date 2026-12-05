@@ -793,7 +793,7 @@ export default function WorkflowConfigPage({ initialTab = "stages" }: WorkflowCo
                   return (
                     <div
                       key={stage.id}
-                      className={`w-72 bg-surface-container-lowest rounded-xl p-4 flex flex-col justify-between border shadow-xs transition-all relative ${
+                      className={`w-72 bg-surface-container-lowest rounded-xl p-4 flex flex-col justify-between border shadow-xs transition relative ${
                         isStart
                           ? "border-emerald-400 bg-emerald-50/20"
                           : isEnd

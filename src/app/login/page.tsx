@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import packageJson from "../../../package.json";
 import { useSession } from "@/services/session";
 import { authClient } from "@/services/auth-client";
 
+const appVersion = packageJson.version;
 const SHOW_DEMO_ACCOUNTS = process.env.NODE_ENV !== "production";
 
 export default function LoginPage() {
@@ -12,12 +14,33 @@ export default function LoginPage() {
   const { login } = useSession();
   const [activeTab, setActiveTab] = useState<"active" | "locked">("active");
   const [demoOpen, setDemoOpen] = useState(true);
-  const [showUnlockModal, setShowUnlockModal] = useState(false);
   const [userId, setUserId] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [lockedUserId, setLockedUserId] = useState("");
+  const [lockedAt, setLockedAt] = useState<Date | null>(null);
+  const [serverTime, setServerTime] = useState("");
+
+  useEffect(() => {
+    const tick = () =>
+      setServerTime(
+        new Date().toLocaleString("en-GB", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false,
+          timeZone: "UTC",
+        }) + " UTC",
+      );
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, []);
 
   const fillDemo = (nextUserId: string) => {
     setActiveTab("active");
@@ -34,7 +57,11 @@ export default function LoginPage() {
       const res = await authClient.login(userId.trim(), password);
       if (!res.ok || !res.data) {
         setError(res.error?.message || "Sign-in failed.");
-        if (SHOW_DEMO_ACCOUNTS && res.error?.code === "ACCOUNT_LOCKED") setActiveTab("locked");
+        if (res.error?.code === "ACCOUNT_LOCKED") {
+          setLockedUserId(userId.trim());
+          setLockedAt(new Date());
+          if (SHOW_DEMO_ACCOUNTS) setActiveTab("locked");
+        }
         return;
       }
       const signedIn = await login(res.data.user);
@@ -66,7 +93,7 @@ export default function LoginPage() {
 </div>
 <div className="flex items-center gap-1.5 text-on-surface-variant font-label-sm text-label-sm">
 <span className="material-symbols-outlined text-[16px] text-outline">schedule</span>
-<span>Server Time: <span className="font-semibold text-on-surface" id="server-timestamp">26/02/2025 14:30:00 (UTC+00:00)</span></span>
+<span>Server Time: <span className="font-semibold text-on-surface tabular-nums" id="server-timestamp">{serverTime || "—"}</span></span>
 </div>
 </div>
 {/*  AUTHENTICATION CARD HEADER  */}
@@ -193,13 +220,13 @@ export default function LoginPage() {
 </div>
 <div className="flex-1 min-w-0">
 <div className="flex items-center justify-between gap-space-sm flex-wrap">
-<h2 className="font-headline-sm text-headline-sm text-error font-bold">Account Locked (USR-QA-3319)</h2>
+<h2 className="font-headline-sm text-headline-sm text-error font-bold">Account Locked ({lockedUserId || "USR-QA-3319"})</h2>
 <span className="px-2.5 py-1 rounded bg-error text-on-error font-label-sm text-label-sm font-bold uppercase tracking-wider">
               Audit Hold Active
             </span>
 </div>
 <p className="font-label-md text-label-md text-on-error-container mt-1 font-semibold">
-            5 of 5 attempts exceeded • Locked on 26/02/2025 at 14:12:08 UTC
+            5 of 5 attempts exceeded • Locked on {lockedAt ? lockedAt.toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZone: "UTC" }) + " UTC" : "—"}
           </p>
 </div>
 </div>
@@ -221,7 +248,7 @@ export default function LoginPage() {
 </div>
 {/*  Disabled Input Snapshot  */}
 <div className="flex flex-col gap-2 opacity-60 pointer-events-none">
-<input className="w-full min-h-[44px] px-3.5 bg-surface-container-high text-on-surface-variant font-label-md text-label-md rounded-lg" disabled type="text" defaultValue="USR-QA-3319 (Elena Rostova - Suspended)"/>
+<input className="w-full min-h-[44px] px-3.5 bg-surface-container-high text-on-surface-variant font-label-md text-label-md rounded-lg" disabled type="text" defaultValue={lockedUserId ? `${lockedUserId} (Suspended)` : "USR-QA-3319 (Elena Rostova - Suspended)"}/>
 </div>
 {/*  Action buttons for locked state  */}
 <div className="flex flex-col sm:flex-row gap-space-sm pt-1">
@@ -288,7 +315,7 @@ export default function LoginPage() {
 <span className="font-caption text-caption text-on-surface-variant mt-1">Release Sign-off • Batch Deviation Review</span>
 </button>
 {/*  Role 4: System Admin  */}
-<button className="flex flex-col text-left p-space-sm bg-surface-container-lowest hover:bg-surface-container rounded-lg shadow-sm transition-all text-on-surface group"  type="button">
+<button className="flex flex-col text-left p-space-sm bg-surface-container-lowest hover:bg-surface-container rounded-lg shadow-sm transition-all text-on-surface group" type="button" onClick={() => fillDemo("admin1")}>
 <div className="flex items-center justify-between w-full mb-1">
 <span className="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container-highest text-on-surface font-semibold">
             Master Admin
@@ -296,7 +323,7 @@ export default function LoginPage() {
 <span className="material-symbols-outlined text-[16px] text-outline group-hover:text-on-surface transition-colors">touch_app</span>
 </div>
 <span className="font-headline-sm text-headline-sm text-on-surface font-semibold">David Chen</span>
-<span className="font-label-sm text-label-sm text-outline font-medium">USR-ADM-001</span>
+<span className="font-label-sm text-label-sm text-outline font-medium">admin1 · Development fixture</span>
 <span className="font-caption text-caption text-on-surface-variant mt-1">Config • Security • Electronic Audit Manager</span>
 </button>
 </div>
@@ -310,37 +337,8 @@ export default function LoginPage() {
       </p>
 </div>
 <div className="flex items-center justify-between text-outline font-label-sm text-label-sm pt-2">
-<span>Build: PTS-v4.8.2-PROD-VAL</span>
-<span>Terminal: WS-PK-02B</span>
-</div>
-</div>
-{/*  UNLOCK DIALOG MODAL (Simulated)  */}
-<div className="fixed inset-0 bg-inverse-surface/40 backdrop-blur-sm z-50 hidden flex items-center justify-center p-gutter" id="unlock-modal">
-<div className="bg-surface-container-lowest rounded-xl max-w-md w-full p-space-lg shadow-2xl flex flex-col gap-space-md">
-<div className="flex items-start justify-between">
-<div className="flex items-center gap-2 text-primary">
-<span className="material-symbols-outlined text-[24px]">verified_user</span>
-<h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Initiate Account Unlock</h3>
-</div>
-<button className="w-8 h-8 rounded flex items-center justify-center text-outline hover:text-on-surface"  type="button">
-<span className="material-symbols-outlined text-[20px]">close</span>
-</button>
-</div>
-<p className="font-body-sm text-body-sm text-on-surface-variant">
-        To restore access for <span className="font-label-sm text-label-sm font-bold text-on-surface">USR-QA-3319</span>, submit a dual-control QA authorization ticket to the shift supervisor.
-      </p>
-<div className="p-space-sm bg-surface-container-low rounded-lg text-body-sm font-body-sm flex flex-col gap-1">
-<span className="font-label-sm text-label-sm text-outline">QA Incident Ticket ID</span>
-<span className="font-label-md text-label-md font-semibold text-primary">INC-20250226-8819-SEC</span>
-</div>
-<div className="flex items-center justify-end gap-space-sm mt-space-sm">
-<button className="min-h-[44px] px-4 py-2 bg-surface-container rounded-lg text-body-md font-body-md text-on-surface hover:bg-surface-container-high transition-colors"  type="button">
-          Cancel
-        </button>
-<button className="min-h-[44px] px-4 py-2 bg-primary rounded-lg text-body-md font-body-md text-on-primary hover:bg-primary-container shadow-sm transition-colors"  type="button">
-          Transmit to QA Lead
-        </button>
-</div>
+<span>PTS v{appVersion}</span>
+<span>{process.env.NODE_ENV === "production" ? "Production" : "Development"} build</span>
 </div>
 </div>
 </div>

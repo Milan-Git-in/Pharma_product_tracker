@@ -30,7 +30,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
           <select
             ref={ref}
             id={selectId}
-            className={`w-full h-10 px-3 pr-8 bg-surface-container-lowest border rounded-lg text-xs font-body-md text-on-surface transition-all focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer disabled:bg-surface-container-high disabled:opacity-60 ${
+            className={`w-full h-10 px-3 pr-8 bg-surface-container-lowest border rounded-lg text-xs font-body-md text-on-surface transition focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer disabled:bg-surface-container-high disabled:opacity-60 ${
               error ? "border-error focus:ring-error" : "border-outline-variant/60"
             } ${className}`}
             {...props}

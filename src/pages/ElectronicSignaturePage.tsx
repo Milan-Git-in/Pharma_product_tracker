@@ -403,7 +403,7 @@ export default function ElectronicSignatureDialogPage() {
               Clear
             </button>
 <button
-  className="min-h-[44px] px-space-xl rounded-lg bg-primary text-on-primary font-body-md font-semibold transition-all flex items-center gap-2 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
+  className="min-h-[44px] px-space-xl rounded-lg bg-primary text-on-primary font-body-md font-semibold transition flex items-center gap-2 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
   disabled={!canSubmit}
   type="submit"
 >

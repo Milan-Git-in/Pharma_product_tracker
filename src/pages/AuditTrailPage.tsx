@@ -8,6 +8,7 @@ import Modal from "@/components/ui/Modal";
 import RecordAuditDrawer from "@/components/audit/RecordAuditDrawer";
 import { AuditEntry } from "@/domain/types";
 import { auditClient } from "@/services/audit-client";
+import { bindersClient } from "@/services/binders-client";
 import { useSession } from "@/services/session";
 import { can } from "@/services/permission";
 import { fmtDateTimeFull, fmtDate } from "@/services/format";
@@ -20,6 +21,8 @@ export default function AuditTrailPage() {
 
   const [entries, setEntries] = useState<AuditEntry[]>([]);
   const [loading, setLoading] = useState(false);
+  const [productOptions, setProductOptions] = useState<string[]>([]);
+  const [userOptions, setUserOptions] = useState<Array<{ userId: string; fullName: string }>>([]);
 
   // Filters state
   const [fromDate, setFromDate] = useState("");
@@ -82,6 +85,24 @@ export default function AuditTrailPage() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!hasViewPermission) return;
+    bindersClient.getBinders().then((res) => {
+      if (!res.ok || !res.data) return;
+      const names = Array.from(new Set(res.data.map((b) => b.productName).filter(Boolean))).sort();
+      setProductOptions(names);
+    });
+    auditClient.getAuditLog({}).then((res) => {
+      if (!res.ok || !res.data) return;
+      const seen = new Map<string, string>();
+      for (const entry of res.data) {
+        if (entry.userId && !seen.has(entry.userId)) seen.set(entry.userId, entry.fullName || entry.userId);
+      }
+      setUserOptions(Array.from(seen.entries()).map(([userId, fullName]) => ({ userId, fullName })).sort((a, b) => a.fullName.localeCompare(b.fullName)));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasViewPermission]);
 
   useEffect(() => {
     if (hasViewPermission) {
@@ -397,13 +418,10 @@ export default function AuditTrailPage() {
                 className="w-full h-10 px-2 bg-surface-container-low border border-outline-variant/60 rounded-lg text-xs font-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
               >
                 <option value="ALL">All Users</option>
-                <option value="admin1">David Chen (Admin)</option>
-                <option value="init1">Anita Shah (Initiator)</option>
-                <option value="init2">Raj Patel (Initiator)</option>
-                <option value="hod1">Dr. Marcus Vance (HOD)</option>
-                <option value="qa1">Elena Rostova (QA)</option>
-                <option value="newuser1">Priya Nair (Operator)</option>
                 <option value="SYSTEM">System Bootstrapper</option>
+                {userOptions.map((user) => (
+                  <option key={user.userId} value={user.userId}>{user.fullName} ({user.userId})</option>
+                ))}
               </select>
             </div>
 
@@ -421,12 +439,9 @@ export default function AuditTrailPage() {
                 className="w-full h-10 px-2 bg-surface-container-low border border-outline-variant/60 rounded-lg text-xs font-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
               >
                 <option value="ALL">All Products</option>
-                <option value="Insulin Glargine">Insulin Glargine 100 IU/mL</option>
-                <option value="Adalimumab">Adalimumab 40 mg/0.8 mL</option>
-                <option value="Filgrastim">Filgrastim 300 mcg/0.5 mL</option>
-                <option value="Trastuzumab">Trastuzumab 440 mg</option>
-                <option value="Rituximab">Rituximab 500 mg/50 mL</option>
-                <option value="Erythropoietin">Erythropoietin 4000 IU/mL</option>
+                {productOptions.map((name) => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
               </select>
             </div>
 

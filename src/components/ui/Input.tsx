@@ -45,7 +45,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           <input
             ref={ref}
             id={inputId}
-            className={`w-full h-10 px-3 bg-surface-container-lowest border rounded-lg text-xs text-on-surface transition-all focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary disabled:bg-surface-container-high disabled:opacity-60 ${
+            className={`w-full h-10 px-3 bg-surface-container-lowest border rounded-lg text-xs text-on-surface transition-[border-color,box-shadow] duration-150 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary disabled:bg-surface-container-high disabled:opacity-60 ${
               leftIcon ? "pl-9" : ""
             } ${rightAction ? "pr-12" : ""} ${
               monospace ? "font-mono" : "font-body-md"

@@ -162,7 +162,7 @@ export default function HODQADashboardPage() {
 <span>Refresh</span>
 </button>
 <Link
-  className="min-h-[44px] px-4 py-2 rounded-lg bg-primary-container text-on-primary font-body-sm text-body-sm font-semibold flex items-center gap-2 shadow-sm hover:opacity-95 transition-all"
+  className="min-h-[44px] px-4 py-2 rounded-lg bg-primary-container text-on-primary font-body-sm text-body-sm font-semibold flex items-center gap-2 shadow-sm hover:opacity-95 transition"
   href="#/reports"
 >
 <span className="material-symbols-outlined text-[18px]">picture_as_pdf</span>
@@ -348,7 +348,7 @@ export default function HODQADashboardPage() {
 <td className="py-3 px-3 text-right">
 {exceededRow ? (
 <button
-  className="min-h-[44px] px-3 py-1.5 rounded bg-error text-on-error font-label-sm text-label-sm font-bold shadow-sm hover:opacity-90 inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+  className="min-h-[44px] px-3 py-1.5 rounded bg-error text-on-error font-label-sm text-label-sm font-bold shadow-sm hover:opacity-90 inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
   disabled={busy}
   onClick={() => void ackAlert(clock.clockKey)}
   type="button"
@@ -439,7 +439,7 @@ No binders awaiting electronic signatures.
 <span>{fmtDateTimeFull(new Date(item.createdAt))}</span>
 </div>
 <Link
-  className="min-h-[44px] w-full mt-1 px-4 py-2 rounded-lg bg-primary-container text-on-primary font-body-sm text-body-sm font-semibold flex items-center justify-center gap-2 shadow-sm hover:opacity-95 transition-all"
+  className="min-h-[44px] w-full mt-1 px-4 py-2 rounded-lg bg-primary-container text-on-primary font-body-sm text-body-sm font-semibold flex items-center justify-center gap-2 shadow-sm hover:opacity-95 transition"
   href="#/electronic-signature"
 >
 <span className="material-symbols-outlined text-[18px]">draw</span>

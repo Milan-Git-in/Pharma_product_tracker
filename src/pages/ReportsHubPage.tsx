@@ -309,7 +309,7 @@ export default function ReportsHubPage() {
   const active = selected?.type === card.type && report !== null;
   return (
 <div
-  className={`bg-surface-container-lowest rounded-lg p-space-md flex flex-col justify-between transition-all cursor-pointer shadow-sm group ${
+  className={`bg-surface-container-lowest rounded-lg p-space-md flex flex-col justify-between transition cursor-pointer shadow-sm group ${
     active ? "border-2 border-primary-container ring-1 ring-primary-container/20" : "border border-outline-variant hover:border-secondary"
   }`}
   key={card.type}

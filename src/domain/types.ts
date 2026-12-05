@@ -215,6 +215,7 @@ export interface MovementEvent {
   remarks: string;
   at: string;
   by: string; // userId
+  actor?: { fullName: string } | null;
   durationMs?: number;
 }
 

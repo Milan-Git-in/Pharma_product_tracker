@@ -44,3 +44,5 @@ next-env.d.ts
 /src/generated/prisma/
 
 # End of https://www.toptal.com/developers/gitignore/api/nextjs
+.playwright-cli/
+/*.png

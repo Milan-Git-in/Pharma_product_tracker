@@ -484,7 +484,7 @@ export default function MastersCatalogPage() {
         >
           <button
             onClick={() => setActiveTab("department")}
-            className={`min-h-[44px] px-space-md rounded-lg font-body-md text-sm flex items-center gap-space-xs transition-all whitespace-nowrap ${
+            className={`min-h-[44px] px-space-md rounded-lg font-body-md text-sm flex items-center gap-space-xs transition whitespace-nowrap ${
               activeTab === "department"
                 ? "bg-surface-container-lowest text-primary font-bold shadow-xs border border-outline-variant/40"
                 : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
@@ -499,7 +499,7 @@ export default function MastersCatalogPage() {
 
           <button
             onClick={() => setActiveTab("location")}
-            className={`min-h-[44px] px-space-md rounded-lg font-body-md text-sm flex items-center gap-space-xs transition-all whitespace-nowrap ${
+            className={`min-h-[44px] px-space-md rounded-lg font-body-md text-sm flex items-center gap-space-xs transition whitespace-nowrap ${
               activeTab === "location"
                 ? "bg-surface-container-lowest text-primary font-bold shadow-xs border border-outline-variant/40"
                 : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
@@ -514,7 +514,7 @@ export default function MastersCatalogPage() {
 
           <button
             onClick={() => setActiveTab("rack")}
-            className={`min-h-[44px] px-space-md rounded-lg font-body-md text-sm flex items-center gap-space-xs transition-all whitespace-nowrap ${
+            className={`min-h-[44px] px-space-md rounded-lg font-body-md text-sm flex items-center gap-space-xs transition whitespace-nowrap ${
               activeTab === "rack"
                 ? "bg-surface-container-lowest text-primary font-bold shadow-xs border border-outline-variant/40"
                 : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
@@ -529,7 +529,7 @@ export default function MastersCatalogPage() {
 
           <button
             onClick={() => setActiveTab("pallet")}
-            className={`min-h-[44px] px-space-md rounded-lg font-body-md text-sm flex items-center gap-space-xs transition-all whitespace-nowrap ${
+            className={`min-h-[44px] px-space-md rounded-lg font-body-md text-sm flex items-center gap-space-xs transition whitespace-nowrap ${
               activeTab === "pallet"
                 ? "bg-surface-container-lowest text-primary font-bold shadow-xs border border-outline-variant/40"
                 : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
@@ -553,7 +553,7 @@ export default function MastersCatalogPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={`Search ${activeTab}s by code, name, barcode, or parent...`}
-              className="w-full min-h-[44px] pl-10 pr-4 rounded-lg bg-surface-container-low text-on-surface placeholder:text-on-surface-variant font-body-md text-sm focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 border border-transparent focus:border-primary transition-all"
+              className="w-full min-h-[44px] pl-10 pr-4 rounded-lg bg-surface-container-low text-on-surface placeholder:text-on-surface-variant font-body-md text-sm focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 border border-transparent focus:border-primary transition"
             />
           </div>
 
@@ -1232,7 +1232,7 @@ export default function MastersCatalogPage() {
                 <button
                   type="button"
                   onClick={() => setPrintPreset("50x25")}
-                  className={`p-2.5 rounded-lg text-left border transition-all ${
+                  className={`p-2.5 rounded-lg text-left border transition ${
                     printPreset === "50x25"
                       ? "bg-primary text-on-primary border-primary shadow-xs"
                       : "bg-surface-container-low text-on-surface border-outline-variant/40"
@@ -1245,7 +1245,7 @@ export default function MastersCatalogPage() {
                 <button
                   type="button"
                   onClick={() => setPrintPreset("100x50")}
-                  className={`p-2.5 rounded-lg text-left border transition-all ${
+                  className={`p-2.5 rounded-lg text-left border transition ${
                     printPreset === "100x50"
                       ? "bg-primary text-on-primary border-primary shadow-xs"
                       : "bg-surface-container-low text-on-surface border-outline-variant/40"

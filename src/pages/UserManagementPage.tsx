@@ -513,7 +513,7 @@ export default function UserManagementPage() {
         {/* Main Content Area: Table + Side Drawer */}
         <div className="relative grid grid-cols-1 xl:grid-cols-12 gap-space-lg items-start">
           {/* Table Column */}
-          <div className={`${isDrawerOpen ? "xl:col-span-8" : "xl:col-span-12"} flex flex-col gap-space-md transition-all`}>
+          <div className={`${isDrawerOpen ? "xl:col-span-8" : "xl:col-span-12"} flex flex-col gap-space-md transition`}>
             <div className="bg-surface-container-lowest p-space-sm rounded-xl shadow-xs border border-outline-variant/40 overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse font-body-md text-xs">
@@ -749,7 +749,7 @@ export default function UserManagementPage() {
 
           {/* SIDE DRAWER (Add / Edit Panel) */}
           {isDrawerOpen && (
-            <div className="xl:col-span-4 bg-surface-container-lowest rounded-xl shadow-md border border-outline-variant/50 p-space-lg flex flex-col justify-between transition-all">
+            <div className="xl:col-span-4 bg-surface-container-lowest rounded-xl shadow-md border border-outline-variant/50 p-space-lg flex flex-col justify-between transition">
               <div className="space-y-space-md">
                 {/* Drawer Header */}
                 <div className="flex items-start justify-between pb-space-sm border-b border-outline-variant/30">

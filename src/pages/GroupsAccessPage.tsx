@@ -460,7 +460,7 @@ export default function GroupsAccessPage() {
           </div>
           <Link
             href="/audit-trail"
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-surface-container-lowest text-primary font-headline-sm text-xs font-semibold shadow-xs hover:bg-surface-container border border-outline-variant/40 transition-all min-h-[44px] shrink-0 self-start md:self-auto"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-surface-container-lowest text-primary font-headline-sm text-xs font-semibold shadow-xs hover:bg-surface-container border border-outline-variant/40 transition min-h-[44px] shrink-0 self-start md:self-auto"
           >
             <span className="material-symbols-outlined text-[18px]">history</span>
             <span>View Permission Audit History (S17)</span>
@@ -501,7 +501,7 @@ export default function GroupsAccessPage() {
                   <div
                     key={group.id}
                     onClick={() => setSelectedGroupId(group.id)}
-                    className={`relative p-space-md rounded-xl bg-surface-container-lowest shadow-xs cursor-pointer transition-all border ${
+                    className={`relative p-space-md rounded-xl bg-surface-container-lowest shadow-xs cursor-pointer transition border ${
                       isSelected
                         ? "border-primary ring-2 ring-primary/20 bg-primary-container/10"
                         : "border-outline-variant/40 hover:bg-surface-container-low"

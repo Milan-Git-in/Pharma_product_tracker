@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 
 export interface ModalProps {
   isOpen: boolean;
@@ -21,8 +21,6 @@ export const Modal: React.FC<ModalProps> = ({
   footer,
   maxWidth = "lg",
 }) => {
-  if (!isOpen) return null;
-
   const maxWidthClasses = {
     sm: "max-w-sm",
     md: "max-w-md",
@@ -31,10 +29,26 @@ export const Modal: React.FC<ModalProps> = ({
     "2xl": "max-w-2xl",
   }[maxWidth];
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-inverse-surface/60 backdrop-blur-xs animate-in fade-in duration-150">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-inverse-surface/60 backdrop-blur-xs animate-fade-in"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div
-        className={`w-full ${maxWidthClasses} bg-surface-container-lowest rounded-xl border border-outline-variant/40 shadow-[0_8px_30px_rgb(0,0,0,0.12)] overflow-hidden flex flex-col`}
+        className={`w-full ${maxWidthClasses} bg-surface-container-lowest rounded-xl border border-outline-variant/40 shadow-[0_8px_30px_rgb(0,0,0,0.12)] overflow-hidden flex flex-col animate-pop-in`}
         role="dialog"
         aria-modal="true"
       >

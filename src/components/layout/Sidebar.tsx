@@ -105,16 +105,19 @@ export const Sidebar: React.FC = () => {
                   <Link
                     key={itemIdx}
                     href={item.href}
-                    className={`flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors min-h-[40px] ${
+                    className={`group relative flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors duration-150 min-h-[40px] ${
                       active
-                        ? "bg-primary-container text-on-primary font-semibold shadow-xs"
+                        ? "bg-primary/10 text-primary font-semibold"
                         : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
                     }`}
                   >
+                    {active && (
+                      <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-r-full bg-primary" />
+                    )}
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        className={`material-symbols-outlined text-[18px] flex-shrink-0 ${
-                          active ? "text-on-primary" : "text-outline"
+                        className={`material-symbols-outlined text-[18px] flex-shrink-0 transition-colors duration-150 ${
+                          active ? "text-primary" : "text-outline group-hover:text-on-surface-variant"
                         }`}
                       >
                         {item.icon}
@@ -122,10 +125,10 @@ export const Sidebar: React.FC = () => {
                       <span className="truncate">{item.title}</span>
                     </div>
                     <span
-                      className={`font-mono text-[10px] px-1.5 py-0.2 rounded ${
+                      className={`font-mono text-[10px] px-1.5 py-0.2 rounded transition-colors duration-150 ${
                         active
-                          ? "bg-on-primary-container/20 text-on-primary"
-                          : "bg-surface-container text-outline"
+                          ? "bg-primary/15 text-primary"
+                          : "bg-surface-container text-outline group-hover:bg-surface-container-high"
                       }`}
                     >
                       {item.code}

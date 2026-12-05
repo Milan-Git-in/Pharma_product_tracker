@@ -619,7 +619,7 @@ export default function BarcodeDesignerLabelPrintPage() {
                       <button
                         key={ent}
                         onClick={() => setActiveEntity(entKey)}
-                        className={`min-h-[44px] p-2.5 rounded-lg transition-all flex flex-col items-center justify-center gap-1 border ${
+                        className={`min-h-[44px] p-2.5 rounded-lg transition flex flex-col items-center justify-center gap-1 border ${
                           isSelected
                             ? "bg-primary text-on-primary border-primary shadow-xs font-bold"
                             : "bg-surface-container-low text-on-surface-variant border-transparent hover:bg-surface-container hover:text-on-surface"
@@ -644,7 +644,7 @@ export default function BarcodeDesignerLabelPrintPage() {
                 <div className="grid grid-cols-2 gap-space-sm">
                   <button
                     onClick={() => setSymbology("CODE128")}
-                    className={`min-h-[44px] p-2.5 rounded-lg transition-all flex items-center justify-center gap-space-sm border ${
+                    className={`min-h-[44px] p-2.5 rounded-lg transition flex items-center justify-center gap-space-sm border ${
                       symbology === "CODE128"
                         ? "bg-primary text-on-primary border-primary shadow-xs"
                         : "bg-surface-container-low text-on-surface-variant border-transparent hover:bg-surface-container hover:text-on-surface"
@@ -659,7 +659,7 @@ export default function BarcodeDesignerLabelPrintPage() {
 
                   <button
                     onClick={() => setSymbology("QR")}
-                    className={`min-h-[44px] p-2.5 rounded-lg transition-all flex items-center justify-center gap-space-sm border ${
+                    className={`min-h-[44px] p-2.5 rounded-lg transition flex items-center justify-center gap-space-sm border ${
                       symbology === "QR"
                         ? "bg-primary text-on-primary border-primary shadow-xs"
                         : "bg-surface-container-low text-on-surface-variant border-transparent hover:bg-surface-container hover:text-on-surface"
@@ -708,7 +708,7 @@ export default function BarcodeDesignerLabelPrintPage() {
                 {segments.map((seg, idx) => (
                   <div
                     key={seg.id}
-                    className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-space-sm p-3 rounded-lg border transition-all ${
+                    className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-space-sm p-3 rounded-lg border transition ${
                       seg.active
                         ? "bg-surface-container-low border-outline-variant/30 text-on-surface"
                         : "bg-surface-container-lowest/60 border-dashed border-outline-variant/20 opacity-60 text-outline"
@@ -949,7 +949,7 @@ export default function BarcodeDesignerLabelPrintPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedSize("50x25")}
-                  className={`p-3 rounded-lg border transition-all text-left flex flex-col ${
+                  className={`p-3 rounded-lg border transition text-left flex flex-col ${
                     selectedSize === "50x25"
                       ? "bg-primary text-on-primary border-primary shadow-xs"
                       : "bg-surface-container-low text-on-surface-variant border-transparent hover:bg-surface-container"
@@ -962,7 +962,7 @@ export default function BarcodeDesignerLabelPrintPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedSize("100x50")}
-                  className={`p-3 rounded-lg border transition-all text-left flex flex-col ${
+                  className={`p-3 rounded-lg border transition text-left flex flex-col ${
                     selectedSize === "100x50"
                       ? "bg-primary text-on-primary border-primary shadow-xs"
                       : "bg-surface-container-low text-on-surface-variant border-transparent hover:bg-surface-container"

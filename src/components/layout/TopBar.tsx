@@ -1,8 +1,12 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import packageJson from "../../../package.json";
 import { useSession } from "@/services/session";
 import { useToast } from "@/components/ui/Toast";
+import { monitoringClient } from "@/services/monitoring-client";
+
+const appVersion = packageJson.version;
 
 interface TopBarProps {
   currentScreenCode?: string;
@@ -12,6 +16,25 @@ export const TopBar: React.FC<TopBarProps> = ({ currentScreenCode = "" }) => {
   const { currentUser, currentRole, setRole, logout, serverTimeStr } = useSession();
   const { showToast } = useToast();
   const router = useRouter();
+  const [alertCount, setAlertCount] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      monitoringClient
+        .getAlerts()
+        .then((res) => {
+          if (!cancelled && res.ok) setAlertCount(res.data?.alerts.length ?? 0);
+        })
+        .catch(() => {});
+    };
+    load();
+    const interval = setInterval(load, 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, []);
 
   const roleLabels: Record<string, string> = {
     INITIATOR: "Floor Operator (Initiator)",
@@ -48,11 +71,11 @@ export const TopBar: React.FC<TopBarProps> = ({ currentScreenCode = "" }) => {
                 PTS Biopharma
               </span>
               <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-surface-container border border-outline-variant/40 text-on-surface-variant">
-                v0.2
+                v{appVersion}
               </span>
             </div>
             <span className="font-caption text-[11px] text-on-surface-variant">
-              Packing Area · Primary & Secondary Line 2
+              {roleLabels[currentRole] ?? "Operator"}
             </span>
           </div>
         </Link>
@@ -71,12 +94,7 @@ export const TopBar: React.FC<TopBarProps> = ({ currentScreenCode = "" }) => {
         <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-on-surface-variant">
           <span className="material-symbols-outlined text-[16px] text-outline">schedule</span>
           <span>Server Time:</span>
-          <span className="font-semibold text-on-surface">{serverTimeStr}</span>
-        </div>
-
-        <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
-          <span className="material-symbols-outlined text-[15px] text-amber-600">lock_clock</span>
-          <span>Idle Lock: <strong className="font-mono">24:18</strong></span>
+          <span className="font-semibold text-on-surface tabular-nums">{serverTimeStr}</span>
         </div>
       </div>
 
@@ -86,12 +104,14 @@ export const TopBar: React.FC<TopBarProps> = ({ currentScreenCode = "" }) => {
         <Link
           href="/reports"
           className="relative w-10 h-10 rounded-lg hover:bg-surface-container flex items-center justify-center text-on-surface-variant transition-colors"
-          title="Hold Time Alerts (3 Pending)"
+          title={alertCount > 0 ? `${alertCount} hold-time alert${alertCount === 1 ? "" : "s"} pending` : "No pending alerts"}
         >
           <span className="material-symbols-outlined text-[20px]">notifications</span>
-          <span className="absolute top-2 right-2 w-4 h-4 rounded-full bg-error text-on-error font-mono text-[10px] font-bold flex items-center justify-center animate-pulse">
-            3
-          </span>
+          {alertCount > 0 && (
+            <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-0.5 rounded-full bg-error text-on-error font-mono text-[10px] font-bold flex items-center justify-center">
+              {alertCount > 99 ? "99+" : alertCount}
+            </span>
+          )}
         </Link>
 
         {/* User Chip & Role Switcher */}

@@ -185,6 +185,7 @@ export async function getMovementHoldTimeReport(db: DbClient, actor: AuthUserDto
     remarks: e.remarks,
     at: e.at.toISOString(),
     by: e.actorUserId,
+    actor: e.actor,
     ...(e.durationMs !== null ? { durationMs: Number(e.durationMs) } : {}),
   }));
 
