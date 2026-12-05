@@ -20,6 +20,13 @@ type Hierarchy = {
   binders: Binder[];
 };
 
+type DrillPath = {
+  roomId?: string;
+  rackId?: string;
+  rowId?: string;
+  crateId?: string;
+};
+
 const fieldClass = "mt-1 min-h-10 w-full rounded-lg border border-outline-variant bg-surface px-3 text-sm text-on-surface";
 const normalizeSearch = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -70,6 +77,7 @@ export default function ColdRoomMapPage() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [lookupRevision, setLookupRevision] = useState(0);
+  const [drill, setDrill] = useState<DrillPath>({});
   const hierarchySectionRef = useRef<HTMLElement>(null);
 
   const canConfigure = can(currentUser, "master.manage");
@@ -167,6 +175,29 @@ export default function ColdRoomMapPage() {
 
     return { rooms, racks, rows, crates, trays, binders, areas: areaIds };
   }, [hierarchy, normalizedQuery]);
+
+  // When a search/scan produces matches, auto-drill to the deepest matching branch.
+  useEffect(() => {
+    if (!hierarchy || !filteredRoomIds) return;
+    const anyMatch = Object.values(filteredRoomIds).some((set) => set.size > 0);
+    if (!anyMatch) return;
+    const roomId =
+      hierarchy.coldRooms.find((room) => filteredRoomIds.rooms.has(room.id))?.id ??
+      hierarchy.locations.find((loc) => loc.type === "AREA" && filteredRoomIds.areas.has(loc.id))?.id;
+    if (!roomId) return;
+    const roomRacks = hierarchy.racks.filter((rack) => rack.coldRoomId === roomId);
+    const rackId = roomRacks.find((rack) => filteredRoomIds.racks.has(rack.id))?.id;
+    const rackRows = rackId ? hierarchy.rows.filter((row) => row.rackId === rackId) : [];
+    const rowId = rackRows.find((row) => filteredRoomIds.rows.has(row.id))?.id;
+    const rowCrates = rowId ? hierarchy.crates.filter((crate) => crate.rowId === rowId) : [];
+    const roomLoose = hierarchy.crates.filter((crate) => !crate.rowId && crate.locationId === roomId);
+    const crateId =
+      rowCrates.find((crate) => filteredRoomIds.crates.has(crate.id))?.id ??
+      roomLoose.find((crate) => filteredRoomIds.crates.has(crate.id))?.id ??
+      hierarchy.crates.find((crate) => filteredRoomIds.crates.has(crate.id))?.id;
+    setDrill({ roomId, rackId, rowId, crateId });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filteredRoomIds]);
 
   useEffect(() => {
     if (lookupRevision) hierarchySectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -351,16 +382,171 @@ export default function ColdRoomMapPage() {
     await reload();
   };
 
-  const locations = hierarchy?.coldRooms.filter((room) => room.active) || [];
-  const allStorageLocations = hierarchy?.locations.filter((location) => location.active) || [];
-  const areas = allStorageLocations.filter((location) => location.type === "AREA");
-  const allRows = hierarchy?.rows.filter((row) => row.active) || [];
-  const allCrates = hierarchy?.crates.filter((crate) => crate.active) || [];
-  const allTrays = hierarchy?.trays || [];
+  // ---- Derived collections -------------------------------------------------
+  const coldRooms = useMemo(() => hierarchy?.coldRooms.filter((room) => room.active) || [], [hierarchy]);
+  const allLocations = useMemo(() => hierarchy?.locations.filter((location) => location.active) || [], [hierarchy]);
+  const areas = useMemo(() => allLocations.filter((location) => location.type === "AREA"), [allLocations]);
+  const allRows = useMemo(() => hierarchy?.rows.filter((row) => row.active) || [], [hierarchy]);
+  const allCrates = useMemo(() => hierarchy?.crates.filter((crate) => crate.active) || [], [hierarchy]);
+  const allTrays = useMemo(() => hierarchy?.trays || [], [hierarchy]);
+
+  const traysByCrate = useMemo(() => {
+    const map = new Map<string, ProductTray[]>();
+    for (const tray of allTrays) {
+      if (!tray.crateId) continue;
+      const list = map.get(tray.crateId) || [];
+      list.push(tray);
+      map.set(tray.crateId, list);
+    }
+    return map;
+  }, [allTrays]);
+
+  const cratesByRow = useMemo(() => {
+    const map = new Map<string, StorageCrate[]>();
+    for (const crate of allCrates) {
+      if (!crate.rowId) continue;
+      const list = map.get(crate.rowId) || [];
+      list.push(crate);
+      map.set(crate.rowId, list);
+    }
+    return map;
+  }, [allCrates]);
+
+  const cratesByLocation = useMemo(() => {
+    const map = new Map<string, StorageCrate[]>();
+    for (const crate of allCrates) {
+      if (crate.rowId || !crate.locationId) continue;
+      const list = map.get(crate.locationId) || [];
+      list.push(crate);
+      map.set(crate.locationId, list);
+    }
+    return map;
+  }, [allCrates]);
+
+  const rowsByRack = useMemo(() => {
+    const map = new Map<string, RackRow[]>();
+    for (const row of allRows) {
+      const list = map.get(row.rackId) || [];
+      list.push(row);
+      map.set(row.rackId, list);
+    }
+    return map;
+  }, [allRows]);
+
+  const racksByRoom = useMemo(() => {
+    const map = new Map<string, Rack[]>();
+    for (const rack of (hierarchy?.racks || []).filter((item) => item.active)) {
+      const list = map.get(rack.coldRoomId) || [];
+      list.push(rack);
+      map.set(rack.coldRoomId, list);
+    }
+    return map;
+  }, [hierarchy]);
+
+  const roomEntity = useMemo(() => {
+    if (!drill.roomId || !hierarchy) return null;
+    return (
+      coldRooms.find((room) => room.id === drill.roomId) ||
+      allLocations.find((location) => location.id === drill.roomId) ||
+      null
+    );
+  }, [drill.roomId, hierarchy, coldRooms, allLocations]);
+
+  const crateEntity = useMemo(
+    () => (drill.crateId ? allCrates.find((crate) => crate.id === drill.crateId) || null : null),
+    [drill.crateId, allCrates]
+  );
+  const rowEntity = useMemo(() => {
+    const rowId = drill.rowId ?? crateEntity?.rowId;
+    return rowId ? allRows.find((row) => row.id === rowId) || null : null;
+  }, [drill.rowId, crateEntity, allRows]);
+  const rackEntity = useMemo(() => {
+    const rackId = drill.rackId ?? rowEntity?.rackId;
+    return rackId ? hierarchy?.racks.find((rack) => rack.id === rackId) || null : null;
+  }, [drill.rackId, rowEntity, hierarchy]);
+
   const unplacedCrates = allCrates.filter((crate) => !crate.rowId && !crate.locationId);
   const visibleUnplacedCrates = unplacedCrates.filter(
     (crate) => !filteredRoomIds || filteredRoomIds.crates.has(crate.id)
   );
+  const uncratedTrays = useMemo(() => {
+    if (!q) return [];
+    return allTrays.filter(
+      (tray) => !tray.crateId && (!filteredRoomIds || filteredRoomIds.trays.has(tray.id))
+    );
+  }, [allTrays, filteredRoomIds, q]);
+
+  const qtyOf = (trays: ProductTray[]) => trays.reduce((total, tray) => total + (tray.quantity || 0), 0);
+  const productsOf = (trays: ProductTray[]) =>
+    Array.from(new Set(trays.map((tray) => binderById.get(tray.binderId)?.productName).filter(Boolean)));
+
+  const destinationOptions = (crate: StorageCrate) => {
+    const current = moveReasons[`target-${crate.id}`] ||
+      (crate.rowId ? `row:${crate.rowId}` : crate.locationId ? `location:${crate.locationId}` : "");
+    return { current };
+  };
+
+  const renderDestinationSelect = (crate: StorageCrate, currentValue: string) => (
+    <select
+      aria-label={`Move ${crate.code} to destination`}
+      value={currentValue}
+      onChange={(event) => setMoveReasons((state) => ({ ...state, [`target-${crate.id}`]: event.target.value }))}
+      className="min-h-9 rounded border border-outline-variant bg-surface px-2 text-xs text-on-surface"
+    >
+      {!currentValue && <option value="">Select destination</option>}
+      <optgroup label="Rack rows">
+        {allRows.map((target) => {
+          const targetRack = hierarchy?.racks.find((item) => item.id === target.rackId);
+          return <option key={target.id} value={`row:${target.id}`}>{targetRack?.code} · Row {target.rowNumber}</option>;
+        })}
+      </optgroup>
+      <optgroup label="Locations">
+        {allLocations.map((target) => <option key={target.id} value={`location:${target.id}`}>{target.code} · {target.name}</option>)}
+      </optgroup>
+    </select>
+  );
+
+  const renderMoveControls = (crate: StorageCrate, fallbackDestination: string) => {
+    if (!canMove) return null;
+    const { current } = destinationOptions(crate);
+    const effectiveDestination = current || fallbackDestination;
+    return (
+      <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+        {renderDestinationSelect(crate, current || fallbackDestination)}
+        <input
+          aria-label={`Reason to move ${crate.code}`}
+          minLength={5}
+          value={moveReasons[crate.id] || ""}
+          onChange={(event) => setMoveReasons((state) => ({ ...state, [crate.id]: event.target.value }))}
+          placeholder="Movement reason (5+ chars)"
+          className="min-h-9 rounded border border-outline-variant bg-surface px-2 text-xs text-on-surface"
+        />
+        <button
+          type="button"
+          disabled={busy || !effectiveDestination || (moveReasons[crate.id] || "").trim().length < 5}
+          onClick={() => void moveCrate(crate, effectiveDestination)}
+          className="min-h-9 rounded bg-primary px-3 text-xs font-semibold text-on-primary disabled:opacity-50"
+        >
+          Move crate
+        </button>
+      </div>
+    );
+  };
+
+  // Breadcrumb trail for the drill-down
+  const crumbs: Array<{ label: string; path: DrillPath }> = [{ label: "All storage", path: {} }];
+  if (roomEntity) crumbs.push({ label: roomEntity.name, path: { roomId: roomEntity.id } });
+  if (rackEntity) crumbs.push({ label: rackEntity.code, path: { roomId: drill.roomId, rackId: rackEntity.id } });
+  if (rowEntity) crumbs.push({ label: `Row ${rowEntity.rowNumber}`, path: { roomId: drill.roomId, rackId: drill.rackId, rowId: rowEntity.id } });
+  if (crateEntity) crumbs.push({ label: crateEntity.code, path: { roomId: drill.roomId, rackId: drill.rackId, rowId: drill.rowId, crateId: crateEntity.id } });
+
+  const goTo = (path: DrillPath) => {
+    setDrill(path);
+    setError("");
+  };
+
+  const entityVisible = (kind: "rooms" | "racks" | "rows" | "crates" | "trays" | "areas", id: string) =>
+    !filteredRoomIds || filteredRoomIds[kind].has(id);
 
   return (
     <AppLayout screenCode="S10">
@@ -369,7 +555,7 @@ export default function ColdRoomMapPage() {
           <p className="font-mono text-xs font-semibold text-primary">S10 · BARCODE STORAGE MAP</p>
           <h1 className="mt-1 text-2xl font-bold text-on-surface">{term("coldRoom")} inventory &amp; trace</h1>
           <p className="mt-2 text-sm text-on-surface-variant">
-            Trace products through {term("coldRoom")}, rack, row, crate, and individually barcoded trays. Scan or search any level to reveal its contents.
+            Drill down {term("coldRoom")} → rack → row → crate → trays, or scan/search any level to jump straight to it.
           </p>
         </header>
 
@@ -385,7 +571,7 @@ export default function ColdRoomMapPage() {
             <input id="storage-search" value={query} onChange={(event) => { setQuery(event.target.value); setScanResult(null); setError(""); }}
               className={`${fieldClass} mt-0 flex-1`} placeholder="Search product / lot / batch or scan tray, crate, row, rack, cold-room barcode" />
             <button type="submit" className="min-h-10 rounded-lg bg-primary px-5 text-sm font-semibold text-on-primary">Search / scan</button>
-            {q && <button type="button" onClick={() => { setQuery(""); setScanResult(null); setError(""); }}
+            {q && <button type="button" onClick={() => { setQuery(""); setScanResult(null); setError(""); setDrill({}); }}
               className="min-h-10 rounded-lg border border-outline-variant px-4 text-sm font-semibold text-on-surface">Clear</button>}
           </form>
           {scanResult && (
@@ -406,7 +592,7 @@ export default function ColdRoomMapPage() {
 
         <section className="grid gap-3 sm:grid-cols-4">
           {[
-            ["Cold rooms", locations.length],
+            ["Cold rooms", coldRooms.length],
             ["Racks", (hierarchy?.racks || []).filter((item) => item.active).length],
             ["Crates", allCrates.length],
             ["Trays", allTrays.length],
@@ -428,7 +614,7 @@ export default function ColdRoomMapPage() {
                 </label>
                 <label className="text-xs font-semibold text-on-surface-variant">{term("coldRoom")}
                   <select required value={coldRoomId} onChange={(event) => setColdRoomId(event.target.value)} className={fieldClass}>
-                    <option value="">Select</option>{locations.map((room) => <option key={room.id} value={room.id}>{room.code} · {room.name}</option>)}
+                    <option value="">Select</option>{coldRooms.map((room) => <option key={room.id} value={room.id}>{room.code} · {room.name}</option>)}
                   </select>
                 </label>
                 <label className="text-xs font-semibold text-on-surface-variant">Number of rows
@@ -453,234 +639,331 @@ export default function ColdRoomMapPage() {
           </section>
         )}
 
-        <section ref={hierarchySectionRef} className="scroll-mt-6 space-y-4">
-          {hierarchy?.coldRooms.filter((room) =>
-            !filteredRoomIds || filteredRoomIds.rooms.has(room.id)
-          ).map((room) => {
-              const allRoomRacks = hierarchy.racks.filter((rack) => rack.coldRoomId === room.id && rack.active);
-              const roomRacks = allRoomRacks.filter((rack) => !filteredRoomIds || filteredRoomIds.racks.has(rack.id));
-              const roomRowIds = hierarchy.rows
-                .filter((row) => row.active && allRoomRacks.some((rack) => rack.id === row.rackId))
-                .map((row) => row.id);
-              const roomCrates = allCrates.filter((crate) =>
-                (crate.rowId && roomRowIds.includes(crate.rowId)) ||
-                crate.locationId === room.id
-              );
-              const roomTrays = allTrays.filter((tray) =>
-                (tray.crateId && roomCrates.some((crate) => crate.id === tray.crateId)) ||
-                (!tray.crateId && tray.locationId === room.id)
-              );
-              const roomQuantity = roomTrays.reduce((total, tray) => total + (tray.quantity || 0), 0);
-              const roomOccupancy = calculateCrateOccupancy(roomCrates.length, room.peakCrateCount || 0);
-            const looseCrates = allCrates.filter((crate) =>
-              !crate.rowId &&
-              crate.locationId === room.id &&
-              (!filteredRoomIds || filteredRoomIds.crates.has(crate.id))
-            );
-            return (
-              <article key={room.id} className="overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-container-lowest shadow-sm">
-                <header className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant/50 bg-surface-container-low p-4">
-                  <div>
-                    <h2 className="font-semibold text-on-surface">{room.name}</h2>
-                    <p className="font-mono text-xs text-on-surface-variant">{room.code} · Room barcode {room.barcode || room.code}</p>
-                    <BarcodeLabel value={room.barcode || room.code} />
-                  </div>
-                  <span className="rounded-full bg-primary-container/40 px-3 py-1 text-xs font-semibold text-primary">
-                    Occupancy {roomOccupancy.currentCrates}/{roomOccupancy.peakCrates} crates ({roomOccupancy.percent}% of peak) · {allRoomRacks.length} racks · {roomTrays.length} trays · Quantity {roomQuantity}
-                  </span>
-                </header>
-                <div className="space-y-4 p-4">
-                  {roomRacks.length === 0 && <p className="text-sm text-on-surface-variant">No matching racks in this room.</p>}
-                  {roomRacks.map((rack) => {
-                    const allRackRows = allRows.filter((row) => row.rackId === rack.id);
-                    const rackRows = allRackRows.filter((row) => !filteredRoomIds || filteredRoomIds.rows.has(row.id));
-                    const rackCrates = allCrates.filter((crate) =>
-                      Boolean(crate.rowId && allRackRows.some((row) => row.id === crate.rowId))
-                    );
-                    const rackTrays = allTrays.filter((tray) => tray.crateId && rackCrates.some((crate) => crate.id === tray.crateId));
-                    const rackQuantity = rackTrays.reduce((total, tray) => total + (tray.quantity || 0), 0);
-                    const occupiedRows = allRackRows.filter((row) => rackCrates.some((crate) => crate.rowId === row.id)).length;
-                    const rackProducts = Array.from(new Set(rackTrays.map((tray) => binderById.get(tray.binderId)?.productName).filter(Boolean)));
-                    return (
-                      <section key={rack.id} className="rounded-lg border border-outline-variant/60 p-3">
-                        <div className="flex flex-wrap justify-between gap-2">
-                          <h3 className="font-semibold text-on-surface">{rack.code}</h3>
-                          <span className="font-mono text-xs text-on-surface-variant">{rack.barcode}</span>
-                        </div>
-                        <BarcodeLabel value={rack.barcode} />
-                        <p className="mt-2 text-xs text-on-surface-variant">
-                          In {room.name} · {occupiedRows}/{allRackRows.length} rows with crates · {rackCrates.length} crates · {rackTrays.length} trays · Total product quantity {rackQuantity}
-                          {rackProducts.length ? ` · Products: ${rackProducts.join(", ")}` : ""}
-                        </p>
-                        <div className="mt-3 grid gap-3 lg:grid-cols-2">
-                          {rackRows.map((row) => {
-                            const rowCrates = allCrates.filter((crate) => crate.rowId === row.id && (!filteredRoomIds || filteredRoomIds.crates.has(crate.id)));
-                            const rowTrays = allTrays.filter((tray) =>
-                              rowCrates.some((crate) => crate.id === tray.crateId) &&
-                              (!filteredRoomIds || filteredRoomIds.trays.has(tray.id))
-                            );
-                            const rowQuantity = rowTrays.reduce((total, tray) => total + (tray.quantity || 0), 0);
-                            const rowProducts = Array.from(new Set(rowTrays.map((tray) => binderById.get(tray.binderId)?.productName).filter(Boolean)));
-                            return (
-                              <div key={row.id} className="rounded-lg bg-surface-container-low p-3">
-                                <div className="flex flex-wrap items-center justify-between gap-1">
-                                  <h4 className="text-sm font-semibold text-on-surface">Row {row.rowNumber}</h4>
-                                  <span className="font-mono text-xs text-on-surface-variant">{row.barcode}</span>
-                                </div>
-                                <BarcodeLabel value={row.barcode} />
-                                <p className="mt-2 text-xs text-on-surface-variant">
-                                  {rowCrates.length} crates · {rowTrays.length} trays · Product quantity {rowQuantity}
-                                  {rowProducts.length ? ` · Products: ${rowProducts.join(", ")}` : ""}
-                                </p>
-                                {rowCrates.length === 0 && <p className="mt-2 text-xs text-on-surface-variant">Empty row</p>}
-                                <div className="mt-2 space-y-2">
-                                  {rowCrates.map((crate) => {
-                                    const crateTrays = allTrays.filter((tray) => tray.crateId === crate.id && (!filteredRoomIds || filteredRoomIds.trays.has(tray.id)));
-                                    return (
-                                      <div key={crate.id} className="rounded-md border border-outline-variant/60 bg-surface-container-lowest p-3">
-                                        <div className="flex flex-wrap justify-between gap-1">
-                                          <strong className="text-sm text-on-surface">{crate.code}</strong>
-                                          <span className="font-mono text-xs text-on-surface-variant">{crate.barcode}</span>
-                                        </div>
-                                        <BarcodeLabel value={crate.barcode} />
-                                        <div className="mt-2 divide-y divide-outline-variant/40">
-                                          {crateTrays.map((tray) => {
-                                            const binder = binderById.get(tray.binderId);
-                                            return (
-                                              <div key={tray.id} className="py-2 text-xs">
-                                                <div className="flex flex-wrap justify-between gap-1">
-                                                  <strong className="text-on-surface">{binder?.productName || "Product"} · Tray {tray.trayNumber}</strong>
-                                                  <span className="flex items-center gap-2 font-mono text-on-surface-variant">
-                                                    {tray.barcode}
-                                                    {canMove && (
-                                                      <button type="button" onClick={() => openCrateEditor(crate, tray)}
-                                                        className="rounded border border-outline-variant px-2 py-1 font-sans text-[11px] font-semibold text-error hover:bg-error-container/30">
-                                                        Remove
-                                                      </button>
-                                                    )}
-                                                  </span>
-                                                </div>
-                                                <p className="mt-1 text-on-surface-variant">
-                                                  Lot {binder?.lotNo || "—"} · Batch {binder?.batchNo || "—"} · Quantity {tray.quantity ?? 0} · {tray.inspectionStatus || "UNINSPECTED"} · Created {tray.creationDate || tray.createdAt.slice(0, 10)} · Expires {tray.expirationDate || "not set"}
-                                                </p>
-                                              </div>
-                                            );
-                                          })}
-                                          {!crateTrays.length && <p className="py-2 text-xs text-on-surface-variant">No trays assigned to this crate.</p>}
-                                        </div>
-                                        {canMove && (
-                                          <button type="button" onClick={() => openCrateEditor(crate)}
-                                            className="mt-2 min-h-9 rounded border border-primary/40 px-3 text-xs font-semibold text-primary hover:bg-primary-container/20">
-                                            Add tray(s)
-                                          </button>
-                                        )}
-                                        {canMove && (
-                                          <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-                                            <select aria-label={`Move ${crate.code} to row`} value={moveReasons[`target-${crate.id}`] || `row:${row.id}`}
-                                              onChange={(event) => { setMoveReasons((current) => ({ ...current, [`target-${crate.id}`]: event.target.value })); }}
-                                              className="min-h-9 rounded border border-outline-variant bg-surface px-2 text-xs text-on-surface">
-                                              <optgroup label="Rack rows">
-                                                {allRows.map((target) => {
-                                                  const targetRack = hierarchy.racks.find((item) => item.id === target.rackId);
-                                                  return <option key={target.id} value={`row:${target.id}`}>{targetRack?.code} · Row {target.rowNumber}</option>;
-                                                })}
-                                              </optgroup>
-                                              <optgroup label="Locations">
-                                                {allStorageLocations.map((target) => (
-                                                  <option key={target.id} value={`location:${target.id}`}>{target.code} · {target.name}</option>
-                                                ))}
-                                              </optgroup>
-                                            </select>
-                                            <input aria-label={`Reason to move ${crate.code}`} minLength={5}
-                                              value={moveReasons[crate.id] || ""}
-                                              onChange={(event) => setMoveReasons((current) => ({ ...current, [crate.id]: event.target.value }))}
-                                              placeholder="Movement reason (5+ chars)"
-                                              className="min-h-9 rounded border border-outline-variant bg-surface px-2 text-xs text-on-surface" />
-                                            <button type="button" disabled={busy || (moveReasons[crate.id] || "").trim().length < 5}
-                                              onClick={() => void moveCrate(crate, moveReasons[`target-${crate.id}`] || `row:${row.id}`)}
-                                              className="min-h-9 rounded bg-primary px-3 text-xs font-semibold text-on-primary disabled:opacity-50">Move crate</button>
-                                          </div>
-                                        )}
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </section>
-                    );
-                  })}
-                  {looseCrates.length > 0 && (
-                    <div className="rounded-lg border border-dashed border-outline-variant p-3">
-                      <h3 className="text-sm font-semibold text-on-surface">Crates not on a rack row</h3>
-                      {looseCrates.map((crate) => {
-                        const crateTrays = allTrays.filter((tray) => tray.crateId === crate.id);
-                        return (
-                          <div key={crate.id} className="mt-2 rounded-md border border-outline-variant/60 bg-surface-container-lowest p-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-mono text-xs text-on-surface-variant">{crate.code} · {crate.barcode}</span>
-                              <BarcodeLabel value={crate.barcode} />
-                            </div>
-                            <div className="mt-2 flex flex-wrap items-center gap-2">
-                              {crateTrays.map((tray) => (
-                                <span key={tray.id} className="inline-flex items-center gap-2 rounded bg-surface-container-low px-2 py-1 font-mono text-xs">
-                                  {tray.barcode}
-                                  {canMove && <button type="button" onClick={() => openCrateEditor(crate, tray)} className="font-sans font-semibold text-error">Remove</button>}
-                                </span>
-                              ))}
-                              {!crateTrays.length && <span className="text-xs text-on-surface-variant">No trays assigned.</span>}
-                              {canMove && <button type="button" onClick={() => openCrateEditor(crate)} className="min-h-8 rounded border border-primary/40 px-2 text-xs font-semibold text-primary">Add tray(s)</button>}
-                            </div>
-                            {canMove && (
-                              <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-                                <select aria-label={`Move ${crate.code} to destination`}
-                                  value={moveReasons[`target-${crate.id}`] || (crate.locationId ? `location:${crate.locationId}` : "")}
-                                  onChange={(event) => setMoveReasons((current) => ({ ...current, [`target-${crate.id}`]: event.target.value }))}
-                                  className="min-h-9 rounded border border-outline-variant bg-surface px-2 text-xs text-on-surface">
-                                  <option value="">Select destination</option>
-                                  <optgroup label="Rack rows">
-                                    {allRows.map((target) => {
-                                      const targetRack = hierarchy.racks.find((item) => item.id === target.rackId);
-                                      return <option key={target.id} value={`row:${target.id}`}>{targetRack?.code} · Row {target.rowNumber}</option>;
-                                    })}
-                                  </optgroup>
-                                  <optgroup label="Locations">
-                                    {allStorageLocations.map((target) => <option key={target.id} value={`location:${target.id}`}>{target.code} · {target.name}</option>)}
-                                  </optgroup>
-                                </select>
-                                <input aria-label={`Reason to move ${crate.code}`} minLength={5}
-                                  value={moveReasons[crate.id] || ""}
-                                  onChange={(event) => setMoveReasons((current) => ({ ...current, [crate.id]: event.target.value }))}
-                                  placeholder="Movement reason (5+ chars)"
-                                  className="min-h-9 rounded border border-outline-variant bg-surface px-2 text-xs text-on-surface" />
-                                <button type="button" disabled={busy || !(moveReasons[`target-${crate.id}`] || (crate.locationId ? `location:${crate.locationId}` : "")) || (moveReasons[crate.id] || "").trim().length < 5}
-                                  onClick={() => void moveCrate(crate, moveReasons[`target-${crate.id}`] || `location:${crate.locationId}`)}
-                                  className="min-h-9 rounded bg-primary px-3 text-xs font-semibold text-on-primary disabled:opacity-50">Move crate</button>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
+        {/* Breadcrumb */}
+        <nav ref={hierarchySectionRef} className="flex flex-wrap items-center gap-1.5 text-sm" aria-label="Storage hierarchy">
+          {crumbs.map((crumb, index) => (
+            <React.Fragment key={crumb.label + index}>
+              {index > 0 && <span className="text-outline-variant">/</span>}
+              {index === crumbs.length - 1 ? (
+                <span className="font-semibold text-on-surface">{crumb.label}</span>
+              ) : (
+                <button type="button" onClick={() => goTo(crumb.path)}
+                  className="rounded px-1.5 py-0.5 text-primary hover:bg-surface-container">{crumb.label}</button>
+              )}
+            </React.Fragment>
+          ))}
+        </nav>
+
+        {/* ============ LEVEL: all storage ============ */}
+        {!drill.roomId && (
+          <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              {coldRooms.filter((room) => entityVisible("rooms", room.id)).map((room) => {
+                const roomRacks = racksByRoom.get(room.id) || [];
+                const rowIds = roomRacks.flatMap((rack) => rowsByRack.get(rack.id) || []).map((row) => row.id);
+                const roomCrates = allCrates.filter((crate) =>
+                  (crate.rowId && rowIds.includes(crate.rowId)) || crate.locationId === room.id
+                );
+                const roomTrays = allTrays.filter((tray) =>
+                  (tray.crateId && roomCrates.some((crate) => crate.id === tray.crateId)) ||
+                  (!tray.crateId && tray.locationId === room.id)
+                );
+                const occupancy = calculateCrateOccupancy(roomCrates.length, room.peakCrateCount || 0);
+                return (
+                  <button key={room.id} type="button" onClick={() => goTo({ roomId: room.id })}
+                    className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4 text-left shadow-sm transition hover:border-primary/50 hover:shadow">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h2 className="font-semibold text-on-surface">{room.name}</h2>
+                        <p className="font-mono text-xs text-on-surface-variant">{room.code} · {room.barcode || room.code}</p>
+                      </div>
+                      <span className="material-symbols-outlined text-primary">chevron_right</span>
                     </div>
-                  )}
-                  {canEditTray && <p className="text-xs text-on-surface-variant">Edit tray quantity, dates, inspection status, or crate assignment from the batch’s tray detail page.</p>}
+                    <p className="mt-2 text-xs text-on-surface-variant">
+                      {roomRacks.length} racks · {roomCrates.length} crates · {roomTrays.length} trays
+                    </p>
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-container">
+                      <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, occupancy.percent)}%` }} />
+                    </div>
+                    <p className="mt-1 text-[11px] text-on-surface-variant">
+                      Occupancy {occupancy.currentCrates}/{occupancy.peakCrates} crates ({occupancy.percent}% of peak)
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+            {hierarchy && !coldRooms.length && <p className="rounded-lg bg-surface-container-low p-4 text-sm">No cold rooms are configured.</p>}
+            {hierarchy && q && filteredRoomIds && !Object.values(filteredRoomIds).some((matches) => matches.size > 0) && (
+              <p className="rounded-lg bg-surface-container-low p-4 text-sm text-on-surface-variant">No storage hierarchy matches “{query}”.</p>
+            )}
+          </div>
+        )}
+
+        {/* ============ LEVEL: room / area ============ */}
+        {roomEntity && !rackEntity && !rowEntity && !crateEntity && (
+          <section className="space-y-4">
+            <div className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-semibold text-on-surface">{roomEntity.name}</h2>
+                  <p className="font-mono text-xs text-on-surface-variant">{roomEntity.code} · Room barcode {roomEntity.barcode || roomEntity.code}</p>
+                  <BarcodeLabel value={roomEntity.barcode || roomEntity.code} />
                 </div>
-              </article>
-            );
-          })}
-          {hierarchy && !hierarchy.coldRooms.length && <p className="rounded-lg bg-surface-container-low p-4 text-sm">No cold rooms are configured.</p>}
-          {hierarchy && q && filteredRoomIds && !Object.values(filteredRoomIds).some((matches) => matches.size > 0) && <p className="rounded-lg bg-surface-container-low p-4 text-sm text-on-surface-variant">No storage hierarchy matches “{query}”.</p>}
-        </section>
+                {roomEntity.type !== "AREA" && (() => {
+                  const roomRacks = racksByRoom.get(roomEntity.id) || [];
+                  const rowIds = roomRacks.flatMap((rack) => rowsByRack.get(rack.id) || []).map((row) => row.id);
+                  const roomCrates = allCrates.filter((crate) =>
+                    (crate.rowId && rowIds.includes(crate.rowId)) || crate.locationId === roomEntity.id
+                  );
+                  const roomTrays = allTrays.filter((tray) =>
+                    (tray.crateId && roomCrates.some((crate) => crate.id === tray.crateId)) ||
+                    (!tray.crateId && tray.locationId === roomEntity.id)
+                  );
+                  const occupancy = calculateCrateOccupancy(roomCrates.length, roomEntity.peakCrateCount || 0);
+                  return (
+                    <span className="rounded-full bg-primary-container/40 px-3 py-1 text-xs font-semibold text-primary">
+                      Occupancy {occupancy.currentCrates}/{occupancy.peakCrates} crates ({occupancy.percent}% of peak) · {roomRacks.length} racks · {roomTrays.length} trays · Quantity {qtyOf(roomTrays)}
+                    </span>
+                  );
+                })()}
+              </div>
+            </div>
+
+            {/* Racks in this room */}
+            {(racksByRoom.get(roomEntity.id) || []).filter((rack) => entityVisible("racks", rack.id)).length > 0 && (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {(racksByRoom.get(roomEntity.id) || []).filter((rack) => entityVisible("racks", rack.id)).map((rack) => {
+                  const rackRows = rowsByRack.get(rack.id) || [];
+                  const rackCrates = allCrates.filter((crate) => crate.rowId && rackRows.some((row) => row.id === crate.rowId));
+                  const rackTrays = allTrays.filter((tray) => tray.crateId && rackCrates.some((crate) => crate.id === tray.crateId));
+                  const occupiedRows = rackRows.filter((row) => cratesByRow.get(row.id)?.length).length;
+                  const products = productsOf(rackTrays);
+                  return (
+                    <button key={rack.id} type="button" onClick={() => goTo({ roomId: roomEntity.id, rackId: rack.id })}
+                      className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4 text-left shadow-sm transition hover:border-primary/50 hover:shadow">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h3 className="font-semibold text-on-surface">{rack.code}</h3>
+                          <p className="font-mono text-xs text-on-surface-variant">{rack.barcode}</p>
+                        </div>
+                        <span className="material-symbols-outlined text-primary">chevron_right</span>
+                      </div>
+                      <p className="mt-2 text-xs text-on-surface-variant">
+                        {occupiedRows}/{rackRows.length} rows with crates · {rackCrates.length} crates · {rackTrays.length} trays · Qty {qtyOf(rackTrays)}
+                      </p>
+                      {products.length > 0 && (
+                        <p className="mt-1 truncate text-[11px] text-on-surface-variant">{products.join(", ")}</p>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Crates directly in this room (loose, not on a rack row) */}
+            {(() => {
+              const loose = (cratesByLocation.get(roomEntity.id) || []).filter((crate) => entityVisible("crates", crate.id));
+              if (!loose.length) return null;
+              return (
+                <div className="rounded-xl border border-dashed border-outline-variant/60 bg-surface-container-lowest p-4">
+                  <h3 className="text-sm font-semibold text-on-surface">Crates in {roomEntity.name} (not on a rack row)</h3>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {loose.map((crate) => {
+                      const trays = traysByCrate.get(crate.id) || [];
+                      return (
+                        <button key={crate.id} type="button" onClick={() => goTo({ roomId: roomEntity.id, crateId: crate.id })}
+                          className="rounded-lg border border-outline-variant/60 bg-surface-container-low p-3 text-left transition hover:border-primary/50">
+                          <div className="flex items-center justify-between gap-2">
+                            <strong className="text-sm text-on-surface">{crate.code}</strong>
+                            <span className="font-mono text-[11px] text-on-surface-variant">{crate.barcode}</span>
+                          </div>
+                          <p className="mt-1 text-xs text-on-surface-variant">{trays.length} trays · Qty {qtyOf(trays)}</p>
+                          {productsOf(trays).length > 0 && (
+                            <p className="mt-1 truncate text-[11px] text-on-surface-variant">{productsOf(trays).join(", ")}</p>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {roomEntity.type !== "AREA" && (racksByRoom.get(roomEntity.id) || []).length === 0 && !(cratesByLocation.get(roomEntity.id) || []).length && (
+              <p className="rounded-lg bg-surface-container-low p-4 text-sm text-on-surface-variant">No racks or crates in this room yet.</p>
+            )}
+          </section>
+        )}
+
+        {/* ============ LEVEL: rack ============ */}
+        {rackEntity && roomEntity && !rowEntity && !crateEntity && (
+          <section className="space-y-4">
+            <div className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-semibold text-on-surface">{rackEntity.code}</h2>
+                  <p className="font-mono text-xs text-on-surface-variant">{rackEntity.barcode} · in {roomEntity.name}</p>
+                  <BarcodeLabel value={rackEntity.barcode} />
+                </div>
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {(rowsByRack.get(rackEntity.id) || [])
+                .filter((row) => entityVisible("rows", row.id))
+                .sort((a, b) => a.rowNumber - b.rowNumber)
+                .map((row) => {
+                  const rowCrates = cratesByRow.get(row.id) || [];
+                  const rowTrays = allTrays.filter((tray) => tray.crateId && rowCrates.some((crate) => crate.id === tray.crateId));
+                  const products = productsOf(rowTrays);
+                  return (
+                    <button key={row.id} type="button" onClick={() => goTo({ roomId: roomEntity.id, rackId: rackEntity.id, rowId: row.id })}
+                      className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4 text-left shadow-sm transition hover:border-primary/50 hover:shadow">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h3 className="font-semibold text-on-surface">Row {row.rowNumber}</h3>
+                          <p className="font-mono text-xs text-on-surface-variant">{row.barcode}</p>
+                        </div>
+                        <span className="material-symbols-outlined text-primary">chevron_right</span>
+                      </div>
+                      <p className="mt-2 text-xs text-on-surface-variant">
+                        {rowCrates.length} crates · {rowTrays.length} trays · Qty {qtyOf(rowTrays)}
+                      </p>
+                      {rowCrates.length === 0 ? (
+                        <p className="mt-1 text-[11px] text-outline">Empty row</p>
+                      ) : products.length > 0 ? (
+                        <p className="mt-1 truncate text-[11px] text-on-surface-variant">{products.join(", ")}</p>
+                      ) : null}
+                    </button>
+                  );
+                })}
+            </div>
+          </section>
+        )}
+
+        {/* ============ LEVEL: row ============ */}
+        {rowEntity && rackEntity && roomEntity && !crateEntity && (
+          <section className="space-y-4">
+            <div className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-semibold text-on-surface">Row {rowEntity.rowNumber} · {rackEntity.code}</h2>
+                  <p className="font-mono text-xs text-on-surface-variant">{rowEntity.barcode}</p>
+                  <BarcodeLabel value={rowEntity.barcode} />
+                </div>
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {(cratesByRow.get(rowEntity.id) || [])
+                .filter((crate) => entityVisible("crates", crate.id))
+                .map((crate) => {
+                  const trays = traysByCrate.get(crate.id) || [];
+                  return (
+                    <button key={crate.id} type="button" onClick={() => goTo({ roomId: roomEntity.id, rackId: rackEntity.id, rowId: rowEntity.id, crateId: crate.id })}
+                      className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-3 text-left transition hover:border-primary/50 hover:shadow-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="text-sm text-on-surface">{crate.code}</strong>
+                        <span className="font-mono text-[11px] text-on-surface-variant">{crate.barcode}</span>
+                      </div>
+                      <p className="mt-1 text-xs text-on-surface-variant">{trays.length} trays · Qty {qtyOf(trays)}</p>
+                      {productsOf(trays).length > 0 && (
+                        <p className="mt-1 truncate text-[11px] text-on-surface-variant">{productsOf(trays).join(", ")}</p>
+                      )}
+                    </button>
+                  );
+                })}
+            </div>
+            {!(cratesByRow.get(rowEntity.id) || []).filter((crate) => entityVisible("crates", crate.id)).length && (
+              <p className="rounded-lg bg-surface-container-low p-4 text-sm text-on-surface-variant">No crates on this row.</p>
+            )}
+          </section>
+        )}
+
+        {/* ============ LEVEL: crate (trays + actions) ============ */}
+        {crateEntity && (
+          <section className="space-y-4">
+            <div className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-semibold text-on-surface">{crateEntity.code}</h2>
+                  <p className="font-mono text-xs text-on-surface-variant">
+                    {crateEntity.barcode}
+                    {crateEntity.rowId && rowEntity && rackEntity ? ` · ${roomEntity?.name} / ${rackEntity.code} / Row ${rowEntity.rowNumber}` : crateEntity.locationId ? ` · ${allLocations.find((l) => l.id === crateEntity.locationId)?.name || "Location"}` : " · Unplaced"}
+                  </p>
+                  <BarcodeLabel value={crateEntity.barcode} />
+                </div>
+                {canMove && (
+                  <button type="button" onClick={() => openCrateEditor(crateEntity)}
+                    className="min-h-9 rounded border border-primary/40 px-3 text-xs font-semibold text-primary hover:bg-primary-container/20">
+                    Manage tray contents
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {renderMoveControls(crateEntity, crateEntity.rowId ? `row:${crateEntity.rowId}` : crateEntity.locationId ? `location:${crateEntity.locationId}` : "")}
+
+            <div className="overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-container-lowest shadow-sm">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-outline-variant/40 bg-surface-container-low text-[11px] uppercase tracking-wide text-on-surface-variant">
+                    <th className="px-4 py-2.5">Product</th>
+                    <th className="px-4 py-2.5">Tray</th>
+                    <th className="px-4 py-2.5">Lot / Batch</th>
+                    <th className="px-4 py-2.5">Qty</th>
+                    <th className="px-4 py-2.5">Inspection</th>
+                    <th className="px-4 py-2.5">Dates</th>
+                    <th className="px-4 py-2.5">Barcode</th>
+                    {canMove && <th className="px-4 py-2.5 text-right">Action</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-outline-variant/30">
+                  {(traysByCrate.get(crateEntity.id) || [])
+                    .filter((tray) => entityVisible("trays", tray.id))
+                    .map((tray) => {
+                      const binder = binderById.get(tray.binderId);
+                      return (
+                        <tr key={tray.id}>
+                          <td className="px-4 py-3 font-medium text-on-surface">{binder?.productName || "Product"}{binder?.strength ? <span className="block text-xs font-normal text-on-surface-variant">{binder.strength}</span> : null}</td>
+                          <td className="px-4 py-3 font-mono text-on-surface">#{tray.trayNumber}</td>
+                          <td className="px-4 py-3 font-mono text-xs text-on-surface-variant">{binder?.lotNo || "—"} / {binder?.batchNo || "—"}</td>
+                          <td className="px-4 py-3 font-mono">{tray.quantity ?? 0}</td>
+                          <td className="px-4 py-3">
+                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${tray.inspectionStatus === "INSPECTED" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+                              {tray.inspectionStatus || "UNINSPECTED"}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-xs text-on-surface-variant">
+                            {tray.creationDate || tray.createdAt.slice(0, 10)} → {tray.expirationDate || "—"}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-xs text-on-surface-variant">{tray.barcode}</td>
+                          {canMove && (
+                            <td className="px-4 py-3 text-right">
+                              <button type="button" onClick={() => openCrateEditor(crateEntity, tray)}
+                                className="rounded border border-outline-variant px-2 py-1 text-[11px] font-semibold text-error hover:bg-error-container/30">
+                                Remove
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+              {!(traysByCrate.get(crateEntity.id) || []).filter((tray) => entityVisible("trays", tray.id)).length && (
+                <p className="p-4 text-sm text-on-surface-variant">No trays assigned to this crate.</p>
+              )}
+            </div>
+            {canEditTray && <p className="text-xs text-on-surface-variant">Edit tray quantity, dates, inspection status, or crate assignment from the batch’s tray detail page.</p>}
+          </section>
+        )}
+
         {visibleUnplacedCrates.length > 0 && (
           <section className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4">
             <h2 className="font-semibold text-on-surface">Unplaced crates</h2>
             <p className="mt-1 text-xs text-on-surface-variant">These crates are not included in any room’s occupancy until a destination is assigned.</p>
             <div className="mt-3 grid gap-3 md:grid-cols-2">
               {visibleUnplacedCrates.map((crate) => {
-                const crateTrays = allTrays.filter((tray) => tray.crateId === crate.id);
-                const destination = moveReasons[`target-${crate.id}`] || "";
+                const trays = traysByCrate.get(crate.id) || [];
                 return (
                   <article key={crate.id} className="rounded-lg border border-outline-variant/60 p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -688,43 +971,20 @@ export default function ColdRoomMapPage() {
                       <span className="font-mono text-xs text-on-surface-variant">{crate.barcode}</span>
                     </div>
                     <BarcodeLabel value={crate.barcode} />
-                    <p className="mt-1 text-xs text-on-surface-variant">{crateTrays.length} trays · Product quantity {crateTrays.reduce((sum, tray) => sum + (tray.quantity || 0), 0)}</p>
+                    <p className="mt-1 text-xs text-on-surface-variant">{trays.length} trays · Product quantity {qtyOf(trays)}</p>
                     <ul className="mt-2 space-y-1">
-                      {crateTrays.map((tray) => (
+                      {trays.map((tray) => (
                         <li key={tray.id} className="text-xs text-on-surface">
                           {binderById.get(tray.binderId)?.productName || "Product"} · Tray {tray.trayNumber} · Qty {tray.quantity ?? 0} · {tray.barcode}
                         </li>
                       ))}
-                      {!crateTrays.length && <li className="text-xs text-on-surface-variant">No trays assigned.</li>}
+                      {!trays.length && <li className="text-xs text-on-surface-variant">No trays assigned.</li>}
                     </ul>
                     {canMove && (
                       <>
                         <button type="button" onClick={() => openCrateEditor(crate)}
                           className="mt-2 min-h-9 rounded border border-primary/40 px-3 text-xs font-semibold text-primary">Manage contents</button>
-                        <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-                          <select aria-label={`Place ${crate.code}`} value={destination}
-                            onChange={(event) => setMoveReasons((current) => ({ ...current, [`target-${crate.id}`]: event.target.value }))}
-                            className="min-h-9 rounded border border-outline-variant bg-surface px-2 text-xs text-on-surface">
-                            <option value="">Select destination</option>
-                            <optgroup label="Rack rows">
-                              {allRows.map((row) => {
-                                const rack = hierarchy?.racks.find((item) => item.id === row.rackId);
-                                return <option key={row.id} value={`row:${row.id}`}>{rack?.code} · Row {row.rowNumber}</option>;
-                              })}
-                            </optgroup>
-                            <optgroup label="Locations">
-                              {allStorageLocations.map((location) => <option key={location.id} value={`location:${location.id}`}>{location.code} · {location.name}</option>)}
-                            </optgroup>
-                          </select>
-                          <input aria-label={`Reason to place ${crate.code}`} minLength={5}
-                            value={moveReasons[crate.id] || ""}
-                            onChange={(event) => setMoveReasons((current) => ({ ...current, [crate.id]: event.target.value }))}
-                            placeholder="Movement reason (5+ chars)"
-                            className="min-h-9 rounded border border-outline-variant bg-surface px-2 text-xs text-on-surface" />
-                          <button type="button" disabled={busy || !destination || (moveReasons[crate.id] || "").trim().length < 5}
-                            onClick={() => void moveCrate(crate, destination)}
-                            className="min-h-9 rounded bg-primary px-3 text-xs font-semibold text-on-primary disabled:opacity-50">Place crate</button>
-                        </div>
+                        {renderMoveControls(crate, "")}
                       </>
                     )}
                   </article>
@@ -733,105 +993,23 @@ export default function ColdRoomMapPage() {
             </div>
           </section>
         )}
-        {areas.filter((area) =>
-          !filteredRoomIds || filteredRoomIds.areas.has(area.id) ||
-          allCrates.some((crate) => crate.locationId === area.id && filteredRoomIds.crates.has(crate.id))
-        ).map((area) => {
-          const areaCrates = allCrates.filter((crate) =>
-            !crate.rowId && crate.locationId === area.id &&
-            (!filteredRoomIds || filteredRoomIds.crates.has(crate.id))
-          );
-          if (!areaCrates.length) return null;
-          const areaTrays = allTrays.filter((tray) => tray.crateId && areaCrates.some((crate) => crate.id === tray.crateId));
-          const areaQuantity = areaTrays.reduce((total, tray) => total + (tray.quantity || 0), 0);
-          return (
-            <section key={area.id} className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4">
-              <h2 className="font-semibold text-on-surface">{area.name} · Crates in this location</h2>
-              <p className="mt-1 font-mono text-xs text-on-surface-variant">{area.code}</p>
-              <p className="mt-1 text-xs text-on-surface-variant">
-                {areaCrates.length} crates · {areaTrays.length} trays · Total product quantity {areaQuantity}
-              </p>
-              <div className="mt-3 grid gap-3 md:grid-cols-2">
-                {areaCrates.map((crate) => {
-                  const crateTrays = allTrays.filter((tray) => tray.crateId === crate.id);
-                  return (
-                    <article key={crate.id} className="rounded-lg border border-outline-variant/60 p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <strong className="text-sm text-on-surface">{crate.code}</strong>
-                        <span className="font-mono text-xs text-on-surface-variant">{crate.barcode}</span>
-                      </div>
-                      <BarcodeLabel value={crate.barcode} />
-                      <p className="mt-1 text-xs text-on-surface-variant">Location: {area.name}</p>
-                      <ul className="mt-2 space-y-1">
-                        {crateTrays.map((tray) => (
-                          <li key={tray.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <span className="text-on-surface">
-                              {binderById.get(tray.binderId)?.productName || "Product"} · Tray {tray.trayNumber} · Qty {tray.quantity ?? 0}
-                              <span className="ml-2 font-mono text-on-surface-variant">{tray.barcode}</span>
-                            </span>
-                            {canMove && <button type="button" onClick={() => openCrateEditor(crate, tray)} className="font-semibold text-error">Remove</button>}
-                          </li>
-                        ))}
-                        {!crateTrays.length && <li className="text-xs text-on-surface-variant">No trays assigned.</li>}
-                      </ul>
-                      {canMove && (
-                        <>
-                          <button type="button" onClick={() => openCrateEditor(crate)} className="mt-2 min-h-9 rounded border border-primary/40 px-3 text-xs font-semibold text-primary">Add tray(s)</button>
-                          <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-                            <select aria-label={`Move ${crate.code} to destination`}
-                              value={moveReasons[`target-${crate.id}`] || `location:${area.id}`}
-                              onChange={(event) => setMoveReasons((current) => ({ ...current, [`target-${crate.id}`]: event.target.value }))}
-                              className="min-h-9 rounded border border-outline-variant bg-surface px-2 text-xs text-on-surface">
-                              <optgroup label="Rack rows">
-                                {allRows.map((target) => {
-                                  const targetRack = hierarchy?.racks.find((item) => item.id === target.rackId);
-                                  return <option key={target.id} value={`row:${target.id}`}>{targetRack?.code} · Row {target.rowNumber}</option>;
-                                })}
-                              </optgroup>
-                              <optgroup label="Locations">
-                                {allStorageLocations.map((target) => <option key={target.id} value={`location:${target.id}`}>{target.code} · {target.name}</option>)}
-                              </optgroup>
-                            </select>
-                            <input aria-label={`Reason to move ${crate.code}`} minLength={5}
-                              value={moveReasons[crate.id] || ""}
-                              onChange={(event) => setMoveReasons((current) => ({ ...current, [crate.id]: event.target.value }))}
-                              placeholder="Movement reason (5+ chars)"
-                              className="min-h-9 rounded border border-outline-variant bg-surface px-2 text-xs text-on-surface" />
-                            <button type="button" disabled={busy || (moveReasons[crate.id] || "").trim().length < 5}
-                              onClick={() => void moveCrate(crate, moveReasons[`target-${crate.id}`] || `location:${area.id}`)}
-                              className="min-h-9 rounded bg-primary px-3 text-xs font-semibold text-on-primary disabled:opacity-50">Move crate</button>
-                          </div>
-                        </>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
-          );
-        })}
-        {hierarchy && (() => {
-          const uncratedTrays = hierarchy.trays.filter((tray) =>
-            !tray.crateId &&
-            (!filteredRoomIds || filteredRoomIds.trays.has(tray.id)) &&
-            (!q || filteredRoomIds?.trays.has(tray.id))
-          );
-          return uncratedTrays.length ? (
-            <section className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4">
-              <h2 className="font-semibold text-on-surface">Uncrated trays / product matches</h2>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {uncratedTrays.map((tray) => {
-                  const binder = binderById.get(tray.binderId);
-                  return <article key={tray.id} className="rounded-lg bg-surface-container-low p-3 text-sm">
-                    <p className="font-semibold text-on-surface">{binder?.productName || "Product"} · Tray {tray.trayNumber}</p>
-                    <p className="mt-1 font-mono text-xs text-on-surface-variant">{tray.barcode}</p>
-                    <p className="mt-1 text-xs text-on-surface-variant">Lot {binder?.lotNo || "—"} · Batch {binder?.batchNo || "—"} · Quantity {tray.quantity ?? 0} · {tray.inspectionStatus || "UNINSPECTED"} · Created {tray.creationDate || tray.createdAt.slice(0, 10)} · Expires {tray.expirationDate || "not set"}</p>
-                  </article>;
-                })}
-              </div>
-            </section>
-          ) : null;
-        })()}
+
+        {uncratedTrays.length > 0 && (
+          <section className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4">
+            <h2 className="font-semibold text-on-surface">Uncrated trays / product matches</h2>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {uncratedTrays.map((tray) => {
+                const binder = binderById.get(tray.binderId);
+                return <article key={tray.id} className="rounded-lg bg-surface-container-low p-3 text-sm">
+                  <p className="font-semibold text-on-surface">{binder?.productName || "Product"} · Tray {tray.trayNumber}</p>
+                  <p className="mt-1 font-mono text-xs text-on-surface-variant">{tray.barcode}</p>
+                  <p className="mt-1 text-xs text-on-surface-variant">Lot {binder?.lotNo || "—"} · Batch {binder?.batchNo || "—"} · Quantity {tray.quantity ?? 0} · {tray.inspectionStatus || "UNINSPECTED"} · Created {tray.creationDate || tray.createdAt.slice(0, 10)} · Expires {tray.expirationDate || "not set"}</p>
+                </article>;
+              })}
+            </div>
+          </section>
+        )}
+
         {crateEditor && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="presentation">
             <section role="dialog" aria-modal="true" aria-labelledby="crate-editor-title"
@@ -861,9 +1039,9 @@ export default function ColdRoomMapPage() {
 
               <div className="mt-4 grid gap-4 md:grid-cols-2">
                 <div className="rounded-lg border border-outline-variant/50 p-3">
-                  <h3 className="text-sm font-semibold text-on-surface">Current trays · {hierarchy?.trays.filter((tray) => tray.crateId === crateEditor.id).length || 0}</h3>
+                  <h3 className="text-sm font-semibold text-on-surface">Current trays · {(traysByCrate.get(crateEditor.id) || []).length}</h3>
                   <ul className="mt-2 max-h-56 space-y-2 overflow-y-auto">
-                    {(hierarchy?.trays || []).filter((tray) => tray.crateId === crateEditor.id).map((tray) => {
+                    {(traysByCrate.get(crateEditor.id) || []).map((tray) => {
                       const removing = pendingTrayRemovals.some((item) => item.id === tray.id);
                       return (
                         <li key={tray.id} className="flex items-center justify-between gap-2 text-xs">
@@ -876,7 +1054,7 @@ export default function ColdRoomMapPage() {
                         </li>
                       );
                     })}
-                    {!(hierarchy?.trays || []).some((tray) => tray.crateId === crateEditor.id) && (
+                    {!(traysByCrate.get(crateEditor.id) || []).length && (
                       <li className="text-xs text-on-surface-variant">No trays currently assigned.</li>
                     )}
                   </ul>
