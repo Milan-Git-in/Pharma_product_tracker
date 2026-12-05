@@ -134,6 +134,7 @@ export default function BinderDetailPage() {
   const [holdLimitSaving, setHoldLimitSaving] = useState(false);
   const canIssueTrays = can(currentUser, "binder.create") || can(currentUser, "barcode.manage");
   const canEditTray = can(currentUser, "binder.edit") || can(currentUser, "barcode.manage");
+  const canEditHoldLimit = can(currentUser, "binder.edit");
   const canReissueTrayLabels = can(currentUser, "barcode.manage");
   const canViewAudit = can(currentUser, "audit.view");
   const isQa = Boolean(currentUser?.roles?.includes("QA"));
@@ -654,7 +655,7 @@ export default function BinderDetailPage() {
                     ? "Custom limit for this batch"
                     : "Workflow hold-time rules apply"}
                 </p>
-                {canEditTray && (
+                {canEditHoldLimit && (
                   <button
                     type="button"
                     onClick={openHoldLimitDialog}
