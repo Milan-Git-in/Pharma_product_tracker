@@ -103,6 +103,7 @@ describe("server authentication primitives", () => {
       failedAttempts: 0,
       mustChangePassword: false,
       lastLoginAt: null,
+      passwordChangedAt: null,
       version: 0,
     };
     const hod: AuthUserDto = {

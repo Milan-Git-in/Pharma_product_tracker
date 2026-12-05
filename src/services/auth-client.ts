@@ -28,7 +28,7 @@ export function authDtoToUser(dto: AuthUserDto): User {
     passwordHash: "",
     salt: "",
     passwordHistory: [],
-    passwordChangedAt: "",
+    passwordChangedAt: dto.passwordChangedAt ?? "",
   };
 }
 

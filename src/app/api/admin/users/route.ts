@@ -121,6 +121,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             failedAttempts: true,
             mustChangePassword: true,
             lastLoginAt: true,
+            passwordChangedAt: true,
             version: true,
             groupMemberships: {
               select: {

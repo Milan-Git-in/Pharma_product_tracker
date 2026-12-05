@@ -10,6 +10,7 @@ export const userDirectorySelect = {
   failedAttempts: true,
   mustChangePassword: true,
   lastLoginAt: true,
+  passwordChangedAt: true,
   version: true,
   groupMemberships: {
     select: {
@@ -66,6 +67,7 @@ export function toDirectoryUser(user: DirectoryUserRecord): AuthUserDto {
     failedAttempts: user.failedAttempts,
     mustChangePassword: user.mustChangePassword,
     lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
+    passwordChangedAt: user.passwordChangedAt?.toISOString() ?? null,
     version: user.version,
   };
 }

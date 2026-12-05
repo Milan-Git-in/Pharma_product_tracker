@@ -41,6 +41,7 @@ describe.sequential("PostgreSQL product movement", () => {
       failedAttempts: 0,
       mustChangePassword: false,
       lastLoginAt: null,
+      passwordChangedAt: null,
       version: 0,
     };
     let workflowVersion = 1;

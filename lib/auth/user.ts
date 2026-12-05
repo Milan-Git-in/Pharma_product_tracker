@@ -28,6 +28,7 @@ export type AuthUserDto = {
   failedAttempts: number;
   mustChangePassword: boolean;
   lastLoginAt: string | null;
+  passwordChangedAt: string | null;
   version: number;
 };
 
@@ -53,6 +54,7 @@ export function toAuthUserDto(user: AuthUserRecord): AuthUserDto {
     failedAttempts: user.failedAttempts,
     mustChangePassword: user.mustChangePassword,
     lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
+    passwordChangedAt: user.passwordChangedAt?.toISOString() ?? null,
     version: user.version,
   };
 }
