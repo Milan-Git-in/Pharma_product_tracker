@@ -132,6 +132,91 @@ export default function AqlInspectionPage() {
 
   const vialsTotal = Array.from(samples).reduce((sum, trayId) => sum + (vials[trayId] ?? 0), 0);
 
+  const sortedTrays = [...(status?.eligibility.trays ?? [])].sort((a, b) => a.trayNumber - b.trayNumber);
+  const suggestedSet = new Set(status?.eligibility.suggestedSampleTrayIds ?? []);
+
+  const inspectionTone = (tray: { inspectionStatus?: string | null }) =>
+    tray.inspectionStatus === "INSPECTED"
+      ? "bg-emerald-500"
+      : tray.inspectionStatus === "PARTIALLY_INSPECTED"
+        ? "bg-amber-500"
+        : "bg-outline-variant";
+
+  const renderTrayCell = (
+    tray: (typeof sortedTrays)[number],
+    mode: "status" | "sample"
+  ) => {
+    const selected = samples.has(tray.trayId);
+    const suggested = suggestedSet.has(tray.trayId);
+    const cellClass = `flex min-h-[76px] flex-col justify-between rounded-lg border p-2 text-left transition ${
+      mode === "sample"
+        ? selected
+          ? "border-primary bg-primary/10 shadow-sm"
+          : "border-outline-variant/60 bg-surface-container-lowest hover:border-primary/50"
+        : "border-outline-variant/50 bg-surface-container-lowest"
+    }`;
+    const inner = (
+      <>
+        <div className="flex items-center justify-between gap-1">
+          <span className="text-sm font-bold text-on-surface">#{tray.trayNumber}</span>
+          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${inspectionTone(tray)}`} />
+        </div>
+        <p className="truncate text-[10px] text-on-surface-variant">{tray.stageName}</p>
+        <p className="text-[10px] text-on-surface-variant">
+          {tray.inspectionStatus === "INSPECTED"
+            ? "Inspected"
+            : tray.inspectionStatus === "PARTIALLY_INSPECTED"
+              ? "Partial"
+              : "Not inspected"}
+          {tray.inspectedVialCount !== null && tray.inspectedVialCount !== undefined
+            ? ` · ${tray.inspectedVialCount}v`
+            : ""}
+        </p>
+        {suggested && (
+          <span className="mt-1 w-fit rounded bg-primary/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-primary">
+            Suggested
+          </span>
+        )}
+      </>
+    );
+    if (mode === "status") {
+      return (
+        <div key={tray.trayId} className={cellClass} title={`Tray ${tray.trayNumber} · ${tray.stageName} · Qty ${tray.quantity ?? "—"}`}>
+          {inner}
+          <p className="font-mono text-[10px] text-on-surface-variant">Qty {tray.quantity ?? "—"}</p>
+        </div>
+      );
+    }
+    return (
+      <div key={tray.trayId} className={cellClass}>
+        <button type="button" onClick={() => toggleSample(tray.trayId)} className="flex flex-1 flex-col justify-between text-left">
+          {inner}
+        </button>
+        {selected && (
+          <label className="mt-1 flex items-center justify-between gap-1 rounded bg-surface px-1.5 py-1 text-[10px] text-on-surface-variant">
+            Vials taken
+            <input
+              type="number"
+              min={0}
+              max={tray.inspectedVialCount ?? tray.quantity ?? 10000}
+              step={1}
+              value={vials[tray.trayId] ?? 0}
+              onClick={(event) => event.stopPropagation()}
+              onChange={(event) => {
+                const parsed = Number.parseInt(event.target.value, 10);
+                setVials((map) => ({
+                  ...map,
+                  [tray.trayId]: Number.isFinite(parsed) && parsed >= 0 ? parsed : 0,
+                }));
+              }}
+              className="w-14 rounded border border-outline-variant bg-surface px-1.5 py-0.5 text-right font-mono text-xs"
+            />
+          </label>
+        )}
+      </div>
+    );
+  };
+
   return (
     <AppLayout>
       <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6">
@@ -277,41 +362,13 @@ export default function AqlInspectionPage() {
               </p>
             )}
 
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-outline-variant text-xs uppercase tracking-wide text-on-surface-variant">
-                    <th className="py-2 pr-4 font-medium">Tray</th>
-                    <th className="py-2 pr-4 font-medium">Stage</th>
-                    <th className="py-2 pr-4 font-medium">Inspection</th>
-                    <th className="py-2 pr-4 font-medium">Inspected vials</th>
-                    <th className="py-2 font-medium">Quantity</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-outline-variant">
-                  {status.eligibility.trays.map((tray) => (
-                    <tr key={tray.trayId}>
-                      <td className="py-2 pr-4 font-medium text-on-surface">{tray.trayNumber}</td>
-                      <td className="py-2 pr-4 text-on-surface-variant">{tray.stageName}</td>
-                      <td className="py-2 pr-4">
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                            tray.inspectionStatus === "INSPECTED"
-                              ? "bg-emerald-100 text-emerald-900"
-                              : tray.inspectionStatus === "PARTIALLY_INSPECTED"
-                                ? "bg-amber-100 text-amber-900"
-                                : "bg-surface-container-high text-on-surface-variant"
-                          }`}
-                        >
-                          {tray.inspectionStatus ?? "NOT INSPECTED"}
-                        </span>
-                      </td>
-                      <td className="py-2 pr-4 text-on-surface-variant">{tray.inspectedVialCount ?? "—"}</td>
-                      <td className="py-2 text-on-surface-variant">{tray.quantity ?? "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="mt-4">
+              <p className="mb-2 text-xs text-on-surface-variant">
+                {sortedTrays.length} trays in tray-number order · highlighted cells are the suggested draw (top 2, middle 2, bottom 2)
+              </p>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2">
+                {sortedTrays.map((tray) => renderTrayCell(tray, "status"))}
+              </div>
             </div>
 
             {status.checks.length > 0 && (
@@ -399,46 +456,15 @@ export default function AqlInspectionPage() {
           <fieldset>
             <legend className="text-sm font-medium text-on-surface">Sampled trays</legend>
             <p className="mt-1 text-xs text-on-surface-variant">
-              Suggested draw: top 2, middle 2, bottom 2 trays. Enter how many vials were taken from each
-              sampled tray — taken vials are recorded as diluted and reduce the tray quantity.
+              Suggested draw: top 2, middle 2, bottom 2 trays (marked). Click a tray to sample it —
+              taken vials are recorded as diluted and reduce the tray quantity.
             </p>
-            <div className="mt-2 grid max-h-64 gap-1 overflow-y-auto rounded-lg border border-outline-variant p-2 sm:grid-cols-2">
-              {(status?.eligibility.trays ?? []).map((tray) => (
-                <div key={tray.trayId} className="flex items-center gap-2 rounded px-2 py-1 text-sm text-on-surface hover:bg-surface-container-low">
-                  <input
-                    type="checkbox"
-                    checked={samples.has(tray.trayId)}
-                    onChange={() => toggleSample(tray.trayId)}
-                  />
-                  <span className="flex-1">
-                    Tray {tray.trayNumber} · {tray.stageName}
-                    <span className="block text-[11px] text-on-surface-variant">
-                      {tray.inspectedVialCount ?? "—"} inspected{tray.quantity !== null ? ` / ${tray.quantity} total` : ""}
-                    </span>
-                  </span>
-                  {samples.has(tray.trayId) && (
-                    <label className="flex items-center gap-1 text-xs text-on-surface-variant">
-                      Vials
-                      <input
-                        type="number"
-                        min={0}
-                        max={tray.inspectedVialCount ?? tray.quantity ?? 10000}
-                        step={1}
-                        value={vials[tray.trayId] ?? 0}
-                        onChange={(event) => {
-                          const parsed = Number.parseInt(event.target.value, 10);
-                          setVials((map) => ({
-                            ...map,
-                            [tray.trayId]: Number.isFinite(parsed) && parsed >= 0 ? parsed : 0,
-                          }));
-                        }}
-                        className="w-16 rounded border border-outline-variant bg-surface px-2 py-1 text-right"
-                      />
-                    </label>
-                  )}
-                </div>
-              ))}
+            <div className="mt-2 grid max-h-80 grid-cols-[repeat(auto-fill,minmax(110px,1fr))] gap-2 overflow-y-auto rounded-lg border border-outline-variant p-2">
+              {sortedTrays.map((tray) => renderTrayCell(tray, "sample"))}
             </div>
+            <p className="mt-2 text-xs text-on-surface-variant">
+              {samples.size} tray(s) sampled · {vialsTotal} vial(s) total
+            </p>
           </fieldset>
           <label className="flex flex-col gap-1 text-sm font-medium text-on-surface">
             Remarks{outcome === "FAIL" ? " (required)" : " (optional)"}
