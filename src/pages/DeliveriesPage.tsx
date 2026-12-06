@@ -193,58 +193,74 @@ export default function DeliveriesPage() {
 {/*  Registry Table  */}
 <div className="p-space-lg">
 <div className="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden flex flex-col">
-<div className="overflow-x-auto">
-<table className="w-full text-left border-collapse">
-<thead>
-<tr className="bg-surface-container text-on-surface-variant font-caption text-caption uppercase tracking-wider select-none">
-<th className="py-2.5 px-space-md font-semibold">Delivery Code</th>
-<th className="py-2.5 px-space-sm font-semibold">Status</th>
-<th className="py-2.5 px-space-sm font-semibold">Contents</th>
-<th className="py-2.5 px-space-md font-semibold">Created</th>
-<th className="py-2.5 px-space-md font-semibold text-right">Actions</th>
-</tr>
-</thead>
-<tbody className="font-body-sm text-body-sm text-on-surface">
 {loading && (
-<tr><td className="py-8 px-space-md text-center text-on-surface-variant" colSpan={5}>Loading deliveries…</td></tr>
+<div className="py-10 px-space-md text-center text-on-surface-variant font-body-sm">Loading deliveries…</div>
 )}
 {!loading && deliveries.length === 0 && (
-<tr><td className="py-8 px-space-md text-center text-on-surface-variant" colSpan={5}>No deliveries match the current filter.</td></tr>
+<div className="py-10 px-space-md text-center text-on-surface-variant font-body-sm">No deliveries match the current filter.</div>
 )}
-{deliveries.map((d) => (
-<tr className="hover:bg-surface-container-low/70 transition-colors" key={d.id}>
-<td className="py-3 px-space-md whitespace-nowrap">
-<span className="font-label-md text-label-md font-mono font-bold text-primary">{d.code}</span>
-{d.notes && <div className="font-caption text-caption text-on-surface-variant truncate max-w-[280px]">{d.notes}</div>}
-</td>
-<td className="py-3 px-space-sm whitespace-nowrap">
-<span className={`px-2 py-0.5 rounded-full font-label-sm text-label-sm font-semibold ${statusBadge(d.status)}`}>{d.status}</span>
-</td>
-<td className="py-3 px-space-sm whitespace-nowrap">
-<div className="font-label-sm text-label-sm text-on-surface">{d.items.length} item{d.items.length === 1 ? "" : "s"}</div>
-<div className="font-caption text-caption text-outline">
-  {d.items.slice(0, 2).map((i) => i.trayId ? `Tray ${i.trayNumber ?? "?"}` : i.lotNo).join(", ")}
-  {d.items.length > 2 ? ` +${d.items.length - 2} more` : ""}
+{!loading && deliveries.length > 0 && (
+<div className="grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-3">
+{deliveries.map((d) => {
+  const returned = d.status === "RETURNED";
+  const products = Array.from(new Set(d.items.map((i) => i.productName).filter(Boolean)));
+  return (
+    <article
+      key={d.id}
+      className={`flex flex-col rounded-xl border p-4 transition hover:shadow-md ${
+        returned
+          ? "border-error/30 bg-error-container/10"
+          : "border-outline-variant/50 bg-surface-container-lowest hover:border-primary/40"
+      }`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <span className="font-label-md text-label-md font-mono font-bold text-primary">{d.code}</span>
+          {d.notes && <p className="mt-0.5 truncate font-caption text-caption text-on-surface-variant">{d.notes}</p>}
+        </div>
+        <span className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-label-sm font-semibold ${statusBadge(d.status)}`}>
+          <span className="material-symbols-outlined text-[13px]">{returned ? "assignment_return" : "local_shipping"}</span>
+          {d.status}
+        </span>
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {products.slice(0, 3).map((p) => (
+          <span key={p} className="rounded bg-surface-container px-2 py-0.5 font-caption text-caption text-on-surface-variant">{p}</span>
+        ))}
+        {products.length > 3 && (
+          <span className="rounded bg-surface-container px-2 py-0.5 font-caption text-caption text-on-surface-variant">+{products.length - 3} more</span>
+        )}
+      </div>
+      <p className="mt-2 font-caption text-caption text-on-surface-variant">
+        {d.items.length} item{d.items.length === 1 ? "" : "s"}
+        {d.items.length > 0 && (
+          <span className="text-outline">
+            {" · "}
+            {d.items.slice(0, 3).map((i) => (i.trayId ? `Tray ${i.trayNumber ?? "?"}` : i.lotNo)).join(", ")}
+            {d.items.length > 3 ? ` +${d.items.length - 3}` : ""}
+          </span>
+        )}
+      </p>
+
+      <div className="mt-auto pt-3 flex items-center justify-between gap-2 border-t border-outline-variant/30">
+        <div className="min-w-0">
+          <div className="truncate font-label-sm text-label-sm text-on-surface">{fmtDateTimeFull(new Date(d.createdAt))}</div>
+          <div className="truncate font-caption text-caption text-outline">{d.createdByName}</div>
+        </div>
+        <button
+          className="min-h-[44px] px-3 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary font-label-sm text-label-sm font-semibold transition-colors shrink-0"
+          onClick={() => openDetail(d)}
+          type="button"
+        >
+          {canManage ? "Manage" : "View"}
+        </button>
+      </div>
+    </article>
+  );
+})}
 </div>
-</td>
-<td className="py-3 px-space-md whitespace-nowrap">
-<div className="font-label-sm text-label-sm text-on-surface">{fmtDateTimeFull(new Date(d.createdAt))}</div>
-<div className="font-caption text-caption text-outline">{d.createdByName}</div>
-</td>
-<td className="py-3 px-space-md whitespace-nowrap text-right">
-<button
-  className="min-h-[44px] px-3 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary font-label-sm text-label-sm font-semibold transition-colors"
-  onClick={() => openDetail(d)}
-  type="button"
->
-  {canManage ? "Manage" : "View"}
-</button>
-</td>
-</tr>
-))}
-</tbody>
-</table>
-</div>
+)}
 <div className="p-space-md bg-surface-container-low/30 flex items-center justify-between text-outline text-caption font-caption">
 <span>{deliveries.length} delivery record(s)</span>
 <span>Codes are free-text, globally unique, and changeable only by initiators with an audited reason.</span>

@@ -467,6 +467,63 @@ export default function GroupsAccessPage() {
           </Link>
         </div>
 
+        {/* Cross-group access overview heatmap */}
+        <div className="rounded-xl bg-surface-container-lowest border border-outline-variant/40 shadow-xs p-space-md mb-space-lg">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-primary text-[20px]">grid_view</span>
+              <h2 className="font-headline-sm text-sm font-bold text-on-surface">Access overview — all groups</h2>
+            </div>
+            <span className="font-mono text-[11px] text-on-surface-variant">Click a row to edit that group's matrix · bar = share of module capabilities enabled</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse font-body-sm text-[11px]">
+              <thead>
+                <tr className="text-on-surface-variant font-mono uppercase tracking-wider border-b border-outline-variant/40">
+                  <th className="py-2 pr-4 font-semibold whitespace-nowrap">Group</th>
+                  {MODULE_DEFINITIONS.map((module) => (
+                    <th key={module.id} className="py-2 px-2 font-semibold whitespace-nowrap text-center" title={module.description}>
+                      {module.name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-outline-variant/20">
+                {groups.map((group) => {
+                  const isSelected = group.id === selectedGroupId;
+                  return (
+                    <tr
+                      key={group.id}
+                      onClick={() => setSelectedGroupId(group.id)}
+                      className={`cursor-pointer transition-colors ${isSelected ? "bg-primary-container/15" : "hover:bg-surface-container-low/60"}`}
+                    >
+                      <td className="py-2 pr-4 whitespace-nowrap">
+                        <span className={`font-semibold ${isSelected ? "text-primary" : "text-on-surface"}`}>{group.name}</span>
+                        <span className="ml-2 font-mono text-[10px] text-on-surface-variant">{group.role}</span>
+                      </td>
+                      {MODULE_DEFINITIONS.map((module) => {
+                        const editable = module.capabilities.filter((cap) => !cap.locked);
+                        const enabled = editable.filter((cap) => group.permissions.includes(cap.perm)).length;
+                        const pct = editable.length ? Math.round((enabled / editable.length) * 100) : 0;
+                        return (
+                          <td key={module.id} className="py-2 px-2 text-center" title={`${enabled}/${editable.length} capabilities enabled`}>
+                            <div className="mx-auto flex w-14 flex-col items-center gap-1">
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container-high">
+                                <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                              </div>
+                              <span className="font-mono text-[9px] text-on-surface-variant">{enabled}/{editable.length}</span>
+                            </div>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
         {/* Main Dual-Column Content Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-lg">
           {/* LEFT COLUMN: Groups List (4 Cols) */}
