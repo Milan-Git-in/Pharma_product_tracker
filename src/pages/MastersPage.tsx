@@ -121,6 +121,9 @@ export default function MastersCatalogPage() {
     );
   }, [locations, searchQuery]);
 
+  const locationById = useMemo(() => new Map(locations.map((l) => [l.id, l])), [locations]);
+  const rackById = useMemo(() => new Map(racks.map((r) => [r.id, r])), [racks]);
+
   const filteredRacks = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     if (!q) return racks;
@@ -128,9 +131,11 @@ export default function MastersCatalogPage() {
       (r) =>
         r.code.toLowerCase().includes(q) ||
         r.barcode.toLowerCase().includes(q) ||
-        r.coldRoomId.toLowerCase().includes(q)
+        r.coldRoomId.toLowerCase().includes(q) ||
+        locationById.get(r.coldRoomId)?.code.toLowerCase().includes(q) ||
+        locationById.get(r.coldRoomId)?.name.toLowerCase().includes(q)
     );
-  }, [racks, searchQuery]);
+  }, [racks, searchQuery, locationById]);
 
   const filteredPallets = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -139,9 +144,28 @@ export default function MastersCatalogPage() {
       (p) =>
         p.code.toLowerCase().includes(q) ||
         p.barcode.toLowerCase().includes(q) ||
-        (p.rackId && p.rackId.toLowerCase().includes(q))
+        (p.rackId && p.rackId.toLowerCase().includes(q)) ||
+        (p.rackId && rackById.get(p.rackId)?.code.toLowerCase().includes(q))
     );
-  }, [pallets, searchQuery]);
+  }, [pallets, searchQuery, rackById]);
+
+  const racksByRoom = useMemo(() => {
+    const map = new Map<string, Rack[]>();
+    const roomOrder = new Map(locations.map((l, i) => [l.id, i]));
+    const sorted = [...filteredRacks].sort((a, b) => {
+      const ra = locationById.get(a.coldRoomId)?.code ?? a.coldRoomId;
+      const rb = locationById.get(b.coldRoomId)?.code ?? b.coldRoomId;
+      return ra.localeCompare(rb) || a.code.localeCompare(b.code);
+    });
+    for (const rack of sorted) {
+      const list = map.get(rack.coldRoomId) || [];
+      list.push(rack);
+      map.set(rack.coldRoomId, list);
+    }
+    return Array.from(map.entries()).sort(
+      (a, b) => (roomOrder.get(a[0]) ?? 999) - (roomOrder.get(b[0]) ?? 999)
+    );
+  }, [filteredRacks, locations, locationById]);
 
   // Open Add modal with defaults
   const handleOpenAdd = () => {
@@ -607,7 +631,7 @@ export default function MastersCatalogPage() {
                   )}
                   {(activeTab === "rack" || activeTab === "pallet") && (
                     <th className="py-3 px-space-md font-label-sm text-xs uppercase tracking-wider text-on-surface-variant font-semibold">
-                      {activeTab === "rack" ? "Cold Room Parent" : "Assigned Rack"}
+                      {activeTab === "rack" ? "Shelf Rows" : "Assigned Rack"}
                     </th>
                   )}
                   {(activeTab === "rack" || activeTab === "pallet") && (
@@ -748,9 +772,24 @@ export default function MastersCatalogPage() {
                     </tr>
                   ))}
 
-                {/* 3. Racks View */}
+                {/* 3. Racks View — grouped under their cold room */}
                 {activeTab === "rack" &&
-                  filteredRacks.map((rack) => (
+                  racksByRoom.map(([roomId, roomRacks]) => {
+                    const room = locationById.get(roomId);
+                    return (
+                      <React.Fragment key={roomId}>
+                        <tr className="bg-surface-container-low/70">
+                          <td colSpan={5} className="py-2 px-space-md">
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-on-surface text-xs">
+                              <span className="material-symbols-outlined text-[16px] text-primary">ac_unit</span>
+                              {room ? `${room.code} · ${room.name}` : roomId}
+                            </span>
+                            <span className="ml-2 font-mono text-[11px] text-on-surface-variant">
+                              {roomRacks.length} rack{roomRacks.length === 1 ? "" : "s"}
+                            </span>
+                          </td>
+                        </tr>
+                        {roomRacks.map((rack) => (
                     <tr key={rack.id} className="hover:bg-surface-container-low/40 transition-colors">
                       <td className="py-3 px-space-md font-mono font-bold text-primary select-all">
                         {rack.code}
@@ -759,7 +798,7 @@ export default function MastersCatalogPage() {
                         Rack Unit {rack.code}
                       </td>
                       <td className="py-3 px-space-md font-mono text-xs text-on-surface-variant">
-                        {rack.coldRoomId}
+                        {rack.rowCount !== undefined ? `${rack.rowCount} rows` : "—"}
                       </td>
                       <td className="py-3 px-space-md">
                         <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container font-mono text-xs font-semibold select-all">
@@ -822,7 +861,10 @@ export default function MastersCatalogPage() {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                        ))}
+                      </React.Fragment>
+                    );
+                  })}
 
                 {/* 4. Pallets View */}
                 {activeTab === "pallet" &&
@@ -832,7 +874,7 @@ export default function MastersCatalogPage() {
                         {pallet.code}
                       </td>
                       <td className="py-3 px-space-md font-mono text-xs text-on-surface-variant">
-                        {pallet.rackId ? pallet.rackId : <span className="italic text-outline">Unassigned</span>}
+                        {pallet.rackId ? (rackById.get(pallet.rackId)?.code ?? pallet.rackId) : <span className="italic text-outline">Unassigned</span>}
                       </td>
                       <td className="py-3 px-space-md">
                         <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container font-mono text-xs font-semibold select-all">
