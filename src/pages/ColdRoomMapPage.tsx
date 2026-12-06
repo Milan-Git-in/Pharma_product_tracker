@@ -506,6 +506,37 @@ export default function ColdRoomMapPage() {
     </select>
   );
 
+  const renderCrateCell = (crate: StorageCrate, path?: DrillPath) => {
+    const trays = traysByCrate.get(crate.id) || [];
+    const products = productsOf(trays);
+    const target = path ?? { roomId: roomEntity?.id, rackId: rackEntity?.id, rowId: crate.rowId, crateId: crate.id };
+    const occupied = trays.length > 0;
+    return (
+      <button
+        key={crate.id}
+        type="button"
+        onClick={() => goTo(target)}
+        title={`${crate.code} · ${crate.barcode} · ${trays.length} trays · Qty ${qtyOf(trays)}`}
+        className={`flex min-h-[68px] min-w-[104px] max-w-[150px] flex-1 flex-col justify-between rounded-lg border p-2 text-left transition hover:border-primary/60 hover:shadow-sm ${
+          occupied
+            ? "border-primary/30 bg-primary/[0.04]"
+            : "border-dashed border-outline-variant/60 bg-surface-container-low/60"
+        }`}
+      >
+        <div className="flex items-center justify-between gap-1">
+          <span className="truncate text-xs font-bold text-on-surface">{crate.code}</span>
+          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${occupied ? "bg-emerald-500" : "bg-outline-variant"}`} />
+        </div>
+        <p className="truncate text-[10px] text-on-surface-variant">
+          {products.length ? products.join(", ") : "Empty"}
+        </p>
+        <p className="font-mono text-[10px] text-on-surface-variant">
+          {trays.length} tray{trays.length === 1 ? "" : "s"} · Qty {qtyOf(trays)}
+        </p>
+      </button>
+    );
+  };
+
   const renderMoveControls = (crate: StorageCrate, fallbackDestination: string) => {
     if (!canMove) return null;
     const { current } = destinationOptions(crate);
@@ -766,23 +797,8 @@ export default function ColdRoomMapPage() {
               return (
                 <div className="rounded-xl border border-dashed border-outline-variant/60 bg-surface-container-lowest p-4">
                   <h3 className="text-sm font-semibold text-on-surface">Crates in {roomEntity.name} (not on a rack row)</h3>
-                  <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {loose.map((crate) => {
-                      const trays = traysByCrate.get(crate.id) || [];
-                      return (
-                        <button key={crate.id} type="button" onClick={() => goTo({ roomId: roomEntity.id, crateId: crate.id })}
-                          className="rounded-lg border border-outline-variant/60 bg-surface-container-low p-3 text-left transition hover:border-primary/50">
-                          <div className="flex items-center justify-between gap-2">
-                            <strong className="text-sm text-on-surface">{crate.code}</strong>
-                            <span className="font-mono text-[11px] text-on-surface-variant">{crate.barcode}</span>
-                          </div>
-                          <p className="mt-1 text-xs text-on-surface-variant">{trays.length} trays · Qty {qtyOf(trays)}</p>
-                          {productsOf(trays).length > 0 && (
-                            <p className="mt-1 truncate text-[11px] text-on-surface-variant">{productsOf(trays).join(", ")}</p>
-                          )}
-                        </button>
-                      );
-                    })}
+                  <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2">
+                    {loose.map((crate) => renderCrateCell(crate, { roomId: roomEntity.id, crateId: crate.id }))}
                   </div>
                 </div>
               );
@@ -806,33 +822,36 @@ export default function ColdRoomMapPage() {
                 </div>
               </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {/* Rack face — rows as shelf bands with crate cells */}
+            <div className="space-y-3">
               {(rowsByRack.get(rackEntity.id) || [])
                 .filter((row) => entityVisible("rows", row.id))
                 .sort((a, b) => a.rowNumber - b.rowNumber)
                 .map((row) => {
-                  const rowCrates = cratesByRow.get(row.id) || [];
+                  const rowCrates = (cratesByRow.get(row.id) || []).filter((crate) => entityVisible("crates", crate.id));
                   const rowTrays = allTrays.filter((tray) => tray.crateId && rowCrates.some((crate) => crate.id === tray.crateId));
-                  const products = productsOf(rowTrays);
                   return (
-                    <button key={row.id} type="button" onClick={() => goTo({ roomId: roomEntity.id, rackId: rackEntity.id, rowId: row.id })}
-                      className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4 text-left shadow-sm transition hover:border-primary/50 hover:shadow">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <h3 className="font-semibold text-on-surface">Row {row.rowNumber}</h3>
-                          <p className="font-mono text-xs text-on-surface-variant">{row.barcode}</p>
-                        </div>
-                        <span className="material-symbols-outlined text-primary">chevron_right</span>
+                    <div key={row.id} className="flex gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-3 shadow-sm">
+                      <button
+                        type="button"
+                        onClick={() => goTo({ roomId: roomEntity.id, rackId: rackEntity.id, rowId: row.id })}
+                        className="flex w-16 shrink-0 flex-col items-center justify-center rounded-lg border border-outline-variant/50 bg-surface-container-low px-2 py-3 text-center transition hover:border-primary/50 hover:bg-primary-container/20"
+                        title={`${row.barcode} — open row`}
+                      >
+                        <span className="text-sm font-bold text-on-surface">{row.rowNumber}</span>
+                        <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-wide text-on-surface-variant">Row</span>
+                        <span className="mt-1 font-mono text-[9px] text-outline">{rowCrates.length} crates</span>
+                      </button>
+                      <div className="flex min-w-0 flex-1 flex-wrap content-start gap-2">
+                        {rowCrates.length ? (
+                          rowCrates.map((crate) =>
+                            renderCrateCell(crate, { roomId: roomEntity.id, rackId: rackEntity.id, rowId: row.id, crateId: crate.id })
+                          )
+                        ) : (
+                          <p className="flex items-center px-2 text-xs italic text-outline">Empty row — {rowTrays.length} trays recorded</p>
+                        )}
                       </div>
-                      <p className="mt-2 text-xs text-on-surface-variant">
-                        {rowCrates.length} crates · {rowTrays.length} trays · Qty {qtyOf(rowTrays)}
-                      </p>
-                      {rowCrates.length === 0 ? (
-                        <p className="mt-1 text-[11px] text-outline">Empty row</p>
-                      ) : products.length > 0 ? (
-                        <p className="mt-1 truncate text-[11px] text-on-surface-variant">{products.join(", ")}</p>
-                      ) : null}
-                    </button>
+                    </div>
                   );
                 })}
             </div>
@@ -851,25 +870,10 @@ export default function ColdRoomMapPage() {
                 </div>
               </div>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2">
               {(cratesByRow.get(rowEntity.id) || [])
                 .filter((crate) => entityVisible("crates", crate.id))
-                .map((crate) => {
-                  const trays = traysByCrate.get(crate.id) || [];
-                  return (
-                    <button key={crate.id} type="button" onClick={() => goTo({ roomId: roomEntity.id, rackId: rackEntity.id, rowId: rowEntity.id, crateId: crate.id })}
-                      className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-3 text-left transition hover:border-primary/50 hover:shadow-sm">
-                      <div className="flex items-center justify-between gap-2">
-                        <strong className="text-sm text-on-surface">{crate.code}</strong>
-                        <span className="font-mono text-[11px] text-on-surface-variant">{crate.barcode}</span>
-                      </div>
-                      <p className="mt-1 text-xs text-on-surface-variant">{trays.length} trays · Qty {qtyOf(trays)}</p>
-                      {productsOf(trays).length > 0 && (
-                        <p className="mt-1 truncate text-[11px] text-on-surface-variant">{productsOf(trays).join(", ")}</p>
-                      )}
-                    </button>
-                  );
-                })}
+                .map((crate) => renderCrateCell(crate))}
             </div>
             {!(cratesByRow.get(rowEntity.id) || []).filter((crate) => entityVisible("crates", crate.id)).length && (
               <p className="rounded-lg bg-surface-container-low p-4 text-sm text-on-surface-variant">No crates on this row.</p>
