@@ -23,7 +23,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!auth.ok) return auth.response;
 
   const data = await getWorkflowStages(prisma);
-  return NextResponse.json({ ok: true, data }, {
+  const occupancyRows = await prisma.productTray.groupBy({
+    by: ["stageId"],
+    _count: { _all: true },
+  });
+  const occupancy = Object.fromEntries(
+    occupancyRows.map((row) => [row.stageId, row._count._all]),
+  );
+  return NextResponse.json({ ok: true, data: { ...data, occupancy } }, {
     headers: { "Cache-Control": "no-store" },
   });
 }

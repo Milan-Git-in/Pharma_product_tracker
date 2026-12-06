@@ -82,8 +82,8 @@ function mutation<T>(method: "POST" | "PUT", path: string, body: unknown): Promi
 }
 
 export const configClient = {
-  getWorkflowStages(): Promise<ApiResponse<{ stages: WorkflowStage[]; version: number }>> {
-    return request<{ stages: WorkflowStage[]; version: number }>("/api/config/workflow");
+  getWorkflowStages(): Promise<ApiResponse<{ stages: WorkflowStage[]; version: number; occupancy?: Record<string, number> }>> {
+    return request<{ stages: WorkflowStage[]; version: number; occupancy?: Record<string, number> }>("/api/config/workflow");
   },
 
   updateWorkflowStages(

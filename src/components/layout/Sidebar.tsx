@@ -54,6 +54,7 @@ export const Sidebar: React.FC = () => {
         { title: "Masters Catalog", href: "/admin/masters", icon: "dataset", allowedRoles: ["ADMIN"] },
         { title: "Barcode Designer", href: "/admin/barcode-designer", icon: "qr_code_2", allowedRoles: ["ADMIN"] },
         { title: "Workflow Stages", href: "/admin/workflow/stages", icon: "account_tree", allowedRoles: ["ADMIN"] },
+        { title: "Workflow Designer", href: "/admin/workflow/designer", icon: "hub", allowedRoles: ["ADMIN"], permission: "workflow.configure" },
         { title: "Hold Time Rules", href: "/admin/workflow/hold-time-rules", icon: "timer", allowedRoles: ["ADMIN"] },
         { title: "Signature Routing", href: "/admin/workflow/signature-routing", icon: "route", allowedRoles: ["ADMIN"] },
         { title: "Backup & Status", href: "/admin/system-status", icon: "settings_backup_restore", allowedRoles: ["ADMIN"] },
