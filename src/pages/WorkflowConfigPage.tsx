@@ -11,7 +11,6 @@ import {
   SignRoute,
   SignRouteStep,
   Role,
-  StageKind,
   ESignMeaning,
 } from "@/domain/types";
 import { configClient } from "@/services/config-client";
@@ -60,26 +59,6 @@ export default function WorkflowConfigPage({ initialTab = "stages" }: WorkflowCo
 
   // Versions
   const [workflowVersion, setWorkflowVersion] = useState<number>(1);
-
-  // --- STAGES EDIT / ADD MODAL ---
-  const [stageModalOpen, setStageModalOpen] = useState(false);
-  const [stageModalMode, setStageModalMode] = useState<"ADD" | "EDIT">("ADD");
-  const [editingStageId, setEditingStageId] = useState<string | null>(null);
-  const [stageFormData, setStageFormData] = useState<{
-    id: string;
-    name: string;
-    kind: StageKind;
-    allowedRoles: Role[];
-    remarksRequired: boolean;
-    nextStageIds: string[];
-  }>({
-    id: "",
-    name: "",
-    kind: "PROCESS",
-    allowedRoles: ["INITIATOR"],
-    remarksRequired: true,
-    nextStageIds: [],
-  });
 
   // --- HOLD RULE EDIT / ADD MODAL ---
   const [holdModalOpen, setHoldModalOpen] = useState(false);
@@ -186,110 +165,21 @@ export default function WorkflowConfigPage({ initialTab = "stages" }: WorkflowCo
     return list;
   }, [stages]);
 
+  /** Short human label for a hold-rule trigger, e.g. "Enter · Cold room". */
+  const shortTriggerLabel = (id: string): string => {
+    const found = availableTriggers.find((t) => t.id === id);
+    if (!found) return id;
+    return found.label
+      .replace(/^Event: /, "")
+      .replace(/^Stage Enter: /, "Enter · ")
+      .replace(/^Stage Exit: /, "Exit · ")
+      .replace(/ \[.*\]$/, "");
+  };
+
   // Stage validation status
   const stageValidation = useMemo(() => validateWorkflowStages(stages), [stages]);
   const holdValidation = useMemo(() => validateHoldRules(holdRules, stages), [holdRules, stages]);
   const signValidation = useMemo(() => validateSignRoute(signRoute), [signRoute]);
-
-  // ==========================================
-  // STAGES HANDLERS
-  // ==========================================
-  const handleOpenAddStage = () => {
-    setStageModalMode("ADD");
-    setEditingStageId(null);
-    setStageFormData({
-      id: `stage-${Date.now().toString().slice(-4)}`,
-      name: "",
-      kind: "PROCESS",
-      allowedRoles: ["INITIATOR"],
-      remarksRequired: true,
-      nextStageIds: [],
-    });
-    setStageModalOpen(true);
-  };
-
-  const handleOpenEditStage = (stage: WorkflowStage) => {
-    setStageModalMode("EDIT");
-    setEditingStageId(stage.id);
-    setStageFormData({
-      id: stage.id,
-      name: stage.name,
-      kind: stage.kind,
-      allowedRoles: [...stage.allowedRoles],
-      remarksRequired: stage.remarksRequired,
-      nextStageIds: [...stage.nextStageIds],
-    });
-    setStageModalOpen(true);
-  };
-
-  const handleSaveStageModal = () => {
-    if (!stageFormData.name.trim()) {
-      showToast("error", "Validation Error", "Stage name cannot be empty.");
-      return;
-    }
-
-    if (stageModalMode === "ADD") {
-      const newStage: WorkflowStage = {
-        ...stageFormData,
-        order: stages.length + 1,
-      };
-      setStages([...stages, newStage]);
-      showToast("info", "Stage Added", `Stage "${newStage.name}" added to draft flow.`);
-    } else if (stageModalMode === "EDIT" && editingStageId) {
-      setStages(
-        stages.map((s) =>
-          s.id === editingStageId
-            ? {
-                ...s,
-                name: stageFormData.name.trim(),
-                kind: stageFormData.kind,
-                allowedRoles: stageFormData.allowedRoles,
-                remarksRequired: stageFormData.remarksRequired,
-                nextStageIds: stageFormData.nextStageIds,
-              }
-            : s
-        )
-      );
-      showToast("info", "Stage Updated", `Stage "${stageFormData.name}" updated in draft flow.`);
-    }
-    setStageModalOpen(false);
-  };
-
-  const handleRemoveStage = (stageId: string) => {
-    const stage = stages.find((s) => s.id === stageId);
-    if (!stage) return;
-
-    if (stages.length <= 1) {
-      showToast("error", "Validation Error", "Workflow must contain at least one stage.");
-      return;
-    }
-
-    // Remove stage and remove references from other stages
-    const filtered = stages
-      .filter((s) => s.id !== stageId)
-      .map((s, idx) => ({
-        ...s,
-        order: idx + 1,
-        nextStageIds: s.nextStageIds.filter((id) => id !== stageId),
-      }));
-
-    setStages(filtered);
-    showToast("info", "Stage Removed", `Stage "${stage.name}" removed from draft.`);
-  };
-
-  const handleMoveStage = (index: number, direction: "UP" | "DOWN") => {
-    const newStages = [...stages];
-    const targetIndex = direction === "UP" ? index - 1 : index + 1;
-    if (targetIndex < 0 || targetIndex >= newStages.length) return;
-
-    const temp = newStages[index];
-    newStages[index] = newStages[targetIndex];
-    newStages[targetIndex] = temp;
-
-    // renumber orders
-    const reordered = newStages.map((s, idx) => ({ ...s, order: idx + 1 }));
-    setStages(reordered);
-  };
 
   // ==========================================
   // HOLD RULES HANDLERS
@@ -760,160 +650,28 @@ export default function WorkflowConfigPage({ initialTab = "stages" }: WorkflowCo
               </div>
             )}
 
-            {/* Stage Controls Strip */}
-            <div className="bg-surface-container-lowest rounded-xl p-space-md shadow-xs border border-outline-variant/40 flex flex-wrap items-center justify-between gap-space-md">
-              <div className="flex items-center gap-3">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="font-headline-sm text-sm font-bold text-on-surface">
-                  Sequence Nodes &amp; Permitted Transitions
-                </span>
-                <span className="font-mono text-xs text-outline">
-                  ({stages.length} Nodes • Rule: Exactly 1 START &amp; At least 1 END)
-                </span>
-              </div>
-              <Button
-                variant="primary"
-                size="sm"
-                icon="add_circle"
-                onClick={handleOpenAddStage}
-                disabled={!canConfigure}
-              >
-                + Add Stage
-              </Button>
-            </div>
-
-            {/* Stages Sequence Cards (Horizontal Flow Layout) */}
-            <div className="overflow-x-auto pb-4 pt-1">
-              <div className="flex items-stretch gap-4 min-w-[1000px]">
-                {stages.map((stage, idx) => {
-                  const isStart = stage.kind === "START";
-                  const isEnd = stage.kind === "END";
-                  const isStorage = stage.kind === "STORAGE";
-
-                  return (
-                    <div
-                      key={stage.id}
-                      className={`w-72 bg-surface-container-lowest rounded-xl p-4 flex flex-col justify-between border shadow-xs transition relative ${
-                        isStart
-                          ? "border-emerald-400 bg-emerald-50/20"
-                          : isEnd
-                          ? "border-purple-400 bg-purple-50/20"
-                          : isStorage
-                          ? "border-sky-400 bg-sky-50/20"
-                          : "border-outline-variant/60"
-                      }`}
-                    >
-                      {/* Card Header */}
-                      <div className="flex items-center justify-between pb-2 border-b border-outline-variant/30">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-xs font-bold text-primary">
-                            #{stage.order}
-                          </span>
-                          <span
-                            className={`px-1.5 py-0.2 rounded font-mono text-[10px] font-bold uppercase ${
-                              isStart
-                                ? "bg-emerald-100 text-emerald-800"
-                                : isEnd
-                                ? "bg-purple-100 text-purple-800"
-                                : isStorage
-                                ? "bg-sky-100 text-sky-800"
-                                : "bg-surface-container text-on-surface-variant"
-                            }`}
-                          >
-                            {stage.kind}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() => handleMoveStage(idx, "UP")}
-                            disabled={idx === 0 || !canConfigure}
-                            className="w-7 h-7 rounded hover:bg-surface-container flex items-center justify-center text-outline disabled:opacity-20"
-                            title="Move left"
-                          >
-                            <span className="material-symbols-outlined text-[16px]">arrow_back</span>
-                          </button>
-                          <button
-                            onClick={() => handleMoveStage(idx, "DOWN")}
-                            disabled={idx === stages.length - 1 || !canConfigure}
-                            className="w-7 h-7 rounded hover:bg-surface-container flex items-center justify-center text-outline disabled:opacity-20"
-                            title="Move right"
-                          >
-                            <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
-                          </button>
-                          <button
-                            onClick={() => handleOpenEditStage(stage)}
-                            disabled={!canConfigure}
-                            className="w-7 h-7 rounded hover:bg-surface-container text-on-surface-variant flex items-center justify-center"
-                            title="Edit Stage"
-                          >
-                            <span className="material-symbols-outlined text-[16px]">edit</span>
-                          </button>
-                          <button
-                            onClick={() => handleRemoveStage(stage.id)}
-                            disabled={!canConfigure || stages.length <= 1}
-                            className="w-7 h-7 rounded hover:bg-red-50 text-red-600 flex items-center justify-center disabled:opacity-20"
-                            title="Delete Stage"
-                          >
-                            <span className="material-symbols-outlined text-[16px]">delete</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Stage Body */}
-                      <div className="py-3 flex flex-col gap-2">
-                        <h3 className="font-headline-sm text-sm font-bold text-on-surface leading-tight">
-                          {stage.name}
-                        </h3>
-                        <span className="font-mono text-[11px] text-outline">ID: {stage.id}</span>
-
-                        <div className="bg-surface-container-low p-2 rounded-lg flex flex-col gap-1 text-[11px] font-mono">
-                          <div className="flex items-center justify-between">
-                            <span className="text-on-surface-variant">Roles:</span>
-                            <span className="font-bold text-on-surface">
-                              {stage.allowedRoles.join(", ")}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <span className="text-on-surface-variant">Remarks Req:</span>
-                            <span
-                              className={`font-bold ${
-                                stage.remarksRequired ? "text-amber-700" : "text-outline"
-                              }`}
-                            >
-                              {stage.remarksRequired ? "YES (Mandatory)" : "NO"}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Transitions */}
-                        <div className="mt-1 flex flex-col gap-1">
-                          <span className="font-caption text-[10px] text-on-surface-variant uppercase font-bold">
-                            Permitted Transitions ({stage.nextStageIds.length}):
-                          </span>
-                          <div className="flex flex-wrap gap-1">
-                            {stage.nextStageIds.length === 0 ? (
-                              <span className="text-outline text-[11px] font-mono italic">
-                                {isEnd ? "Terminal End Node" : "No outbound transitions"}
-                              </span>
-                            ) : (
-                              stage.nextStageIds.map((nextId) => {
-                                const nextStage = stages.find((s) => s.id === nextId);
-                                return (
-                                  <span
-                                    key={nextId}
-                                    className="px-2 py-0.5 rounded bg-primary/10 text-primary font-mono text-[10px] font-semibold flex items-center gap-1"
-                                  >
-                                    <span>→ {nextStage?.name || nextId}</span>
-                                  </span>
-                                );
-                              })
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+            {/* Stage editing moved to the visual Workflow Designer */}
+            <div className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-6 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <span className="material-symbols-outlined text-[28px] text-primary">hub</span>
+                  <div>
+                    <h3 className="font-headline-sm text-sm font-bold text-on-surface">
+                      Stages are edited in the Workflow Designer
+                    </h3>
+                    <p className="mt-1 max-w-xl text-xs text-on-surface-variant">
+                      The node-graph editor shows the live flow, tray occupancy per stage, and lets you
+                      connect movements visually. {stages.length} stages · version {workflowVersion}.
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href="/admin/workflow/designer"
+                  className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary"
+                >
+                  <span className="material-symbols-outlined text-[18px]">open_in_new</span>
+                  Open Workflow Designer
+                </a>
               </div>
             </div>
           </div>
@@ -963,100 +721,98 @@ export default function WorkflowConfigPage({ initialTab = "stages" }: WorkflowCo
               </Button>
             </div>
 
-            {/* Hold Rules Table */}
-            <div className="bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/40 overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-surface-container-low text-on-surface-variant font-mono text-[11px] uppercase tracking-wider border-b border-outline-variant/40">
-                      <th className="py-3 px-3">Rule Name &amp; ID</th>
-                      <th className="py-3 px-3">Start Trigger Event</th>
-                      <th className="py-3 px-3">Stop Trigger Event</th>
-                      <th className="py-3 px-3">Limit (HH:MM / Mins)</th>
-                      <th className="py-3 px-3">Warning %</th>
-                      <th className="py-3 px-3">Product Filter</th>
-                      <th className="py-3 px-3">Status</th>
-                      <th className="py-3 px-3 text-right">Controls</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-outline-variant/20">
-                    {holdRules.map((rule) => {
-                      const limitHhMm = minutesToHhMm(rule.limitMinutes);
-                      return (
-                        <tr key={rule.id} className="hover:bg-surface-container-low transition-colors">
-                          <td className="py-3 px-3">
-                            <div className="flex flex-col">
-                              <span className="font-bold text-on-surface">{rule.name}</span>
-                              <span className="font-mono text-[10px] text-outline">{rule.id}</span>
-                            </div>
-                          </td>
-                          <td className="py-3 px-3 font-mono text-primary font-semibold">
-                            <span className="px-2 py-0.5 rounded bg-surface-container">
-                              {rule.startTrigger}
-                            </span>
-                          </td>
-                          <td className="py-3 px-3 font-mono text-secondary font-semibold">
-                            <span className="px-2 py-0.5 rounded bg-surface-container">
-                              {rule.stopTrigger}
-                            </span>
-                          </td>
-                          <td className="py-3 px-3 font-mono font-bold text-on-surface">
-                            <span className="px-2 py-1 rounded bg-amber-50 text-amber-900 border border-amber-200">
-                              {limitHhMm} ({rule.limitMinutes} min)
-                            </span>
-                          </td>
-                          <td className="py-3 px-3 font-mono font-semibold text-on-surface-variant">
-                            {rule.warnAtPercent}%
-                          </td>
-                          <td className="py-3 px-3 font-mono text-outline">
-                            {rule.productFilter ? (
-                              <span className="px-1.5 py-0.5 rounded bg-surface-container text-on-surface">
-                                {rule.productFilter}
-                              </span>
-                            ) : (
-                              "All Products"
-                            )}
-                          </td>
-                          <td className="py-3 px-3">
-                            <button
-                              onClick={() => handleToggleHoldRuleActive(rule.id)}
-                              disabled={!canConfigure}
-                              className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-bold ${
-                                rule.active
-                                  ? "bg-emerald-100 text-emerald-800"
-                                  : "bg-surface-container text-outline"
-                              }`}
-                            >
-                              {rule.active ? "ACTIVE" : "INACTIVE"}
-                            </button>
-                          </td>
-                          <td className="py-3 px-3 text-right">
-                            <div className="inline-flex items-center gap-1">
-                              <button
-                                onClick={() => handleOpenEditHoldRule(rule)}
-                                disabled={!canConfigure}
-                                className="w-8 h-8 rounded hover:bg-surface-container text-on-surface-variant flex items-center justify-center"
-                                title="Edit Rule Parameters"
-                              >
-                                <span className="material-symbols-outlined text-[16px]">edit</span>
-                              </button>
-                              <button
-                                onClick={() => handleRemoveHoldRule(rule.id)}
-                                disabled={!canConfigure}
-                                className="w-8 h-8 rounded hover:bg-red-50 text-red-600 flex items-center justify-center"
-                                title="Delete Rule"
-                              >
-                                <span className="material-symbols-outlined text-[16px]">delete</span>
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+            {/* Hold Rules — visual clock cards */}
+            {holdRules.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-outline-variant/60 bg-surface-container-lowest p-8 text-center text-sm text-on-surface-variant">
+                No hold-time rules configured. Add one to start measuring time between workflow events.
               </div>
-            </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+                {holdRules.map((rule) => {
+                  const limitHhMm = minutesToHhMm(rule.limitMinutes);
+                  const barPct = Math.min(100, (rule.limitMinutes / Math.max(...holdRules.map((r) => r.limitMinutes), 1)) * 100);
+                  const warnPct = (rule.warnAtPercent / 100) * barPct;
+                  return (
+                    <div
+                      key={rule.id}
+                      className={`rounded-xl border bg-surface-container-lowest p-4 shadow-xs transition-opacity ${
+                        rule.active ? "border-outline-variant/50" : "border-outline-variant/30 opacity-60"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate font-bold text-on-surface">{rule.name}</p>
+                          <p className="font-mono text-[10px] text-outline">{rule.id}</p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            onClick={() => handleToggleHoldRuleActive(rule.id)}
+                            disabled={!canConfigure}
+                            className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
+                              rule.active ? "bg-emerald-100 text-emerald-800" : "bg-surface-container text-outline"
+                            }`}
+                          >
+                            {rule.active ? "ACTIVE" : "INACTIVE"}
+                          </button>
+                          <button
+                            onClick={() => handleOpenEditHoldRule(rule)}
+                            disabled={!canConfigure}
+                            className="flex h-8 w-8 items-center justify-center rounded text-on-surface-variant hover:bg-surface-container"
+                            title="Edit Rule Parameters"
+                          >
+                            <span className="material-symbols-outlined text-[16px]">edit</span>
+                          </button>
+                          <button
+                            onClick={() => handleRemoveHoldRule(rule.id)}
+                            disabled={!canConfigure}
+                            className="flex h-8 w-8 items-center justify-center rounded text-red-600 hover:bg-red-50"
+                            title="Delete Rule"
+                          >
+                            <span className="material-symbols-outlined text-[16px]">delete</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 flex items-center gap-2">
+                        <span className="rounded-lg border border-primary/30 bg-primary/5 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-primary">
+                          {shortTriggerLabel(rule.startTrigger)}
+                        </span>
+                        <span className="material-symbols-outlined shrink-0 text-[18px] text-outline">arrow_forward</span>
+                        <span className="rounded-lg border border-secondary/30 bg-secondary/5 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-secondary">
+                          {shortTriggerLabel(rule.stopTrigger)}
+                        </span>
+                      </div>
+
+                      <div className="mt-3">
+                        <div className="flex items-baseline justify-between font-mono text-[10px] text-on-surface-variant">
+                          <span className="font-bold text-on-surface">{limitHhMm}</span>
+                          <span>warns at {rule.warnAtPercent}%</span>
+                          <span>{rule.limitMinutes.toLocaleString()} min</span>
+                        </div>
+                        <div className="relative mt-1.5 h-2 overflow-visible rounded-full bg-surface-container">
+                          <div
+                            className="absolute inset-y-0 left-0 rounded-full bg-primary/60"
+                            style={{ width: `${barPct}%` }}
+                          />
+                          <div
+                            className="absolute -top-1 h-4 w-0.5 rounded bg-amber-500"
+                            style={{ left: `${warnPct}%` }}
+                            title={`Warning at ${rule.warnAtPercent}% of limit`}
+                          />
+                        </div>
+                        <p className="mt-1.5 text-[11px] text-on-surface-variant">
+                          {rule.productFilter ? (
+                            <>Product filter: <span className="font-mono font-semibold text-on-surface">{rule.productFilter}</span></>
+                          ) : (
+                            "Applies to all products"
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -1104,57 +860,64 @@ export default function WorkflowConfigPage({ initialTab = "stages" }: WorkflowCo
               </Button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {signRoute.steps.map((step) => (
-                <div
-                  key={step.order}
-                  className="bg-surface-container-lowest rounded-xl border border-outline-variant/50 p-4 shadow-xs flex flex-col justify-between"
-                >
-                  <div className="flex items-center justify-between pb-2 border-b border-outline-variant/30">
-                    <span className="px-2 py-0.5 rounded bg-primary font-mono text-[11px] font-bold text-on-primary">
-                      TIER {step.order}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => handleOpenEditSignStep(step)}
-                        disabled={!canConfigure}
-                        className="w-7 h-7 rounded hover:bg-surface-container text-on-surface-variant flex items-center justify-center"
-                      >
-                        <span className="material-symbols-outlined text-[15px]">edit</span>
-                      </button>
-                      <button
-                        onClick={() => handleRemoveSignStep(step.order)}
-                        disabled={!canConfigure || signRoute.steps.length <= 1}
-                        className="w-7 h-7 rounded hover:bg-red-50 text-red-600 flex items-center justify-center disabled:opacity-20"
-                      >
-                        <span className="material-symbols-outlined text-[15px]">delete</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="py-4 flex flex-col gap-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-caption text-xs text-on-surface-variant">Meaning:</span>
-                      <span className="font-mono text-xs font-bold text-primary">
-                        {step.meaning}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="font-caption text-xs text-on-surface-variant">Required Role:</span>
-                      <span className="font-mono text-xs font-bold text-secondary">
-                        {step.role}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="font-caption text-xs text-on-surface-variant">Mandatory:</span>
-                      <span className="font-mono text-xs font-bold text-on-surface">
-                        {step.required ? "YES" : "OPTIONAL"}
-                      </span>
-                    </div>
-                  </div>
+            {signRoute.steps.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-outline-variant/60 bg-surface-container-lowest p-8 text-center text-sm text-on-surface-variant">
+                No signature steps configured. Add a step to define the sign-off chain.
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-4 shadow-xs">
+                <div className="flex flex-wrap items-stretch gap-y-3">
+                  {signRoute.steps.map((step, index) => (
+                    <React.Fragment key={step.order}>
+                      {index > 0 && (
+                        <div className="flex items-center px-1" aria-hidden>
+                          <span className="material-symbols-outlined text-[20px] text-outline">arrow_forward</span>
+                        </div>
+                      )}
+                      <div className="min-w-[190px] flex-1 rounded-xl border border-outline-variant/50 bg-surface px-3 py-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="rounded-md bg-primary px-2 py-0.5 font-mono text-[10px] font-bold text-on-primary">
+                            STEP {step.order}
+                          </span>
+                          <div className="flex items-center gap-0.5">
+                            <button
+                              onClick={() => handleOpenEditSignStep(step)}
+                              disabled={!canConfigure}
+                              className="flex h-7 w-7 items-center justify-center rounded text-on-surface-variant hover:bg-surface-container"
+                              title="Edit step"
+                            >
+                              <span className="material-symbols-outlined text-[15px]">edit</span>
+                            </button>
+                            <button
+                              onClick={() => handleRemoveSignStep(step.order)}
+                              disabled={!canConfigure || signRoute.steps.length <= 1}
+                              className="flex h-7 w-7 items-center justify-center rounded text-red-600 hover:bg-red-50 disabled:opacity-20"
+                              title="Remove step"
+                            >
+                              <span className="material-symbols-outlined text-[15px]">delete</span>
+                            </button>
+                          </div>
+                        </div>
+                        <p className="mt-2 font-mono text-sm font-bold text-primary">{step.meaning}</p>
+                        <div className="mt-1.5 flex items-center justify-between text-[11px]">
+                          <span className="font-semibold text-secondary">{step.role}</span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-bold ${
+                              step.required ? "bg-emerald-100 text-emerald-800" : "bg-surface-container text-outline"
+                            }`}
+                          >
+                            {step.required ? "REQUIRED" : "OPTIONAL"}
+                          </span>
+                        </div>
+                      </div>
+                    </React.Fragment>
+                  ))}
                 </div>
-              ))}
-            </div>
+                <p className="px-1 text-[11px] text-on-surface-variant">
+                  Steps unlock sequentially once the batch reaches an END stage. Each signature requires the assigned role and password re-entry.
+                </p>
+              </div>
+            )}
           </div>
         )}
 
@@ -1354,137 +1117,6 @@ export default function WorkflowConfigPage({ initialTab = "stages" }: WorkflowCo
             </div>
           </div>
         )}
-
-        {/* ======================================================== */}
-        {/* MODAL: ADD / EDIT STAGE */}
-        {/* ======================================================== */}
-        <Modal
-          isOpen={stageModalOpen}
-          onClose={() => setStageModalOpen(false)}
-          title={stageModalMode === "ADD" ? "Add Workflow Stage" : "Edit Workflow Stage"}
-          badge={stageFormData.id}
-          maxWidth="md"
-          footer={
-            <>
-              <Button variant="secondary" size="sm" onClick={() => setStageModalOpen(false)}>
-                Cancel
-              </Button>
-              <Button variant="primary" size="sm" onClick={handleSaveStageModal}>
-                Apply to Draft
-              </Button>
-            </>
-          }
-        >
-          <div className="flex flex-col gap-3 text-xs text-left">
-            <div>
-              <label className="font-bold uppercase text-[11px]">Stage Name *</label>
-              <input
-                type="text"
-                className="w-full mt-1 p-2 bg-surface-container-low border border-outline-variant/60 rounded-lg font-body-md text-xs"
-                value={stageFormData.name}
-                onChange={(e) => setStageFormData({ ...stageFormData, name: e.target.value })}
-                placeholder="e.g. Quality Quarantine"
-              />
-            </div>
-
-            <div>
-              <label className="font-bold uppercase text-[11px]">Stage Kind *</label>
-              <select
-                className="w-full mt-1 p-2 bg-surface-container-low border border-outline-variant/60 rounded-lg text-xs"
-                value={stageFormData.kind}
-                onChange={(e) =>
-                  setStageFormData({ ...stageFormData, kind: e.target.value as StageKind })
-                }
-              >
-                <option value="START">START (Batch Intake - exactly one allowed)</option>
-                <option value="STORAGE">STORAGE (Cold Room custody)</option>
-                <option value="PROCESS">PROCESS (Inspection, Packing)</option>
-                <option value="END">END (Final Release / Sign-Off)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="font-bold uppercase text-[11px]">Allowed Operating Roles</label>
-              <div className="flex flex-wrap gap-2 mt-1">
-                {(["INITIATOR", "HOD", "QA", "ADMIN"] as Role[]).map((r) => {
-                  const isChecked = stageFormData.allowedRoles.includes(r);
-                  return (
-                    <label key={r} className="flex items-center gap-1.5 cursor-pointer font-mono">
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={() => {
-                          if (isChecked) {
-                            setStageFormData({
-                              ...stageFormData,
-                              allowedRoles: stageFormData.allowedRoles.filter((role) => role !== r),
-                            });
-                          } else {
-                            setStageFormData({
-                              ...stageFormData,
-                              allowedRoles: [...stageFormData.allowedRoles, r],
-                            });
-                          }
-                        }}
-                      />
-                      <span>{r}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 pt-2">
-              <input
-                type="checkbox"
-                id="remarksRequired"
-                checked={stageFormData.remarksRequired}
-                onChange={(e) =>
-                  setStageFormData({ ...stageFormData, remarksRequired: e.target.checked })
-                }
-              />
-              <label htmlFor="remarksRequired" className="font-bold cursor-pointer">
-                Remarks Required on Transition
-              </label>
-            </div>
-
-            {/* Allowed Next Stages Transitions */}
-            <div className="pt-2">
-              <label className="font-bold uppercase text-[11px]">
-                Allowed Next Stages (Outbound Transitions)
-              </label>
-              <div className="grid grid-cols-2 gap-2 mt-1 max-h-40 overflow-y-auto p-2 bg-surface-container-low rounded-lg border border-outline-variant/40">
-                {stages
-                  .filter((s) => s.id !== stageFormData.id)
-                  .map((s) => {
-                    const isChecked = stageFormData.nextStageIds.includes(s.id);
-                    return (
-                      <label key={s.id} className="flex items-center gap-1.5 cursor-pointer font-mono">
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => {
-                            if (isChecked) {
-                              setStageFormData({
-                                ...stageFormData,
-                                nextStageIds: stageFormData.nextStageIds.filter((id) => id !== s.id),
-                              });
-                            } else {
-                              setStageFormData({
-                                ...stageFormData,
-                                nextStageIds: [...stageFormData.nextStageIds, s.id],
-                              });
-                            }
-                          }}
-                        />
-                        <span>{s.name}</span>
-                      </label>
-                    );
-                  })}
-              </div>
-            </div>
-          </div>
-        </Modal>
 
         {/* ======================================================== */}
         {/* MODAL: ADD / EDIT HOLD RULE */}
