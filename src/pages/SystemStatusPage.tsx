@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import AppLayout from "@/components/layout/AppLayout";
+import { useToast } from "@/components/ui/Toast";
 import { useSession } from "@/services/session";
 import { can } from "@/services/permission";
 import { Api } from "@/services/api";
@@ -29,6 +30,7 @@ export default function BackupRestoreSystemStatusPage() {
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const { showToast } = useToast();
   const [netSim, setNetSim] = useState(false);
 
   // Restore modal state
@@ -56,6 +58,12 @@ export default function BackupRestoreSystemStatusPage() {
     const timer = setInterval(() => void refresh(), 30_000);
     return () => clearInterval(timer);
   }, [refresh]);
+
+  useEffect(() => {
+    if (!notice) return;
+    showToast(notice.type === "ok" ? "success" : "error", notice.text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notice]);
 
   const handleBackupNow = async () => {
     if (busy) return;
@@ -146,14 +154,7 @@ export default function BackupRestoreSystemStatusPage() {
 </button>
 </div>
 </div>
-{/*  Notice toast  */}
-{notice && (
-<div className={`mx-space-lg mt-space-sm p-space-sm rounded-lg flex items-center gap-space-sm ${notice.type === "ok" ? "bg-secondary-container/40 text-on-secondary-container" : "bg-error-container/50 text-on-error-container"}`}>
-<span className="material-symbols-outlined text-[18px]">{notice.type === "ok" ? "check_circle" : "error"}</span>
-<span className="font-body-sm text-body-sm font-semibold">{notice.text}</span>
-<button className="ml-auto min-h-[32px] px-2 font-label-sm text-label-sm" onClick={() => setNotice(null)} type="button">Dismiss</button>
-</div>
-)}
+
 {/*  Four Operational Status Cards  */}
 <div className="p-space-lg">
 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md">

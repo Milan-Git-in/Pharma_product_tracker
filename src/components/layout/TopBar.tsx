@@ -5,14 +5,23 @@ import packageJson from "../../../package.json";
 import { useSession } from "@/services/session";
 import { useToast } from "@/components/ui/Toast";
 import { monitoringClient } from "@/services/monitoring-client";
+import { TimeService } from "@/services/time";
+import { fmtDateTime } from "@/services/format";
 
 const appVersion = packageJson.version;
 
 export const TopBar: React.FC = () => {
-  const { currentUser, currentRole, setRole, logout, serverTimeStr } = useSession();
+  const { currentUser, currentRole, setRole, logout } = useSession();
   const { showToast } = useToast();
   const router = useRouter();
   const [alertCount, setAlertCount] = useState(0);
+  const [serverTimeStr, setServerTimeStr] = useState(() => fmtDateTime(TimeService.now()));
+
+  useEffect(() => {
+    const updateTime = () => setServerTimeStr(fmtDateTime(TimeService.now()));
+    const timer = setInterval(updateTime, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import AppLayout from "@/components/layout/AppLayout";
 import Modal from "@/components/ui/Modal";
+import { useToast } from "@/components/ui/Toast";
 import { useSession } from "@/services/session";
 import {
   aqlClient,
@@ -23,6 +24,7 @@ export default function AqlInspectionPage() {
   const [status, setStatus] = useState<AqlStatus | null>(null);
   const [statusLoading, setStatusLoading] = useState(false);
   const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const { showToast } = useToast();
 
   // Sign dialog state
   const [signOpen, setSignOpen] = useState(false);
@@ -48,6 +50,12 @@ export default function AqlInspectionPage() {
   useEffect(() => {
     void refreshPending();
   }, [refreshPending]);
+
+  useEffect(() => {
+    if (!notice) return;
+    showToast(notice.type === "ok" ? "success" : "error", notice.text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notice]);
 
   const loadStatus = useCallback(async (binderId: string) => {
     const id = binderId.trim();
@@ -229,18 +237,6 @@ export default function AqlInspectionPage() {
             from the batch detail page.
           </p>
         </header>
-
-        {notice && (
-          <div
-            className={`rounded-lg border p-3 text-sm ${
-              notice.type === "ok"
-                ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                : "border-error/40 bg-error-container/30 text-on-error-container"
-            }`}
-          >
-            {notice.text}
-          </div>
-        )}
 
         <section className="rounded-xl bg-surface-container-lowest p-6 shadow-sm">
           <div className="flex items-center justify-between gap-3">

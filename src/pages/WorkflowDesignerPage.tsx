@@ -17,6 +17,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import AppLayout from "@/components/layout/AppLayout";
+import { useToast } from "@/components/ui/Toast";
 import { configClient } from "@/services/config-client";
 import { useSession } from "@/services/session";
 import { can } from "@/services/permission";
@@ -105,7 +106,7 @@ export default function WorkflowDesignerPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: "error" | "success"; message: string } | null>(null);
+  const { showToast } = useToast();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -177,7 +178,6 @@ export default function WorkflowDesignerPage() {
       const source = stages.find((s) => s.id === connection.source);
       if (!source || source.nextStageIds.includes(connection.target)) return;
       updateStage(source.id, { nextStageIds: [...source.nextStageIds, connection.target] });
-      setFeedback(null);
     },
     [editing, stages, updateStage],
   );
@@ -212,7 +212,6 @@ export default function WorkflowDesignerPage() {
     ]);
     setSelectedId(id);
     setDirty(true);
-    setFeedback(null);
   };
 
   const deleteStage = (id: string) => {
@@ -249,15 +248,14 @@ export default function WorkflowDesignerPage() {
   const save = async () => {
     if (!canConfigure || saving || !dirty) return;
     if (reason.trim().length < 5) {
-      setFeedback({ type: "error", message: "A reason of at least five characters is required to save workflow changes." });
+      showToast("error", "A reason of at least five characters is required to save workflow changes.");
       return;
     }
     setSaving(true);
-    setFeedback(null);
     const response = await configClient.updateWorkflowStages(payload, reason.trim());
     setSaving(false);
     if (!response.ok || !response.data) {
-      setFeedback({ type: "error", message: response.error?.message || "Could not save the workflow." });
+      showToast("error", response.error?.message || "Could not save the workflow.");
       return;
     }
     setStages(response.data.stages);
@@ -265,7 +263,7 @@ export default function WorkflowDesignerPage() {
     setDirty(false);
     setEditing(false);
     setReason("");
-    setFeedback({ type: "success", message: `Workflow saved as version ${response.data.version}.` });
+    showToast("success", `Workflow saved as version ${response.data.version}.`);
     const fresh = await configClient.getWorkflowStages();
     if (fresh.data?.occupancy) setOccupancy(fresh.data.occupancy);
   };
@@ -312,8 +310,7 @@ export default function WorkflowDesignerPage() {
                     setEditing(false);
                     setDirty(false);
                     setSelectedId(null);
-                    setFeedback(null);
-                  }}
+                                }}
                   className="min-h-10 rounded-lg border border-outline-variant px-4 text-sm font-semibold text-on-surface-variant"
                 >
                   Cancel
@@ -325,16 +322,6 @@ export default function WorkflowDesignerPage() {
 
         {error && (
           <div role="alert" className="rounded-lg bg-error-container/50 p-4 text-sm text-on-error-container">{error}</div>
-        )}
-        {feedback && (
-          <div
-            role={feedback.type === "error" ? "alert" : "status"}
-            className={`rounded-lg p-4 text-sm ${
-              feedback.type === "error" ? "bg-error-container/50 text-on-error-container" : "bg-secondary-container/40 text-on-secondary-container"
-            }`}
-          >
-            {feedback.message}
-          </div>
         )}
         {!validation.valid && editing && (
           <div role="alert" className="rounded-lg border border-error/40 bg-error-container/30 p-4 text-sm text-on-error-container">

@@ -3,6 +3,7 @@
 import React, { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import JsBarcode from "jsbarcode";
 import AppLayout from "@/components/layout/AppLayout";
+import { useToast } from "@/components/ui/Toast";
 import { bindersClient } from "@/services/binders-client";
 import { mastersClient } from "@/services/masters-client";
 import { Binder, Location, ProductTray, Rack, RackRow, StorageCrate } from "@/domain/types";
@@ -83,6 +84,7 @@ export default function ColdRoomMapPage() {
   const canConfigure = can(currentUser, "master.manage");
   const canMove = can(currentUser, "movement.perform") || canConfigure;
   const canEditTray = can(currentUser, "binder.edit") || can(currentUser, "movement.perform");
+  const { showToast } = useToast();
 
   const reload = async () => {
     const response = await mastersClient.getStorageHierarchy();
@@ -98,6 +100,12 @@ export default function ColdRoomMapPage() {
   useEffect(() => {
     void reload();
   }, []);
+
+  useEffect(() => {
+    if (error) showToast("error", error);
+    else if (notice) showToast("success", notice);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error, notice]);
 
   const binderById = useMemo(
     () => new Map((hierarchy?.binders || []).map((binder) => [binder.id, binder])),
@@ -588,12 +596,6 @@ export default function ColdRoomMapPage() {
             Drill down {term("coldRoom")} → rack → row → crate → trays, or scan/search any level to jump straight to it.
           </p>
         </header>
-
-        {(error || notice) && (
-          <div role={error ? "alert" : "status"} className={`rounded-lg p-3 text-sm ${error ? "bg-error-container/50 text-on-error-container" : "bg-secondary-container/40 text-on-surface"}`}>
-            {error || notice}
-          </div>
-        )}
 
         <section className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4 shadow-sm">
           <form onSubmit={performLookup} className="flex flex-col gap-3 sm:flex-row">

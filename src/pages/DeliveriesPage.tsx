@@ -7,6 +7,7 @@ import { deliveriesClient, type Delivery, type DeliveryStatus } from "@/services
 import { fmtDateTimeFull } from "@/services/format";
 import { can } from "@/services/permission";
 import RecordAuditDrawer from "@/components/audit/RecordAuditDrawer";
+import { useToast } from "@/components/ui/Toast";
 
 const CAN_MANAGE = (roles?: readonly string[]) => !!roles?.includes("INITIATOR");
 
@@ -14,6 +15,7 @@ export default function DeliveriesPage() {
   const { currentUser } = useSession();
   const canManage = CAN_MANAGE(currentUser?.roles);
   const canViewAudit = can(currentUser, "audit.view");
+  const { showToast } = useToast();
 
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [statusFilter, setStatusFilter] = useState<"" | DeliveryStatus>("");
@@ -57,6 +59,12 @@ export default function DeliveriesPage() {
     const timer = setTimeout(() => void refresh(), search ? 300 : 0);
     return () => clearTimeout(timer);
   }, [refresh, search]);
+
+  useEffect(() => {
+    if (!notice) return;
+    showToast(notice.type === "ok" ? "success" : "error", notice.text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notice]);
 
   const openCreate = () => {
     setNewCode("");
@@ -183,13 +191,6 @@ export default function DeliveriesPage() {
 </button>
 </div>
 </div>
-{notice && (
-<div className={`mx-space-lg mt-space-sm p-space-sm rounded-lg flex items-center gap-space-sm ${notice.type === "ok" ? "bg-secondary-container/40 text-on-secondary-container" : "bg-error-container/50 text-on-error-container"}`}>
-<span className="material-symbols-outlined text-[18px]">{notice.type === "ok" ? "check_circle" : "error"}</span>
-<span className="font-body-sm text-body-sm font-semibold">{notice.text}</span>
-<button className="ml-auto min-h-[32px] px-2 font-label-sm text-label-sm" onClick={() => setNotice(null)} type="button">Dismiss</button>
-</div>
-)}
 {/*  Registry Table  */}
 <div className="p-space-lg">
 <div className="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden flex flex-col">

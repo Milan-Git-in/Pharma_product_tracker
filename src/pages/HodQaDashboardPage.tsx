@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import AppLayout from "@/components/layout/AppLayout";
+import { useToast } from "@/components/ui/Toast";
 import { useSession } from "@/services/session";
 import { monitoringClient } from "@/services/monitoring-client";
 import { reportsClient } from "@/services/reports-client";
@@ -58,7 +59,8 @@ export default function HODQADashboardPage() {
   const [pending, setPending] = useState<PendingSignatureItem[]>([]);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ type: "ok" | "err" | "warn"; text: string } | null>(null);
+  const { showToast } = useToast();
 
   const refresh = useCallback(async () => {
     const range = todayRange();
@@ -95,6 +97,12 @@ export default function HODQADashboardPage() {
     return () => clearInterval(timer);
   }, [refresh]);
 
+  useEffect(() => {
+    if (!notice) return;
+    showToast(notice.type === "ok" ? "success" : notice.type === "warn" ? "warning" : "error", notice.text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notice]);
+
   const filteredClocks = useMemo(() => {
     const q = search.trim().toLowerCase();
     const sorted = [...clocks].sort((a, b) => b.percent - a.percent);
@@ -111,17 +119,17 @@ export default function HODQADashboardPage() {
     const remarks = window.prompt("Acknowledgement remarks (required):");
     if (remarks === null) return;
     if (remarks.trim().length < 3) {
-      setNotice("Remarks are required to acknowledge an alert.");
+      setNotice({ type: "warn", text: "Remarks are required to acknowledge an alert." });
       return;
     }
     setBusy(true);
     const res = await monitoringClient.acknowledgeAlert(clockKey, remarks.trim());
     setBusy(false);
     if (res.ok) {
-      setNotice("Alert acknowledged and recorded in the audit chain.");
+      setNotice({ type: "ok", text: "Alert acknowledged and recorded in the audit chain." });
       await refresh();
     } else {
-      setNotice(res.error?.message || "Acknowledgement failed.");
+      setNotice({ type: "err", text: res.error?.message || "Acknowledgement failed." });
     }
   };
 
@@ -170,13 +178,6 @@ export default function HODQADashboardPage() {
 </Link>
 </div>
 </div>
-{notice && (
-<div className="mb-space-md p-space-sm rounded-lg bg-surface-container-lowest shadow-sm flex items-center gap-space-sm">
-<span className="material-symbols-outlined text-secondary text-[18px]">info</span>
-<span className="font-body-sm text-body-sm text-on-surface">{notice}</span>
-<button className="ml-auto font-label-sm text-label-sm text-primary" onClick={() => setNotice(null)} type="button">Dismiss</button>
-</div>
-)}
 {/*  Row of 4 KPI Metric Cards  */}
 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md mb-space-lg">
 {/*  Card 1: Cold Rooms  */}

@@ -1,39 +1,58 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import { HashRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { useSession } from "@/services/session";
+import { titleForPath } from "@/config/route-titles";
 
-// Dynamic / Client Page Imports
+// Auth & state pages stay eager — they are the gate every session passes through.
 import LoginPage from "@/app/login/page";
 import ChangePasswordPage from "@/app/change-password/page";
 import SessionLockPage from "@/app/session-lock/page";
-import ElectronicSignaturePage from "@/app/electronic-signature/page";
-import InitiatorDashboardPage from "@/pages/InitiatorDashboardPage";
-import HodQaDashboardPage from "@/app/dashboard/hod-qa/page";
-import BinderListPage from "@/app/binders/page";
-import BinderFormPage from "@/app/binders/new/page";
-import BinderDetailPage from "@/app/binders/detail/page";
-import MovementDialogsPage from "@/app/movements/page";
-import DeliveriesPage from "@/pages/DeliveriesPage";
-import AqlInspectionPage from "@/pages/AqlInspectionPage";
-import ColdRoomMapPage from "@/app/cold-room-map/page";
-import ScanLookupPage from "@/app/scan-lookup/page";
-import ReportsHubPage from "@/app/reports/page";
-import BatchReportPrintPage from "@/app/reports/batch-print/page";
-import AuditTrailPage from "@/app/audit-trail/page";
-import UserManagementPage from "@/app/admin/users/page";
-import GroupsAccessPage from "@/app/admin/groups/page";
-import MastersPage from "@/app/admin/masters/page";
-import BarcodeDesignerPage from "@/app/admin/barcode-designer/page";
-import WorkflowStagesPage from "@/app/admin/workflow/stages/page";
-import WorkflowHoldRulesPage from "@/app/admin/workflow/hold-time-rules/page";
-import WorkflowRoutingPage from "@/app/admin/workflow/signature-routing/page";
-import SystemStatusPage from "@/app/admin/system-status/page";
 import NetworkFailurePage from "@/app/network-failure/page";
-import DevSelfTestPage from "@/pages/DevSelfTestPage";
+
+// Everything else is code-split per route so first paint only pays for the
+// page actually being opened.
+const ElectronicSignaturePage = lazy(() => import("@/app/electronic-signature/page"));
+const InitiatorDashboardPage = lazy(() => import("@/pages/InitiatorDashboardPage"));
+const HodQaDashboardPage = lazy(() => import("@/app/dashboard/hod-qa/page"));
+const BinderListPage = lazy(() => import("@/app/binders/page"));
+const BinderFormPage = lazy(() => import("@/app/binders/new/page"));
+const BinderDetailPage = lazy(() => import("@/app/binders/detail/page"));
+const MovementDialogsPage = lazy(() => import("@/app/movements/page"));
+const DeliveriesPage = lazy(() => import("@/pages/DeliveriesPage"));
+const AqlInspectionPage = lazy(() => import("@/pages/AqlInspectionPage"));
+const ColdRoomMapPage = lazy(() => import("@/app/cold-room-map/page"));
+const ScanLookupPage = lazy(() => import("@/app/scan-lookup/page"));
+const ReportsHubPage = lazy(() => import("@/app/reports/page"));
+const BatchReportPrintPage = lazy(() => import("@/app/reports/batch-print/page"));
+const AuditTrailPage = lazy(() => import("@/app/audit-trail/page"));
+const UserManagementPage = lazy(() => import("@/app/admin/users/page"));
+const GroupsAccessPage = lazy(() => import("@/app/admin/groups/page"));
+const MastersPage = lazy(() => import("@/app/admin/masters/page"));
+const BarcodeDesignerPage = lazy(() => import("@/app/admin/barcode-designer/page"));
+const WorkflowStagesPage = lazy(() => import("@/app/admin/workflow/stages/page"));
+const WorkflowHoldRulesPage = lazy(() => import("@/app/admin/workflow/hold-time-rules/page"));
+const WorkflowRoutingPage = lazy(() => import("@/app/admin/workflow/signature-routing/page"));
+const WorkflowDesignerPage = lazy(() => import("@/app/admin/workflow/designer/page"));
+const SystemStatusPage = lazy(() => import("@/app/admin/system-status/page"));
+const DevSelfTestPage = lazy(() => import("@/pages/DevSelfTestPage"));
 
 const PUBLIC_PATHS = ["/login"];
+
+const HashTitleSync: React.FC = () => {
+  const location = useLocation();
+  useEffect(() => {
+    document.title = titleForPath(location.pathname);
+  }, [location.pathname]);
+  return null;
+};
+
+const RouteFallback: React.FC = () => (
+  <div className="min-h-[60vh] flex items-center justify-center font-mono text-xs text-outline">
+    Loading…
+  </div>
+);
 
 const AuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { currentUser, ready } = useSession();
@@ -71,7 +90,9 @@ export const HashRouterApp: React.FC = () => {
 
   return (
     <HashRouter>
+      <HashTitleSync />
       <AuthGate>
+      <Suspense fallback={<RouteFallback />}>
       <Routes>
         {/* Operations */}
         <Route path="/" element={<InitiatorDashboardPage />} />
@@ -100,6 +121,7 @@ export const HashRouterApp: React.FC = () => {
         <Route path="/admin/workflow/stages" element={<WorkflowStagesPage />} />
         <Route path="/admin/workflow/hold-time-rules" element={<WorkflowHoldRulesPage />} />
         <Route path="/admin/workflow/signature-routing" element={<WorkflowRoutingPage />} />
+        <Route path="/admin/workflow/designer" element={<WorkflowDesignerPage />} />
         <Route path="/admin/system-status" element={<SystemStatusPage />} />
 
         {/* Security & States */}
@@ -115,6 +137,7 @@ export const HashRouterApp: React.FC = () => {
         {/* Catch-all redirect */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
       </AuthGate>
     </HashRouter>
   );

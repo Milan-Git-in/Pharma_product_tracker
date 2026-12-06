@@ -3,8 +3,12 @@ import "@/styles/globals.css";
 import SessionAppProvider from "@/components/auth/SessionAppProvider";
 
 export const metadata: Metadata = {
-  title: "Product Tracking System (PTS) - Biopharma",
+  title: {
+    default: "Product Tracking System (PTS) - Biopharma",
+    template: "%s | PTS Biopharma",
+  },
   description: "GMP Electronic Product Tracking System with Hold-Time Compliance & Audit Trail",
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({

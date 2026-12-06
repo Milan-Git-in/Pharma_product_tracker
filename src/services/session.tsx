@@ -8,8 +8,6 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { Role, User } from "@/domain/types";
 import { initializeSeedData } from "@/config/seed";
-import { TimeService } from "./time";
-import { fmtDateTime } from "./format";
 import { authClient } from "./auth-client";
 
 import { getAllTerms, subscribeTerms, TermsDictionary } from "@/config/terms";
@@ -23,7 +21,6 @@ interface SessionContextType {
   logout: () => Promise<void>;
   isDevMode: boolean;
   setDevMode: (active: boolean) => void;
-  serverTimeStr: string;
   terms: TermsDictionary;
   term: (key: keyof TermsDictionary) => string;
   resetAllData: () => Promise<void>;
@@ -50,7 +47,6 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
   const [isDevMode, setIsDevMode] = useState(process.env.NODE_ENV !== "production");
-  const [serverTimeStr, setServerTimeStr] = useState("26/02/2025 14:30");
   const [terms, setTermsState] = useState<TermsDictionary>(getAllTerms());
 
   useEffect(() => {
@@ -68,15 +64,6 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, []);
 
-  useEffect(() => {
-    const updateTime = () => {
-      setServerTimeStr(fmtDateTime(TimeService.now()));
-    };
-    updateTime();
-    const timer = setInterval(updateTime, 1000);
-    return () => clearInterval(timer);
-  }, []);
-
   const commit = (user: User | null, role: Role) => {
     setCurrentUser(user ? { ...user } : null);
     setCurrentRole(role);
@@ -88,11 +75,14 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     const init = async () => {
       try {
-        await initializeSeedData(false);
+        const [session] = await Promise.all([
+          authClient.session(),
+          initializeSeedData(false).catch((seedError) => {
+            console.error("Could not initialize local seed data.", seedError);
+          }),
+        ]);
         if (cancelled) return;
         const storedRole = readStoredRole();
-        const session = await authClient.session();
-        if (cancelled) return;
         if (session.ok && session.data) {
           const user = session.data.user;
           const userRoles = user.roles ?? [];
@@ -162,7 +152,6 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         logout,
         isDevMode,
         setDevMode: setIsDevMode,
-        serverTimeStr,
         terms,
         term,
         resetAllData: handleResetData,
@@ -187,7 +176,6 @@ export function useSession() {
       logout: async () => {},
       isDevMode: true,
       setDevMode: () => {},
-      serverTimeStr: "26/02/2025 14:30",
       terms: FALLBACK_DEFAULT_TERMS,
       term: (key: keyof TermsDictionary) => FALLBACK_DEFAULT_TERMS[key] || key,
       resetAllData: async () => {},
