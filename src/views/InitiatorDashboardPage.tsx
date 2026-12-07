@@ -45,12 +45,22 @@ function fmtClockTime(iso: string): string {
   return date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
 }
 
-const STAGE_KIND_STYLE: Record<string, { dot: string; chip: string; label: string }> = {
-  START: { dot: "bg-sky-500", chip: "bg-sky-50 text-sky-800 border-sky-200", label: "Start" },
-  PROCESS: { dot: "bg-violet-500", chip: "bg-violet-50 text-violet-800 border-violet-200", label: "Process" },
-  STORAGE: { dot: "bg-cyan-600", chip: "bg-cyan-50 text-cyan-800 border-cyan-200", label: "Storage" },
-  END: { dot: "bg-emerald-600", chip: "bg-emerald-50 text-emerald-800 border-emerald-200", label: "End" },
-  CORRIDOR: { dot: "bg-teal-500", chip: "bg-teal-50 text-teal-800 border-teal-300 border-dashed", label: "Transit" },
+function fmtAgo(iso: string, now: number): string {
+  const seconds = Math.max(0, Math.floor((now - Date.parse(iso)) / 1000));
+  if (seconds < 60) return `${seconds}s ago`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ${minutes % 60}m ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
+
+const STAGE_KIND_STYLE: Record<string, { chip: string; label: string }> = {
+  START: { chip: "bg-sky-50 text-sky-800 border-sky-200", label: "Start" },
+  PROCESS: { chip: "bg-violet-50 text-violet-800 border-violet-200", label: "Process" },
+  STORAGE: { chip: "bg-cyan-50 text-cyan-800 border-cyan-200", label: "Storage" },
+  END: { chip: "bg-emerald-50 text-emerald-800 border-emerald-200", label: "End" },
+  CORRIDOR: { chip: "bg-teal-50 text-teal-800 border-teal-300 border-dashed", label: "Transit" },
 };
 
 const EVENT_TYPE_STYLE: Record<string, string> = {
@@ -96,9 +106,10 @@ export default function InitiatorDashboardPage() {
     [openExcursions, now],
   );
 
-  const sortedStages = useMemo(
-    () => [...stages].sort((a, b) => a.order - b.order),
-    [stages],
+  const sortedStages = useMemo(() => [...stages].sort((a, b) => a.order - b.order), [stages]);
+  const maxStageOccupancy = useMemo(
+    () => Math.max(1, ...sortedStages.map((stage) => occupancy[stage.id] ?? 0)),
+    [sortedStages, occupancy],
   );
 
   useEffect(() => {
@@ -152,6 +163,7 @@ export default function InitiatorDashboardPage() {
   }, [refreshTick]);
 
   const totals = summary?.totals;
+  const alerting = (openExcursions.length > 0 ? 1 : 0) + (clockTotals.warningClocks > 0 ? 1 : 0) + (clockTotals.exceededClocks > 0 ? 1 : 0);
 
   return (
     <AppLayout>
@@ -163,30 +175,38 @@ export default function InitiatorDashboardPage() {
               <h1 className="font-headline-lg text-headline-lg font-semibold tracking-tight text-on-surface">
                 Floor Overview
               </h1>
-              <span className="flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 font-label-sm text-[11px] font-semibold uppercase tracking-wider text-emerald-800 border border-emerald-200">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+              <span className="flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-label-sm text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-emerald-500 opacity-75" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                </span>
                 Live
               </span>
+              {alerting > 0 && (
+                <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-label-sm text-[11px] font-semibold uppercase tracking-wider text-amber-800">
+                  {alerting} attention {alerting === 1 ? "item" : "items"}
+                </span>
+              )}
             </div>
             <p className="mt-0.5 font-body-sm text-body-sm text-on-surface-variant">
               Everything moving on the floor right now — read top to bottom in two seconds.
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] text-on-surface-variant">
+            <span className="font-mono text-[11px] tabular-nums text-on-surface-variant">
               {lastRefresh ? `Updated ${lastRefresh.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}` : ""}
             </span>
             <button
               type="button"
               onClick={() => setRefreshTick((t) => t + 1)}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 text-sm font-semibold text-on-surface-variant hover:bg-surface-container"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 text-sm font-semibold text-on-surface-variant transition-colors hover:bg-surface-container"
             >
               <span className="material-symbols-outlined text-[18px]">refresh</span>
               Refresh
             </button>
             <Link
               href="/binders/new"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-semibold text-on-primary shadow-sm hover:bg-primary-container"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary-container"
             >
               <span className="material-symbols-outlined text-[18px]">add</span>
               New Binder
@@ -201,102 +221,113 @@ export default function InitiatorDashboardPage() {
         )}
         {loading && <p className="mb-4 text-sm text-on-surface-variant">Loading floor board…</p>}
 
-        {/* ── 1. Status ribbon — the six numbers that matter ── */}
-        <section className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-outline-variant/50 bg-outline-variant/40 shadow-sm sm:grid-cols-3 xl:grid-cols-6">
-          <RibbonCell
-            icon="inventory_2"
-            label="Batches live"
-            value={totals ? String(totals.batches) : "—"}
-            sub="in progress"
-            href="/binders"
-          />
-          <RibbonCell
-            icon="ac_unit"
-            label="Trays in cold storage"
-            value={totals ? String(totals.traysInColdRooms) : "—"}
-            sub={totals ? `of ${totals.trays} trays` : "loading"}
-            tone="info"
-            href="/cold-room-map"
-          />
-          <RibbonCell
-            icon="move_up"
-            label="Outside cold room"
-            value={totals ? String(openExcursions.length) : "—"}
-            sub={totals && openExcursions.length > 0 ? `out for ${fmtHms(outsideNowMs)} total` : "all accounted for"}
-            tone={openExcursions.length > 0 ? "warn" : "ok"}
-            href="/movements"
-            live={openExcursions.length > 0}
-          />
-          <RibbonCell
-            icon="hourglass_top"
-            label="Hold warnings"
-            value={String(clockTotals.warningClocks)}
-            sub="≥80% of window"
-            tone={clockTotals.warningClocks > 0 ? "warn" : "ok"}
-            href="/reports"
-          />
-          <RibbonCell
-            icon="error"
-            label="Hold exceeded"
-            value={String(clockTotals.exceededClocks)}
-            sub={clockTotals.exceededClocks > 0 ? "QA review needed" : "none"}
-            tone={clockTotals.exceededClocks > 0 ? "danger" : "ok"}
-            href="/reports"
-            live={clockTotals.exceededClocks > 0}
-          />
-          <RibbonCell
-            icon="swap_horiz"
-            label="Movements today"
-            value={totals ? String(totals.movementsToday) : "—"}
-            sub="chain-of-custody"
-            href="/movements"
-          />
+        {/* ── 1. Command band — the six numbers that matter ── */}
+        <section className="relative mb-5 overflow-hidden rounded-2xl bg-slate-950 shadow-lg ring-1 ring-white/10">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-400/70 to-transparent" />
+          <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-cyan-500/10 blur-3xl" />
+          <div className="relative flex items-center justify-between px-5 pt-4">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.25em] text-slate-500">
+              Floor status · live
+            </span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-slate-600">
+              21 CFR Part 11
+            </span>
+          </div>
+          <div className="relative mt-2 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 xl:divide-x xl:divide-white/[0.08]">
+            <CommandStat
+              label="Batches live"
+              value={totals ? String(totals.batches) : "—"}
+              sub="in progress"
+              href="/binders"
+            />
+            <CommandStat
+              label="Trays in cold storage"
+              value={totals ? String(totals.traysInColdRooms) : "—"}
+              sub={totals ? `of ${totals.trays} trays` : "loading"}
+              tone="sky"
+              href="/cold-room-map"
+            />
+            <CommandStat
+              label="Outside cold room"
+              value={totals ? String(openExcursions.length) : "—"}
+              sub={openExcursions.length > 0 ? `out for ${fmtHms(outsideNowMs)} total` : "all accounted for"}
+              tone={openExcursions.length > 0 ? "amber" : "emerald"}
+              href="/movements"
+              pulse={openExcursions.length > 0}
+            />
+            <CommandStat
+              label="Hold warnings"
+              value={String(clockTotals.warningClocks)}
+              sub="≥80% of window"
+              tone={clockTotals.warningClocks > 0 ? "amber" : "default"}
+              href="/reports"
+            />
+            <CommandStat
+              label="Hold exceeded"
+              value={String(clockTotals.exceededClocks)}
+              sub={clockTotals.exceededClocks > 0 ? "QA review needed" : "none"}
+              tone={clockTotals.exceededClocks > 0 ? "red" : "default"}
+              href="/reports"
+              pulse={clockTotals.exceededClocks > 0}
+            />
+            <CommandStat
+              label="Movements today"
+              value={totals ? String(totals.movementsToday) : "—"}
+              sub="chain-of-custody"
+              tone="emerald"
+              href="/movements"
+            />
+          </div>
         </section>
 
         {/* ── 2. Stage pipeline — where every tray is right now ── */}
-        <section className="mb-4 overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-container-lowest shadow-sm">
+        <section className="relative mb-4 overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-container-lowest shadow-sm">
           <div className="flex items-center justify-between border-b border-outline-variant/40 bg-surface-container-low/30 px-4 py-2.5">
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-[18px] text-primary">linear_scale</span>
               <h2 className="font-headline-sm text-body-md font-semibold text-on-surface">Where product is right now</h2>
             </div>
-            <span className="font-mono text-[11px] text-on-surface-variant">
-              {sortedStages.reduce((sum, stage) => sum + (occupancy[stage.id] ?? 0), 0)} trays across {sortedStages.length} phases
+            <span className="font-mono text-[11px] tabular-nums text-on-surface-variant">
+              {sortedStages.reduce((sum, stage) => sum + (occupancy[stage.id] ?? 0), 0)} trays · {sortedStages.length} phases
             </span>
           </div>
-          <div className="flex gap-2 overflow-x-auto p-3">
+          <div className="flex gap-2 overflow-x-auto p-4">
             {sortedStages.map((stage, index) => {
               const count = occupancy[stage.id] ?? 0;
               const kind = STAGE_KIND_STYLE[stage.kind] ?? STAGE_KIND_STYLE.PROCESS;
               const isCorridor = stage.kind === "CORRIDOR";
+              const share = Math.round((count / maxStageOccupancy) * 100);
               return (
                 <React.Fragment key={stage.id}>
                   {index > 0 && (
-                    <span className="flex shrink-0 items-center text-outline-variant">
+                    <span className="flex shrink-0 items-center self-center text-outline-variant">
                       <span className="material-symbols-outlined text-[16px]">chevron_right</span>
                     </span>
                   )}
                   <Link
                     href="/movements"
-                    className={`group flex min-w-[110px] shrink-0 flex-col items-center gap-1 rounded-lg border px-3 py-2.5 text-center transition-colors ${
+                    className={`group flex w-[132px] shrink-0 flex-col gap-1.5 rounded-lg border px-3 py-3 text-center transition-all hover:-translate-y-0.5 hover:shadow-md ${
                       isCorridor
-                        ? "border-dashed border-teal-300 bg-teal-50/60 hover:bg-teal-50"
+                        ? "border-dashed border-teal-300 bg-teal-50/60 hover:border-teal-400 hover:bg-teal-50"
                         : "border-outline-variant/50 bg-surface-container-lowest hover:border-primary/50"
                     } ${count === 0 ? "opacity-60" : ""}`}
                     title={`${stage.name} — ${count} tray${count === 1 ? "" : "s"}`}
                   >
-                    <span className={`rounded border px-1.5 py-px font-label-sm text-[9px] font-bold uppercase tracking-wider ${kind.chip}`}>
+                    <span className={`self-center rounded border px-1.5 py-px font-label-sm text-[9px] font-bold uppercase tracking-wider ${kind.chip}`}>
                       {kind.label}
                     </span>
-                    <span className="max-w-[120px] truncate text-[11px] font-medium text-on-surface-variant">
+                    <span className="min-h-[28px] text-[11px] font-medium leading-tight text-on-surface-variant">
                       {stage.name}
                     </span>
-                    <span className={`font-mono text-lg font-bold tabular-nums ${count > 0 ? "text-on-surface" : "text-outline"}`}>
+                    <span className={`font-mono text-2xl font-bold tabular-nums leading-none ${count > 0 ? "text-on-surface" : "text-outline"}`}>
                       {count}
                     </span>
-                    <span className="font-caption text-[9px] uppercase tracking-wide text-on-surface-variant">
-                      {count === 1 ? "tray" : "trays"}
-                    </span>
+                    <div className="h-1 overflow-hidden rounded-full bg-surface-container">
+                      <div
+                        className={`h-full rounded-full transition-[width] duration-500 ${isCorridor ? "bg-teal-400" : count > 0 ? "bg-primary/70" : "bg-transparent"}`}
+                        style={{ width: `${share}%` }}
+                      />
+                    </div>
                   </Link>
                 </React.Fragment>
               );
@@ -316,7 +347,7 @@ export default function InitiatorDashboardPage() {
                 <span className="material-symbols-outlined text-[18px] text-amber-600">timer</span>
                 <h2 className="font-headline-sm text-body-md font-semibold text-on-surface">Needs attention</h2>
                 {(clockTotals.exceededClocks > 0 || clockTotals.warningClocks > 0) && (
-                  <span className="rounded bg-surface-container px-2 py-0.5 font-mono text-[11px] font-semibold text-on-surface-variant">
+                  <span className="rounded bg-surface-container px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-on-surface-variant">
                     {clockTotals.exceededClocks} over · {clockTotals.warningClocks} warn
                   </span>
                 )}
@@ -328,8 +359,8 @@ export default function InitiatorDashboardPage() {
             <div className="divide-y divide-outline-variant/30">
               {attentionClocks.length === 0 && (
                 <div className="flex items-center gap-3 px-4 py-6">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-                    <span className="material-symbols-outlined text-[20px]">check_circle</span>
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 ring-4 ring-emerald-50/50">
+                    <span className="material-symbols-outlined text-[22px]">check_circle</span>
                   </span>
                   <div>
                     <p className="text-sm font-semibold text-on-surface">All hold clocks within limits</p>
@@ -346,18 +377,22 @@ export default function InitiatorDashboardPage() {
                     key={clock.clockKey}
                     href={`/binders/${clock.binderId}`}
                     className={`flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-container-low/60 ${
-                      exceeded ? "border-l-2 border-l-error" : "border-l-2 border-l-amber-500"
+                      exceeded ? "bg-red-50/40" : "bg-amber-50/30"
                     }`}
                   >
+                    <span
+                      className={`h-8 w-1 shrink-0 rounded-full ${exceeded ? "bg-error" : "bg-amber-500"}`}
+                      aria-hidden="true"
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <span className={`truncate text-sm font-semibold ${exceeded ? "text-error" : "text-amber-800"}`}>
                           {clock.productName ?? clock.binderId}
                         </span>
-                        <span className="shrink-0 rounded bg-surface-container px-1.5 py-px font-mono text-[10px] text-on-surface-variant">
+                        <span className="shrink-0 rounded bg-surface-container px-1.5 py-px font-mono text-[10px] tabular-nums text-on-surface-variant">
                           {clock.lotNo ?? "—"}
                         </span>
-                        <span className="shrink-0 rounded bg-surface-container px-1.5 py-px font-mono text-[10px] text-on-surface-variant">
+                        <span className="shrink-0 rounded bg-surface-container px-1.5 py-px font-mono text-[10px] tabular-nums text-on-surface-variant">
                           Tray {clock.trayId.split("-").pop()}
                         </span>
                       </div>
@@ -367,7 +402,7 @@ export default function InitiatorDashboardPage() {
                       </p>
                     </div>
                     <div className="w-28 shrink-0 sm:w-40">
-                      <div className="mb-1 flex items-center justify-between font-mono text-[10px]">
+                      <div className="mb-1 flex items-center justify-between font-mono text-[10px] tabular-nums">
                         <span className={exceeded ? "font-bold text-error" : "font-semibold text-amber-700"}>
                           {fmtHms(effectiveElapsed)}
                         </span>
@@ -396,11 +431,11 @@ export default function InitiatorDashboardPage() {
                   <h2 className="font-headline-sm text-body-md font-semibold text-on-surface">Outside cold room</h2>
                 </div>
                 {openExcursions.length > 0 ? (
-                  <span className="rounded bg-amber-100 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-900">
+                  <span className="rounded-md bg-amber-100 px-2 py-1 font-mono text-[11px] font-bold tabular-nums text-amber-900">
                     {openExcursions.length} out · {fmtHms(outsideNowMs)}
                   </span>
                 ) : (
-                  <span className="rounded bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-800">
+                  <span className="rounded-md bg-emerald-50 px-2 py-1 font-mono text-[11px] font-bold text-emerald-800">
                     clear
                   </span>
                 )}
@@ -408,8 +443,8 @@ export default function InitiatorDashboardPage() {
               <div className="max-h-[300px] divide-y divide-outline-variant/30 overflow-y-auto">
                 {openExcursions.length === 0 && (
                   <div className="flex items-center gap-3 px-4 py-5">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-                      <span className="material-symbols-outlined text-[20px]">verified</span>
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 ring-4 ring-emerald-50/50">
+                      <span className="material-symbols-outlined text-[22px]">verified</span>
                     </span>
                     <div>
                       <p className="text-sm font-semibold text-on-surface">All trays accounted for</p>
@@ -423,14 +458,14 @@ export default function InitiatorDashboardPage() {
                     <Link
                       key={excursion.id}
                       href={`/binders/${excursion.binderId}`}
-                      className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-container-low/60"
+                      className="group flex items-center gap-3 bg-amber-50/40 px-4 py-3 transition-colors hover:bg-amber-50/70"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <span className="truncate text-sm font-semibold text-on-surface">
                             {excursion.productName}
                           </span>
-                          <span className="shrink-0 rounded bg-amber-100 px-1.5 py-px font-mono text-[10px] font-bold text-amber-900">
+                          <span className="shrink-0 rounded bg-amber-200/70 px-1.5 py-px font-mono text-[10px] font-bold tabular-nums text-amber-900">
                             Tray {excursion.trayNumber}
                           </span>
                         </div>
@@ -439,7 +474,11 @@ export default function InitiatorDashboardPage() {
                           {excursion.remarks ? ` — ${excursion.remarks}` : ""}
                         </p>
                       </div>
-                      <span className="shrink-0 font-mono text-sm font-bold tabular-nums text-amber-800">
+                      <span className="flex shrink-0 items-center gap-1.5 font-mono text-base font-bold tabular-nums text-amber-800">
+                        <span className="relative flex h-2 w-2">
+                          <span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-amber-500 opacity-75" />
+                          <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
+                        </span>
                         {fmtHms(elapsed)}
                       </span>
                     </Link>
@@ -460,15 +499,15 @@ export default function InitiatorDashboardPage() {
                   <span className="material-symbols-outlined text-[18px] text-primary">sensors</span>
                   <h2 className="font-headline-sm text-body-md font-semibold text-on-surface">Live feed</h2>
                 </div>
-                <span className="font-mono text-[11px] text-on-surface-variant">
+                <span className="font-mono text-[11px] tabular-nums text-on-surface-variant">
                   {summary?.recentEvents.length ?? 0} latest
                 </span>
               </div>
               <div className="max-h-[340px] divide-y divide-outline-variant/20 overflow-y-auto">
                 {(summary?.recentEvents ?? []).map((event) => (
                   <div key={event.id} className="flex items-center gap-2.5 px-4 py-2">
-                    <span className="w-14 shrink-0 font-mono text-[10px] tabular-nums text-on-surface-variant">
-                      {fmtClockTime(event.at)}
+                    <span className="w-16 shrink-0 font-mono text-[10px] tabular-nums text-on-surface-variant">
+                      {fmtAgo(event.at, now)}
                     </span>
                     <span className={`shrink-0 rounded border px-1.5 py-px font-mono text-[9px] font-bold uppercase ${EVENT_TYPE_STYLE[event.type] ?? "bg-surface-container text-on-surface-variant border-outline-variant"}`}>
                       {event.type.replace(/_/g, " ")}
@@ -496,46 +535,53 @@ export default function InitiatorDashboardPage() {
   );
 }
 
-function RibbonCell({
-  icon,
+function CommandStat({
   label,
   value,
   sub,
   tone = "default",
   href,
-  live = false,
+  pulse = false,
 }: {
-  icon: string;
   label: string;
   value: string;
   sub: string;
-  tone?: "default" | "info" | "warn" | "danger" | "ok";
+  tone?: "default" | "sky" | "amber" | "red" | "emerald";
   href: string;
-  live?: boolean;
+  pulse?: boolean;
 }) {
-  const toneStyle = {
-    default: "",
-    info: "bg-sky-50/60",
-    warn: "bg-amber-50/70",
-    danger: "bg-red-50/70",
-    ok: "bg-emerald-50/50",
+  const valueColor = {
+    default: "text-white",
+    sky: "text-sky-300",
+    amber: "text-amber-300",
+    red: "text-red-400",
+    emerald: "text-emerald-300",
   }[tone];
-  const valueStyle = {
-    default: "text-on-surface",
-    info: "text-sky-800",
-    warn: "text-amber-800",
-    danger: "text-error",
-    ok: "text-emerald-800",
+  const alertBg = {
+    default: "hover:bg-white/[0.04]",
+    sky: "hover:bg-sky-400/[0.06]",
+    amber: "bg-amber-400/[0.05] hover:bg-amber-400/[0.09]",
+    red: "bg-red-400/[0.06] hover:bg-red-400/[0.1]",
+    emerald: "hover:bg-emerald-400/[0.05]",
+  }[tone];
+  const labelColor = {
+    default: "text-slate-500",
+    sky: "text-sky-400/80",
+    amber: "text-amber-400/80",
+    red: "text-red-400/80",
+    emerald: "text-emerald-400/80",
   }[tone];
   return (
-    <Link href={href} className={`group flex flex-col gap-1 bg-surface-container-lowest px-4 py-3 transition-colors hover:bg-surface-container-low ${toneStyle}`}>
-      <span className="flex items-center gap-1.5 font-caption text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
-        <span className="material-symbols-outlined text-[14px]">{icon}</span>
+    <Link
+      href={href}
+      className={`group flex flex-col gap-1.5 px-5 py-4 transition-colors ${alertBg} ${tone === "amber" || tone === "red" ? "" : ""}`}
+    >
+      <span className={`flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] ${labelColor}`}>
         {label}
-        {live && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />}
+        {pulse && <span className="h-1.5 w-1.5 rounded-full bg-current motion-safe:animate-pulse" />}
       </span>
-      <span className={`font-headline-xl text-headline-lg font-bold tabular-nums ${valueStyle}`}>{value}</span>
-      <span className="truncate font-caption text-[10px] text-on-surface-variant">{sub}</span>
+      <span className={`font-mono text-[26px] font-bold leading-none tabular-nums ${valueColor}`}>{value}</span>
+      <span className="truncate font-caption text-[10px] text-slate-500">{sub}</span>
     </Link>
   );
 }
