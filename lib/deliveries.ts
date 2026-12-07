@@ -119,7 +119,7 @@ export type DeliveryItemInput = { binderId?: string; trayId?: string; ref?: stri
 type TrayStageRow = {
   id: string;
   stageId: string;
-  stage: { kind: "START" | "PROCESS" | "STORAGE" | "END" };
+  stage: { kind: "START" | "PROCESS" | "STORAGE" | "END" | "CORRIDOR" };
 };
 
 /**
@@ -144,8 +144,18 @@ async function trayIsDeliveryReady(db: DbClient, tray: TrayStageRow): Promise<bo
     return onward.some((transition) => transition.toStage.kind === "END");
   }
   if (tray.stage.kind !== "STORAGE") return false;
+  // Corridor transit stages are transparent: a tray returning to cold room via
+  // the corridor is still "returning from" the stage before the corridor.
+  const corridorStages = await db.workflowStage.findMany({
+    where: { kind: "CORRIDOR", active: true },
+    select: { id: true },
+  });
   const previousEnter = await db.movementEvent.findFirst({
-    where: { trayId: tray.id, type: "STAGE_ENTER", stageId: { not: tray.stageId } },
+    where: {
+      trayId: tray.id,
+      type: "STAGE_ENTER",
+      stageId: { notIn: [tray.stageId, ...corridorStages.map((stage) => stage.id)] },
+    },
     orderBy: [{ at: "desc" }, { id: "desc" }],
     select: { stageId: true },
   });

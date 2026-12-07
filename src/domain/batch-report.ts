@@ -127,3 +127,129 @@ export function summarizeColdRoomTime(
     historyIncomplete,
   };
 }
+
+export interface ColdRoomExcursionRow {
+  trayId: string;
+  trayNumber?: number;
+  unloadedAt: string;
+  unloadedBy: string;
+  vialsOutside?: number;
+  returnedAt?: string;
+  returnedBy?: string;
+  dilutionVialCount?: number;
+  inspectedVialsReturned?: number;
+  uninspectedVialsReturned?: number;
+  durationMs: number;
+  open: boolean;
+  remarks: string;
+}
+
+export interface ColdRoomExcursionSummary {
+  rows: ColdRoomExcursionRow[];
+  totalDurationMs: number | null;
+  hasRecords: boolean;
+  historyIncomplete: boolean;
+}
+
+/**
+ * Pairs each tray's UNLOAD boundary event with the next LOAD event to rebuild
+ * the paper "Inspection Record" movement table. Open excursions run through
+ * `now`. Orphaned boundary events mark the history incomplete rather than
+ * being silently dropped.
+ */
+export function summarizeColdRoomExcursions(
+  events: MovementEvent[],
+  trays: ProductTray[],
+  now: number,
+): ColdRoomExcursionSummary {
+  const trayNumberById = new Map(trays.map((tray) => [tray.id, tray.trayNumber]));
+  const byTray = new Map<string, MovementEvent[]>();
+  for (const event of events) {
+    if (event.type !== "UNLOAD" && event.type !== "LOAD") continue;
+    if (!event.trayId) continue;
+    const list = byTray.get(event.trayId) ?? [];
+    list.push(event);
+    byTray.set(event.trayId, list);
+  }
+
+  const rows: ColdRoomExcursionRow[] = [];
+  let hasRecords = false;
+  let historyIncomplete = false;
+  let totalDurationMs = 0;
+  let hasKnownDuration = false;
+
+  byTray.forEach((trayEvents, trayId) => {
+    const ordered = [...trayEvents].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    let pending: MovementEvent | undefined;
+    for (const event of ordered) {
+      hasRecords = true;
+      const eventTime = Date.parse(event.at);
+      if (!Number.isFinite(eventTime)) {
+        historyIncomplete = true;
+        continue;
+      }
+      if (event.type === "UNLOAD") {
+        if (pending) historyIncomplete = true;
+        pending = event;
+        continue;
+      }
+      if (!pending) {
+        // A LOAD with no preceding UNLOAD is the tray's first entry into the
+        // cold room, not an excursion return — nothing to pair or flag.
+        continue;
+      }
+      const unloadTime = Date.parse(pending.at);
+      const durationMs = Math.max(0, eventTime - unloadTime);
+      totalDurationMs += durationMs;
+      hasKnownDuration = true;
+      rows.push({
+        trayId,
+        ...(trayNumberById.has(trayId) ? { trayNumber: trayNumberById.get(trayId) } : {}),
+        unloadedAt: pending.at,
+        unloadedBy: pending.by,
+        ...(pending.quantitySnapshot !== undefined ? { vialsOutside: pending.quantitySnapshot } : {}),
+        returnedAt: event.at,
+        returnedBy: event.by,
+        ...(event.dilutionVialCount !== undefined ? { dilutionVialCount: event.dilutionVialCount } : {}),
+        ...(event.inspectedVialCountSnapshot !== undefined
+          ? { inspectedVialsReturned: event.inspectedVialCountSnapshot }
+          : {}),
+        ...(event.uninspectedVialCountSnapshot !== undefined
+          ? { uninspectedVialsReturned: event.uninspectedVialCountSnapshot }
+          : {}),
+        durationMs,
+        open: false,
+        remarks: event.remarks || pending.remarks,
+      });
+      pending = undefined;
+    }
+    if (pending) {
+      const unloadTime = Date.parse(pending.at);
+      const durationMs = Number.isFinite(now) && now >= unloadTime ? now - unloadTime : 0;
+      if (Number.isFinite(now) && now >= unloadTime) {
+        totalDurationMs += durationMs;
+        hasKnownDuration = true;
+      } else {
+        historyIncomplete = true;
+      }
+      rows.push({
+        trayId,
+        ...(trayNumberById.has(trayId) ? { trayNumber: trayNumberById.get(trayId) } : {}),
+        unloadedAt: pending.at,
+        unloadedBy: pending.by,
+        ...(pending.quantitySnapshot !== undefined ? { vialsOutside: pending.quantitySnapshot } : {}),
+        durationMs,
+        open: true,
+        remarks: pending.remarks,
+      });
+    }
+  });
+
+  rows.sort((a, b) => Date.parse(a.unloadedAt) - Date.parse(b.unloadedAt));
+  return {
+    rows,
+    totalDurationMs: hasKnownDuration ? totalDurationMs : null,
+    hasRecords,
+    historyIncomplete,
+  };
+}

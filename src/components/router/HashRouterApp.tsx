@@ -26,6 +26,7 @@ const ColdRoomMapPage = lazy(() => import("@/app/cold-room-map/page"));
 const ScanLookupPage = lazy(() => import("@/app/scan-lookup/page"));
 const ReportsHubPage = lazy(() => import("@/app/reports/page"));
 const BatchReportPrintPage = lazy(() => import("@/app/reports/batch-print/page"));
+const InspectionRecordPrintPage = lazy(() => import("@/app/reports/inspection-record/page"));
 const AuditTrailPage = lazy(() => import("@/app/audit-trail/page"));
 const RecordAuditPage = lazy(() => import("@/app/audit/page"));
 const UserManagementPage = lazy(() => import("@/app/admin/users/page"));
@@ -112,6 +113,7 @@ export const HashRouterApp: React.FC = () => {
         <Route path="/dashboard/hod-qa" element={<HodQaDashboardPage />} />
         <Route path="/reports" element={<ReportsHubPage />} />
         <Route path="/reports/batch-print" element={<BatchReportPrintPage />} />
+        <Route path="/reports/inspection-record" element={<InspectionRecordPrintPage />} />
         <Route path="/audit-trail" element={<AuditTrailPage />} />
         <Route path="/audit" element={<RecordAuditPage />} />
 

@@ -12,6 +12,7 @@ export const ROUTE_TITLES: Record<string, string> = {
   "/aql-inspection": "AQL Inspection",
   "/reports": "Reports Hub",
   "/reports/batch-print": "Batch Report Print",
+  "/reports/inspection-record": "Inspection Record",
   "/audit-trail": "Audit Trail",
   "/audit": "Record Audit",
   "/admin/users": "User Management",

@@ -73,7 +73,9 @@ export function validateWorkflowStages(stages: WorkflowStage[]): WorkflowValidat
       }
     }
 
-    const unreachable = stages.filter((s) => !visited.has(s.id));
+    // CORRIDOR transit stages connect to every phase implicitly, so they are
+    // exempt from configured-transition reachability.
+    const unreachable = stages.filter((s) => s.kind !== "CORRIDOR" && !visited.has(s.id));
     if (unreachable.length > 0) {
       errors.push(
         `Unreachable stage(s) detected from START: ${unreachable.map((s) => `"${s.name}" (${s.id})`).join(", ")}.`

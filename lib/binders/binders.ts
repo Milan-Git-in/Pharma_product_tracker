@@ -5,6 +5,7 @@ import type { AuthUserDto } from "../auth/user";
 import { getWorkflowStages, updateWorkflowStages } from "../config/workflow";
 import { canonicalizeBarcode, generateBarcodes } from "../masters/masters";
 import { addTrayStageSummaries } from "../../src/domain/binder-summary";
+import { deriveInspectionStatus } from "../../src/domain/inspection-counts";
 import { MAX_TRAYS_PER_BATCH } from "../../src/domain/barcode";
 import type {
   Binder,
@@ -187,6 +188,11 @@ function mapEventRow(e: {
   at: Date;
   actorUserId: string;
   durationMs: bigint | null;
+  quantitySnapshot: Prisma.Decimal | null;
+  inspectedVialCountSnapshot: number | null;
+  uninspectedVialCountSnapshot: number | null;
+  inspectionStatusSnapshot: TrayInspectionStatus | null;
+  dilutionVialCount: number | null;
 }): MovementEvent {
   return {
     id: e.id,
@@ -204,6 +210,11 @@ function mapEventRow(e: {
     at: e.at.toISOString(),
     by: e.actorUserId,
     ...(e.durationMs !== null ? { durationMs: Number(e.durationMs) } : {}),
+    ...(e.quantitySnapshot !== null ? { quantitySnapshot: Number(e.quantitySnapshot) } : {}),
+    ...(e.inspectedVialCountSnapshot !== null ? { inspectedVialCountSnapshot: e.inspectedVialCountSnapshot } : {}),
+    ...(e.uninspectedVialCountSnapshot !== null ? { uninspectedVialCountSnapshot: e.uninspectedVialCountSnapshot } : {}),
+    ...(e.inspectionStatusSnapshot ? { inspectionStatusSnapshot: e.inspectionStatusSnapshot } : {}),
+    ...(e.dilutionVialCount !== null ? { dilutionVialCount: e.dilutionVialCount } : {}),
   };
 }
 
@@ -919,6 +930,9 @@ export async function moveTrayStage(
     equipmentId?: string;
     rackId?: string;
     confirmedCrateId?: string;
+    dilutionVialCount?: number;
+    inspectedVialCount?: number;
+    uninspectedVialCount?: number;
   },
   actor: AuthUserDto,
 ): Promise<{ tray: ProductTray; durationMs: number }> {
@@ -970,7 +984,16 @@ export async function moveTrayStage(
   const workflow = await getWorkflowStages(tx);
   const currentStage = workflow.stages.find((stage) => stage.id === tray.stageId);
   const nextStage = workflow.stages.find((stage) => stage.id === input.nextStageId);
-  if (!currentStage || !nextStage || !currentStage.nextStageIds.includes(input.nextStageId)) {
+  const corridorInvolved = currentStage?.kind === "CORRIDOR" || nextStage?.kind === "CORRIDOR";
+  const transitionAllowed = corridorInvolved
+    ? Boolean(
+        currentStage
+        && nextStage
+        && currentStage.id !== nextStage.id
+        && !(currentStage.kind === "CORRIDOR" && nextStage.kind === "CORRIDOR"),
+      )
+    : Boolean(currentStage && nextStage && currentStage.nextStageIds.includes(input.nextStageId));
+  if (!currentStage || !nextStage || !transitionAllowed) {
     throw new BinderValidationError("INVALID_TRANSITION", "That tray phase transition is not configured.");
   }
   if (input.actingRole === "INITIATOR" && !nextStage.allowedRoles.includes("INITIATOR")) {
@@ -1072,6 +1095,55 @@ export async function moveTrayStage(
     throw new BinderValidationError("EXCURSION_ALREADY_OPEN", "This tray already has an open cold-room excursion.", 409);
   }
 
+  const closesExcursion = returnsToColdRoom
+    && Boolean(activeExcursion || lastBoundaryEvent?.type === "UNLOAD");
+  let returnVialCounts: { inspected: number; uninspected: number; dilution?: number } | null = null;
+  if (closesExcursion) {
+    const { dilutionVialCount, inspectedVialCount, uninspectedVialCount } = input;
+    const isCount = (value: number | undefined) =>
+      value === undefined || (Number.isSafeInteger(value) && value >= 0);
+    if (
+      !isCount(dilutionVialCount)
+      || !isCount(inspectedVialCount)
+      || !isCount(uninspectedVialCount)
+      || inspectedVialCount === undefined
+      || uninspectedVialCount === undefined
+    ) {
+      throw new BinderValidationError(
+        "VIAL_COUNTS_REQUIRED",
+        "Record the inspected and uninspected vial counts returning to the cold room.",
+      );
+    }
+    if ((dilutionVialCount ?? 0) > 0 && tray.inspectionStatus !== "INSPECTED") {
+      throw new BinderValidationError(
+        "DILUTION_REQUIRES_INSPECTION",
+        "All vials in the tray must be inspected before vials can be taken for dilution.",
+        409,
+      );
+    }
+    returnVialCounts = {
+      inspected: inspectedVialCount,
+      uninspected: uninspectedVialCount,
+      ...(dilutionVialCount !== undefined ? { dilution: dilutionVialCount } : {}),
+    };
+  }
+
+  const unloadVialSnapshots =
+    tray.quantity !== null
+    && tray.inspectedVialCount !== null
+    && tray.uninspectedVialCount !== null
+    && tray.inspectedVialCount + tray.uninspectedVialCount === Number(tray.quantity)
+      ? {
+          quantitySnapshot: tray.quantity,
+          inspectedVialCountSnapshot: tray.inspectedVialCount,
+          uninspectedVialCountSnapshot: tray.uninspectedVialCount,
+          inspectionStatusSnapshot: deriveInspectionStatus(
+            tray.inspectedVialCount,
+            tray.uninspectedVialCount,
+          ),
+        }
+      : {};
+
   const unloadEventId = leavesColdRoom ? randomUUID() : undefined;
   const loadEventId = returnsToColdRoom ? randomUUID() : undefined;
   const unloadEvent = unloadEventId
@@ -1090,6 +1162,7 @@ export async function moveTrayStage(
         remarks,
         at,
         actorUserId: actor.userId,
+        ...unloadVialSnapshots,
       }
     : undefined;
   const loadEvent = loadEventId
@@ -1108,6 +1181,18 @@ export async function moveTrayStage(
         remarks,
         at,
         actorUserId: actor.userId,
+        ...(returnVialCounts
+          ? {
+              dilutionVialCount: returnVialCounts.dilution ?? null,
+              quantitySnapshot: new Prisma.Decimal(returnVialCounts.inspected + returnVialCounts.uninspected),
+              inspectedVialCountSnapshot: returnVialCounts.inspected,
+              uninspectedVialCountSnapshot: returnVialCounts.uninspected,
+              inspectionStatusSnapshot: deriveInspectionStatus(
+                returnVialCounts.inspected,
+                returnVialCounts.uninspected,
+              ),
+            }
+          : {}),
       }
     : undefined;
 

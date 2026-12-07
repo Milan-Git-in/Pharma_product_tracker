@@ -32,6 +32,7 @@ const KIND_META: Record<StageKind, { label: string; chip: string }> = {
   PROCESS: { label: "Process", chip: "bg-sky-100 text-sky-800" },
   STORAGE: { label: "Storage", chip: "bg-amber-100 text-amber-800" },
   END: { label: "End", chip: "bg-violet-100 text-violet-800" },
+  CORRIDOR: { label: "Transit", chip: "bg-teal-100 text-teal-800" },
 };
 
 const ALL_ROLES: Role[] = ["INITIATOR", "HOD", "QA", "ADMIN"];
@@ -68,6 +69,9 @@ function StageNode({ data }: NodeProps<Node<StageNodeData>>) {
       </div>
       {stage.remarksRequired && (
         <p className="mt-1 text-[10px] font-medium text-tertiary">Remarks required on move</p>
+      )}
+      {stage.kind === "CORRIDOR" && (
+        <p className="mt-1 text-[10px] font-medium text-teal-700">⇄ Connects to every phase</p>
       )}
       <Handle type="source" position={Position.Right} className="!bg-primary" />
     </div>
@@ -382,14 +386,20 @@ export default function WorkflowDesignerPage() {
                 <label className="block text-xs font-semibold uppercase text-on-surface-variant">
                   Kind
                   <select
-                    className="mt-1 min-h-10 w-full rounded-lg border border-outline-variant bg-surface px-3 text-sm text-on-surface"
+                    className="mt-1 min-h-10 w-full rounded-lg border border-outline-variant bg-surface px-3 text-sm text-on-surface disabled:opacity-60"
                     value={selected.kind}
+                    disabled={selected.kind === "CORRIDOR"}
                     onChange={(e) => updateStage(selected.id, { kind: e.target.value as StageKind })}
                   >
                     {(Object.keys(KIND_META) as StageKind[]).map((k) => (
                       <option key={k} value={k}>{KIND_META[k].label}</option>
                     ))}
                   </select>
+                  {selected.kind === "CORRIDOR" && (
+                    <span className="mt-1 block text-[10px] font-normal normal-case text-on-surface-variant">
+                      Transit stages always connect to every phase.
+                    </span>
+                  )}
                 </label>
                 <div>
                   <span className="text-xs font-semibold uppercase text-on-surface-variant">Allowed roles</span>
@@ -444,13 +454,15 @@ export default function WorkflowDesignerPage() {
                     <span className="text-xs text-on-surface-variant">#{selectedIndex + 1} of {sortedStages.length}</span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => deleteStage(selected.id)}
-                  className="min-h-10 w-full rounded-lg border border-error/50 px-3 text-sm font-semibold text-error hover:bg-error-container/30"
-                >
-                  Delete stage
-                </button>
+                {selected.kind !== "CORRIDOR" && (
+                  <button
+                    type="button"
+                    onClick={() => deleteStage(selected.id)}
+                    className="min-h-10 w-full rounded-lg border border-error/50 px-3 text-sm font-semibold text-error hover:bg-error-container/30"
+                  >
+                    Delete stage
+                  </button>
+                )}
                 <p className="text-[11px] leading-snug text-on-surface-variant">
                   Drag from a node&apos;s right handle to another node&apos;s left handle to allow that movement.
                   Select an arrow and press Delete to remove it.

@@ -221,6 +221,11 @@ export interface MovementEvent {
   by: string; // userId
   actor?: { fullName: string } | null;
   durationMs?: number;
+  quantitySnapshot?: number;
+  inspectedVialCountSnapshot?: number;
+  uninspectedVialCountSnapshot?: number;
+  inspectionStatusSnapshot?: "INSPECTED" | "UNINSPECTED" | "PARTIALLY_INSPECTED";
+  dilutionVialCount?: number;
 }
 
 export interface BinderTraceData {
@@ -231,7 +236,7 @@ export interface BinderTraceData {
   actors: Array<{ userId: string; fullName: string }>;
 }
 
-export type StageKind = "START" | "STORAGE" | "PROCESS" | "END";
+export type StageKind = "START" | "STORAGE" | "PROCESS" | "END" | "CORRIDOR";
 
 export interface WorkflowStage {
   id: string;

@@ -33,6 +33,20 @@ export async function POST(request: NextRequest, context: RouteContext): Promise
   const equipmentId = typeof body.equipmentId === "string" ? body.equipmentId.trim() : undefined;
   const rackId = typeof body.rackId === "string" ? body.rackId.trim() : undefined;
   const confirmedCrateId = typeof body.confirmedCrateId === "string" ? body.confirmedCrateId : undefined;
+  let vialCountsValid = true;
+  const optionalCount = (key: string): number | undefined => {
+    const value = body[key];
+    if (value === undefined || value === null || value === "") return undefined;
+    const parsed = Number(value);
+    if (!Number.isSafeInteger(parsed) || parsed < 0) {
+      vialCountsValid = false;
+      return undefined;
+    }
+    return parsed;
+  };
+  const dilutionVialCount = optionalCount("dilutionVialCount");
+  const inspectedVialCount = optionalCount("inspectedVialCount");
+  const uninspectedVialCount = optionalCount("uninspectedVialCount");
 
   if (
     !id
@@ -47,6 +61,7 @@ export async function POST(request: NextRequest, context: RouteContext): Promise
     || (equipmentId !== undefined && equipmentId.length === 0)
     || (rackId !== undefined && rackId.length === 0)
     || (confirmedCrateId !== undefined && !confirmedCrateId.trim())
+    || !vialCountsValid
   ) {
     return errorResponse(
       400,
@@ -68,6 +83,9 @@ export async function POST(request: NextRequest, context: RouteContext): Promise
       ...(equipmentId ? { equipmentId } : {}),
       ...(rackId ? { rackId } : {}),
       confirmedCrateId,
+      ...(dilutionVialCount !== undefined ? { dilutionVialCount } : {}),
+      ...(inspectedVialCount !== undefined ? { inspectedVialCount } : {}),
+      ...(uninspectedVialCount !== undefined ? { uninspectedVialCount } : {}),
     },
     async (tx) => {
       try {
@@ -83,6 +101,9 @@ export async function POST(request: NextRequest, context: RouteContext): Promise
             ...(equipmentId ? { equipmentId } : {}),
             ...(rackId ? { rackId } : {}),
             ...(confirmedCrateId ? { confirmedCrateId } : {}),
+            ...(dilutionVialCount !== undefined ? { dilutionVialCount } : {}),
+            ...(inspectedVialCount !== undefined ? { inspectedVialCount } : {}),
+            ...(uninspectedVialCount !== undefined ? { uninspectedVialCount } : {}),
           },
           guard.context.actor,
         );

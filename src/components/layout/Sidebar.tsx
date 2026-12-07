@@ -43,6 +43,7 @@ export const Sidebar: React.FC = () => {
         { title: "AQL Inspection", href: "/aql-inspection", icon: "biotech", allowedRoles: ["HOD", "QA", "ADMIN"] },
         { title: "Reports Hub", href: "/reports", icon: "bar_chart", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
         { title: "Batch Print Layout", href: "/reports/batch-print", icon: "print", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
+        { title: "Inspection Record", href: "/reports/inspection-record", icon: "clinical_notes", allowedRoles: ["INITIATOR", "HOD", "QA", "ADMIN"] },
         { title: "Record Audit", href: "/audit", icon: "manage_history", allowedRoles: ["QA", "ADMIN"] },
         { title: "Audit Trail Viewer", href: "/audit-trail", icon: "history_toggle_off", allowedRoles: ["QA", "ADMIN"] },
       ],

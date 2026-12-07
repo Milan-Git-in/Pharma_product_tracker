@@ -149,6 +149,9 @@ export const bindersClient = {
       equipmentId?: string;
       rackId?: string;
       confirmedCrateId?: string;
+      dilutionVialCount?: number;
+      inspectedVialCount?: number;
+      uninspectedVialCount?: number;
     },
   ): Promise<ApiResponse<{ tray: ProductTray; durationMs: number }>> {
     return mutation("POST", `/api/trays/${encodeURIComponent(trayId)}/move`, movement);

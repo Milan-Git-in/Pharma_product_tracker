@@ -100,6 +100,9 @@ export default function ProductMovementConsole() {
   const [equipmentId, setEquipmentId] = useState("");
   const [rackId, setRackId] = useState("");
   const [remarks, setRemarks] = useState("");
+  const [dilutionVialCount, setDilutionVialCount] = useState("");
+  const [inspectedVialsReturning, setInspectedVialsReturning] = useState("");
+  const [uninspectedVialsReturning, setUninspectedVialsReturning] = useState("");
   const [crateDetachmentConfirmOpen, setCrateDetachmentConfirmOpen] = useState(false);
   const [crateDetachmentConfirmError, setCrateDetachmentConfirmError] = useState("");
   const [error, setError] = useState("");
@@ -136,6 +139,10 @@ export default function ProductMovementConsole() {
   );
   const selectedLocation = locations.find((item) => item.id === locationId);
   const isColdRoomDestination = selectedLocation?.code.toUpperCase().startsWith("CR-") ?? false;
+  const lastColdRoomBoundary = trace?.events
+    .filter((event) => event.trayId === selectedTrayId && (event.type === "UNLOAD" || event.type === "LOAD"))
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+  const isColdRoomReturn = isColdRoomDestination && lastColdRoomBoundary?.type === "UNLOAD";
   const selectedTray = trace?.trays.find((tray) => tray.id === selectedTrayId);
   const selectedCrate = selectedTray?.crateId
     ? storageTrace?.crates.find((crate) => crate.id === selectedTray.crateId)
@@ -183,10 +190,22 @@ export default function ProductMovementConsole() {
   const currentStage = selectedTray && trace
     ? trace.stages.find((stage) => stage.id === selectedTray.stageId)
     : undefined;
-  const allowedNextStages = (selectedTray ? currentStage?.nextStageIds || [] : [])
+  const corridorStage = trace?.stages.find((stage) => stage.kind === "CORRIDOR");
+  const configuredNextStages = (selectedTray ? currentStage?.nextStageIds || [] : [])
     .map((id) => trace?.stages.find((stage) => stage.id === id))
-    .filter((stage): stage is WorkflowStage => Boolean(stage))
-    .filter((stage) => currentRole === "ADMIN" || stage.allowedRoles.includes("INITIATOR"));
+    .filter((stage): stage is WorkflowStage => Boolean(stage));
+  const stageOptions = (() => {
+    if (!selectedTray || !corridorStage) return configuredNextStages;
+    if (currentStage?.kind === "CORRIDOR") {
+      return (trace?.stages || []).filter((stage) => stage.id !== corridorStage.id);
+    }
+    return configuredNextStages.some((stage) => stage.id === corridorStage.id)
+      ? configuredNextStages
+      : [...configuredNextStages, corridorStage];
+  })();
+  const allowedNextStages = stageOptions
+    .filter((stage) => currentRole === "ADMIN" || stage.allowedRoles.includes("INITIATOR"))
+    .sort((a, b) => a.order - b.order);
   const canMove =
     !!currentUser &&
     (currentRole === "ADMIN" || currentRole === "INITIATOR") &&
@@ -317,9 +336,14 @@ export default function ProductMovementConsole() {
     setTrace(traceData);
     setSelectedTrayId(targetTray?.id || "");
     const activeStage = traceData.stages.find((stage) => stage.id === (targetTray?.stageId || traceData.binder.stageId));
-    const firstAllowedNext = activeStage?.nextStageIds
-      .map((id) => traceData.stages.find((stage) => stage.id === id))
-      .find((stage) => stage && (currentRole === "ADMIN" || stage.allowedRoles.includes("INITIATOR")));
+    const corridor = traceData.stages.find((stage) => stage.kind === "CORRIDOR");
+    const isRoleAllowed = (stage: WorkflowStage | undefined) =>
+      !!stage && stage.id !== corridor?.id && (currentRole === "ADMIN" || stage.allowedRoles.includes("INITIATOR"));
+    const firstAllowedNext = activeStage?.kind === "CORRIDOR"
+      ? traceData.stages.find(isRoleAllowed)
+      : activeStage?.nextStageIds
+          .map((id) => traceData.stages.find((stage) => stage.id === id))
+          .find(isRoleAllowed);
     setNextStageId(firstAllowedNext?.id || "");
     const initialLocationId =
       targetTray?.locationId ||
@@ -336,6 +360,9 @@ export default function ProductMovementConsole() {
       ""
     );
     setRemarks("");
+    setDilutionVialCount("");
+    setInspectedVialsReturning("");
+    setUninspectedVialsReturning("");
     setError("");
     const storageResponse = await mastersClient.getStorageHierarchy();
     if (storageResponse.ok && storageResponse.data) {
@@ -758,6 +785,27 @@ export default function ProductMovementConsole() {
         : "Select a movement location.");
       return false;
     }
+    let returnCounts: { dilutionVialCount?: number; inspectedVialCount: number; uninspectedVialCount: number } | null = null;
+    if (isColdRoomReturn) {
+      const inspectedRaw = inspectedVialsReturning.trim();
+      const uninspectedRaw = uninspectedVialsReturning.trim();
+      const inspected = inspectedRaw === "" ? NaN : Number(inspectedRaw);
+      const uninspected = uninspectedRaw === "" ? NaN : Number(uninspectedRaw);
+      const dilution = dilutionVialCount.trim() === "" ? undefined : Number(dilutionVialCount);
+      if (
+        !Number.isSafeInteger(inspected) || inspected < 0
+        || !Number.isSafeInteger(uninspected) || uninspected < 0
+        || (dilution !== undefined && (!Number.isSafeInteger(dilution) || dilution < 0))
+      ) {
+        setError("Enter whole-number vial counts for the cold-room return (inspected and uninspected returning are required).");
+        return false;
+      }
+      returnCounts = {
+        inspectedVialCount: inspected,
+        uninspectedVialCount: uninspected,
+        ...(dilution !== undefined ? { dilutionVialCount: dilution } : {}),
+      };
+    }
 
     setBusy(true);
     setError("");
@@ -773,6 +821,7 @@ export default function ProductMovementConsole() {
           locationId,
           ...(isColdRoomDestination ? { rackId } : {}),
           ...(!isColdRoomDestination && equipmentId ? { equipmentId } : {}),
+          ...(returnCounts ?? {}),
           ...(selectedTray.crateId ? { confirmedCrateId: selectedTray.crateId } : {}),
         },
       );
@@ -1237,6 +1286,57 @@ export default function ProductMovementConsole() {
                         </span>
                       )}
                     </label>
+                    {isColdRoomReturn && (
+                      <div className="rounded-md border border-outline-variant/50 bg-surface-container-low p-3">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                          Cold-room return record
+                        </p>
+                        <p className="mt-1 text-[11px] text-on-surface-variant">
+                          This tray is returning from outside the cold room. These counts are written to the inspection record.
+                        </p>
+                        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                          <label className="text-xs font-semibold text-on-surface-variant">
+                            Inspected vials returning
+                            <input
+                              type="number"
+                              min={0}
+                              step={1}
+                              required
+                              value={inspectedVialsReturning}
+                              onChange={(event) => setInspectedVialsReturning(event.target.value)}
+                              className="mt-1 min-h-10 w-full rounded border border-outline-variant/60 bg-surface px-2 text-sm text-on-surface"
+                            />
+                          </label>
+                          <label className="text-xs font-semibold text-on-surface-variant">
+                            Uninspected vials returning
+                            <input
+                              type="number"
+                              min={0}
+                              step={1}
+                              required
+                              value={uninspectedVialsReturning}
+                              onChange={(event) => setUninspectedVialsReturning(event.target.value)}
+                              className="mt-1 min-h-10 w-full rounded border border-outline-variant/60 bg-surface px-2 text-sm text-on-surface"
+                            />
+                          </label>
+                          <label className="text-xs font-semibold text-on-surface-variant">
+                            Vials taken for dilution
+                            <input
+                              type="number"
+                              min={0}
+                              step={1}
+                              value={dilutionVialCount}
+                              onChange={(event) => setDilutionVialCount(event.target.value)}
+                              placeholder="0"
+                              className="mt-1 min-h-10 w-full rounded border border-outline-variant/60 bg-surface px-2 text-sm text-on-surface"
+                            />
+                          </label>
+                        </div>
+                        <p className="mt-1 text-[11px] text-on-surface-variant">
+                          Dilution requires every vial in the tray to be inspected first.
+                        </p>
+                      </div>
+                    )}
                     <label className="text-xs font-semibold text-on-surface-variant">
                       Movement remarks (required)
                       <textarea

@@ -1014,12 +1014,20 @@ export default function BinderDetailPage() {
             <section className="rounded-xl bg-surface-container-lowest p-6 shadow-sm">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-lg font-semibold text-on-surface">Batch-level history</h2>
-                <Link
-                  href={`/reports/batch-print?binder=${encodeURIComponent(trace.binder.id)}`}
-                  className="text-sm font-semibold text-primary underline"
-                >
-                  Open complete batch report
-                </Link>
+                <div className="flex items-center gap-4">
+                  <Link
+                    href={`/reports/inspection-record?binder=${encodeURIComponent(trace.binder.id)}`}
+                    className="text-sm font-semibold text-primary underline"
+                  >
+                    Cold-room inspection record
+                  </Link>
+                  <Link
+                    href={`/reports/batch-print?binder=${encodeURIComponent(trace.binder.id)}`}
+                    className="text-sm font-semibold text-primary underline"
+                  >
+                    Open complete batch report
+                  </Link>
+                </div>
               </div>
               {trace.events.filter((event) => !event.trayId).length === 0 ? (
                 <p className="mt-3 text-sm text-on-surface-variant">No batch-level events recorded.</p>

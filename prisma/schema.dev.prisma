@@ -101,6 +101,7 @@ enum WorkflowStageKind {
   STORAGE
   PROCESS
   END
+  CORRIDOR
 }
 
 enum MovementEventType {
@@ -357,6 +358,7 @@ model Binder {
   batchNoCanonical    String             @unique @db.VarChar(255)
   batchSize           String?            @db.VarChar(100)
   trayCount           Int?
+  holdLimitMinutes    Int?
   departmentId        String             @db.Text
   receivedFromFillingAt DateTime         @db.Timestamptz(3)
   stageId             String             @db.Text

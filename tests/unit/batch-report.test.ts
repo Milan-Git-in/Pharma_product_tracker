@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { summarizeColdRoomTime, summarizeInspectedVials } from "../../src/domain/batch-report";
+import { summarizeColdRoomExcursions, summarizeColdRoomTime, summarizeInspectedVials } from "../../src/domain/batch-report";
 import type { MovementEvent, ProductTray, WorkflowStage } from "../../src/domain/types";
 
 function makeTray(
@@ -95,5 +95,47 @@ describe("batch report calculations", () => {
       hasRecords: true,
       historyIncomplete: true,
     });
+  });
+
+  it("pairs excursion rows, ignores first-entry loads, and counts open excursions through now", () => {
+    const trays = [makeTray("tray-1", "cold-room", 100, "INSPECTED")];
+    const events: MovementEvent[] = [
+      // First cold-room entry — a LOAD with no preceding UNLOAD is not an excursion return.
+      { ...makeEvent("load-first", "LOAD", "2026-01-01T00:00:00.000Z"), trayId: "tray-1" },
+      {
+        ...makeEvent("unload-1", "UNLOAD", "2026-01-01T00:05:00.000Z"),
+        trayId: "tray-1",
+        quantitySnapshot: 100,
+        inspectedVialCountSnapshot: 100,
+        uninspectedVialCountSnapshot: 0,
+        inspectionStatusSnapshot: "INSPECTED",
+      },
+      {
+        ...makeEvent("load-1", "LOAD", "2026-01-01T00:20:00.000Z"),
+        trayId: "tray-1",
+        dilutionVialCount: 5,
+        inspectedVialCountSnapshot: 95,
+        uninspectedVialCountSnapshot: 0,
+        inspectionStatusSnapshot: "INSPECTED",
+      },
+      { ...makeEvent("unload-2", "UNLOAD", "2026-01-01T01:00:00.000Z"), trayId: "tray-1", quantitySnapshot: 95 },
+    ];
+
+    const summary = summarizeColdRoomExcursions(events, trays, Date.parse("2026-01-01T01:30:00.000Z"));
+
+    expect(summary.historyIncomplete).toBe(false);
+    expect(summary.rows).toHaveLength(2);
+    expect(summary.rows[0]).toMatchObject({
+      trayNumber: 1,
+      durationMs: 15 * 60_000,
+      open: false,
+      vialsOutside: 100,
+      dilutionVialCount: 5,
+      inspectedVialsReturned: 95,
+      uninspectedVialsReturned: 0,
+    });
+    expect(summary.rows[1]).toMatchObject({ open: true, durationMs: 30 * 60_000 });
+    // 15 min closed + 30 min open-through-now
+    expect(summary.totalDurationMs).toBe(45 * 60_000);
   });
 });

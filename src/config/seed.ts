@@ -404,6 +404,15 @@ export const SEED_STAGES: WorkflowStage[] = [
     allowedRoles: ["INITIATOR", "HOD", "QA"],
     remarksRequired: false,
   },
+  {
+    id: "corridor",
+    name: "Corridor (outside cold room)",
+    kind: "CORRIDOR",
+    order: 6,
+    nextStageIds: [],
+    allowedRoles: ["INITIATOR"],
+    remarksRequired: true,
+  },
 ];
 
 export const SEED_HOLD_RULES: HoldRule[] = [
