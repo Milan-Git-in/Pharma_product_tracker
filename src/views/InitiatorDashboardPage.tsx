@@ -1,42 +1,66 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import AppLayout from "@/components/layout/AppLayout";
-import ProductMovementConsole from "@/components/movements/ProductMovementConsole";
 import { WorkflowStage } from "@/domain/types";
 import { configClient } from "@/services/config-client";
 import { dashboardClient, DashboardSummary } from "@/services/dashboard-client";
-import { reportsClient } from "@/services/reports-client";
+import { bindersClient } from "@/services/binders-client";
+import { apiRequest } from "@/services/http-client";
 import { Storage } from "@/services/storage";
+import { useSession } from "@/services/session";
 
-type ClockRow = {
-  clockKey: string;
-  trayId: string;
-  binderId: string;
-  ruleId: string;
-  ruleName?: string;
-  level: "OK" | "WARNING" | "EXCEEDED";
-  startedAt: string;
-  elapsedMs: number;
-  limitMs: number;
-  percent: number;
-  productName?: string;
-  lotNo?: string;
-  batchNo?: string;
+type Level = "OK" | "WARNING" | "EXCEEDED";
+type Timeframe = "daily" | "weekly" | "monthly" | "tillDate";
+
+const LEVEL_BORDER: Record<Level, string> = {
+  OK: "border-primary",
+  WARNING: "border-[#B45309]",
+  EXCEEDED: "border-error",
+};
+const LEVEL_TEXT: Record<Level, string> = {
+  OK: "text-primary",
+  WARNING: "text-[#B45309]",
+  EXCEEDED: "text-error",
+};
+const PIE_COLORS = { EXCEEDED: "#ba1a1a", WARNING: "#B45309", OK: "#00465c" } as const;
+
+const MIX_STYLE: Record<string, { bar: string; label: string; order: number }> = {
+  STAGE_ENTER: { bar: "bg-primary", label: "STAGE_ENTER", order: 0 },
+  STAGE_EXIT: { bar: "bg-secondary", label: "STAGE_EXIT", order: 1 },
+  LOAD: { bar: "bg-[#16a34a]", label: "LOAD", order: 2 },
+  UNLOAD: { bar: "bg-error", label: "UNLOAD", order: 3 },
+  RECEIVED: { bar: "bg-[#B45309]", label: "RECEIVED", order: 4 },
+  TRANSFER: { bar: "bg-tertiary", label: "TRANSFER", order: 5 },
+};
+
+const EVENT_BADGE: Record<string, string> = {
+  STAGE_ENTER: "bg-secondary-container text-on-secondary-container",
+  STAGE_EXIT: "bg-surface-container text-on-surface-variant",
+  LOAD: "bg-[#DCFCE7] text-[#14532D]",
+  UNLOAD: "bg-error-container text-on-error-container",
+  RECEIVED: "bg-[#FEF3C7] text-[#78350F]",
+  TRANSFER: "bg-surface-container text-on-surface-variant",
+};
+
+const KIND_ABBR: Record<string, string> = {
+  START: "START",
+  STORAGE: "STOR",
+  PROCESS: "PROC",
+  END: "END",
+  CORRIDOR: "CORR",
+};
+
+const TIMEFRAME_LABEL: Record<Timeframe, string> = {
+  daily: "Daily",
+  weekly: "Weekly",
+  monthly: "Monthly",
+  tillDate: "Till Date",
 };
 
 function pad2(value: number): string {
   return String(value).padStart(2, "0");
-}
-
-/** HH:MM:SS — hours may exceed 24 for long excursions. */
-function fmtHms(milliseconds: number): string {
-  const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  return `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}`;
 }
 
 function fmtClockTime(iso: string): string {
@@ -45,101 +69,57 @@ function fmtClockTime(iso: string): string {
   return date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
 }
 
-function fmtAgo(iso: string, now: number): string {
-  const seconds = Math.max(0, Math.floor((now - Date.parse(iso)) / 1000));
-  if (seconds < 60) return `${seconds}s ago`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ${minutes % 60}m ago`;
-  return `${Math.floor(hours / 24)}d ago`;
+function fmtHms(milliseconds: number): string {
+  const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
+  return `${pad2(Math.floor(totalSeconds / 3600))}:${pad2(Math.floor((totalSeconds % 3600) / 60))}:${pad2(totalSeconds % 60)}`;
 }
 
-const STAGE_KIND_STYLE: Record<string, { chip: string; label: string }> = {
-  START: { chip: "bg-sky-50 text-sky-800 border-sky-200", label: "Start" },
-  PROCESS: { chip: "bg-violet-50 text-violet-800 border-violet-200", label: "Process" },
-  STORAGE: { chip: "bg-cyan-50 text-cyan-800 border-cyan-200", label: "Storage" },
-  END: { chip: "bg-emerald-50 text-emerald-800 border-emerald-200", label: "End" },
-  CORRIDOR: { chip: "bg-teal-50 text-teal-800 border-teal-300 border-dashed", label: "Transit" },
-};
+function polarToXY(cx: number, cy: number, r: number, angleDeg: number) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+}
 
-const EVENT_TYPE_STYLE: Record<string, string> = {
-  UNLOAD: "bg-amber-100 text-amber-900 border-amber-300",
-  LOAD: "bg-cyan-100 text-cyan-900 border-cyan-300",
-  STAGE_ENTER: "bg-sky-100 text-sky-900 border-sky-300",
-  STAGE_EXIT: "bg-slate-100 text-slate-700 border-slate-300",
-};
+function wedgePath(cx: number, cy: number, r: number, startAngle: number, endAngle: number) {
+  const start = polarToXY(cx, cy, r, startAngle);
+  const end = polarToXY(cx, cy, r, endAngle);
+  const largeArc = endAngle - startAngle > 180 ? 1 : 0;
+  return `M ${cx} ${cy} L ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)} Z`;
+}
 
 export default function InitiatorDashboardPage() {
+  const { currentUser } = useSession();
   const [stages, setStages] = useState<WorkflowStage[]>([]);
   const [occupancy, setOccupancy] = useState<Record<string, number>>({});
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
-  const [clocks, setClocks] = useState<ClockRow[]>([]);
-  const [clockTotals, setClockTotals] = useState({ events: 0, exceededClocks: 0, warningClocks: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const [now, setNow] = useState(() => Date.now());
+  const [eventFilter, setEventFilter] = useState<string>("ALL");
+  const [timeframe, setTimeframe] = useState<Timeframe>("daily");
 
-  // One-second tick powers every live timer on the board (excursion durations,
-  // hold-clock bars) without refetching.
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
 
-  const fetchedAt = lastRefresh?.getTime() ?? now;
-
-  const attentionClocks = useMemo(
-    () =>
-      [...clocks]
-        .filter((clock) => clock.level !== "OK")
-        .sort((a, b) => b.percent - a.percent)
-        .slice(0, 8),
-    [clocks],
-  );
-
-  const openExcursions = summary?.openExcursions ?? [];
-  const outsideNowMs = useMemo(
-    () => openExcursions.reduce((total, excursion) => total + Math.max(0, now - Date.parse(excursion.startedAt)), 0),
-    [openExcursions, now],
-  );
-
-  const sortedStages = useMemo(() => [...stages].sort((a, b) => a.order - b.order), [stages]);
-  const maxStageOccupancy = useMemo(
-    () => Math.max(1, ...sortedStages.map((stage) => occupancy[stage.id] ?? 0)),
-    [sortedStages, occupancy],
-  );
-
   useEffect(() => {
     let active = true;
     const refresh = async (initial = false) => {
       try {
-        const [stagesResponse, summaryResponse, holdResponse] = await Promise.all([
+        const [stagesResponse, summaryResponse] = await Promise.all([
           configClient.getWorkflowStages(),
-          dashboardClient.getSummary(),
-          reportsClient.getReport<{ totals: typeof clockTotals; clocks: ClockRow[] }>(
-            "movement-hold-time",
-            { from: new Date(Date.now() - 7 * 86_400_000).toISOString() },
-          ),
+          dashboardClient.getSummary(currentUser?.userId),
         ]);
         if (!active) return;
-
         if (stagesResponse.ok && stagesResponse.data) {
           setStages(stagesResponse.data.stages);
           setOccupancy(stagesResponse.data.occupancy ?? {});
         }
-        if (summaryResponse.ok && summaryResponse.data) {
-          setSummary(summaryResponse.data);
-        }
-        if (holdResponse.ok && holdResponse.data) {
-          setClocks(holdResponse.data.clocks ?? []);
-          setClockTotals(holdResponse.data.totals ?? { events: 0, exceededClocks: 0, warningClocks: 0 });
-        }
-
-        const failed = [stagesResponse, summaryResponse, holdResponse].filter((res) => !res.ok);
-        setError(failed.length === 3 ? "Could not reach the monitoring service. Please refresh." : "");
+        if (summaryResponse.ok && summaryResponse.data) setSummary(summaryResponse.data);
+        const failed = [stagesResponse, summaryResponse].filter((res) => !res.ok);
+        setError(failed.length === 2 ? "Could not reach the monitoring service. Please refresh." : "");
         setLastRefresh(new Date());
       } catch (loadError) {
         console.error("Could not load dashboard summary:", loadError);
@@ -154,26 +134,116 @@ export default function InitiatorDashboardPage() {
     const unsubscribe = Storage.subscribe((key) => {
       if (key === "binders") void refresh();
     });
-
     return () => {
       active = false;
       window.clearInterval(interval);
       unsubscribe();
     };
-  }, [refreshTick]);
+  }, [refreshTick, currentUser?.userId]);
 
-  const totals = summary?.totals;
-  const alerting = (openExcursions.length > 0 ? 1 : 0) + (clockTotals.warningClocks > 0 ? 1 : 0) + (clockTotals.exceededClocks > 0 ? 1 : 0);
+  const sortedStages = useMemo(() => [...stages].sort((a, b) => a.order - b.order), [stages]);
+  const stageHealth = summary?.stageHealth ?? {};
+  const rooms = summary?.rooms ?? [];
+
+  const myEvents = useMemo(() => {
+    const events = summary?.recentEvents ?? [];
+    const mine = currentUser?.userId ? events.filter((e) => e.by === currentUser.userId) : events;
+    return eventFilter === "ALL" ? mine : mine.filter((e) => e.type === eventFilter);
+  }, [summary, currentUser, eventFilter]);
+
+  const eventTypes = useMemo(() => {
+    const present = new Set((summary?.recentEvents ?? []).filter((e) => !currentUser?.userId || e.by === currentUser.userId).map((e) => e.type));
+    return ["ALL", ...Array.from(present).sort()];
+  }, [summary, currentUser]);
+
+  const mixRows = useMemo(() => {
+    const mix = summary?.movementMixToday ?? [];
+    const total = mix.reduce((sum, row) => sum + row.count, 0) || 1;
+    return mix
+      .map((row) => ({ ...row, style: MIX_STYLE[row.type] ?? { bar: "bg-tertiary", label: row.type, order: 99 } }))
+      .sort((a, b) => a.style.order - b.style.order)
+      .map((row) => ({ ...row, pct: Math.round((row.count / total) * 1000) / 10 }));
+  }, [summary]);
+
+  const hourly = useMemo(() => {
+    const counts = new Array(24).fill(0);
+    for (const row of summary?.hourlyMovements ?? []) {
+      const hour = new Date(row.hour).getUTCHours();
+      counts[hour] += row.count;
+    }
+    return counts;
+  }, [summary]);
+  const hourlyMax = Math.max(1, ...hourly);
+  const hourlyTotal = hourly.reduce((a, b) => a + b, 0);
+  const peakHour = hourly.indexOf(Math.max(...hourly));
+  const currentUtcHour = new Date(now).getUTCHours();
+
+  const pieData = useMemo(() => {
+    const bucket = summary?.holdClockBuckets?.[timeframe] ?? { OK: 0, WARNING: 0, EXCEEDED: 0, total: 0 };
+    return {
+      total: bucket.total,
+      exceeded: bucket.EXCEEDED,
+      warning: bucket.WARNING,
+      normal: bucket.OK,
+    };
+  }, [summary, timeframe]);
+
+  const pieSlices = useMemo(() => {
+    const cx = 230, cy = 155, r = 98, explode = 9;
+    const slices = [
+      { val: pieData.exceeded, color: PIE_COLORS.EXCEEDED, label: `${pieData.exceeded.toLocaleString()} clocks` },
+      { val: pieData.warning, color: PIE_COLORS.WARNING, label: `${pieData.warning.toLocaleString()} clocks` },
+      { val: pieData.normal, color: PIE_COLORS.OK, label: `${pieData.normal.toLocaleString()} clocks` },
+    ].filter((s) => s.val > 0);
+    if (pieData.total === 0) return { paths: [], callouts: [] };
+    let angle = 0;
+    const paths: React.ReactNode[] = [];
+    const callouts: React.ReactNode[] = [];
+    for (const s of slices) {
+      const sweep = (s.val / pieData.total) * 360;
+      const startAngle = angle;
+      const endAngle = angle + sweep;
+      const midAngle = startAngle + sweep / 2;
+      angle = endAngle;
+      const offset = polarToXY(0, 0, explode, midAngle);
+      const wcx = cx + offset.x;
+      const wcy = cy + offset.y;
+      const pEdge = polarToXY(wcx, wcy, r - 2, midAngle);
+      const pElbow = polarToXY(wcx, wcy, r + 10, midAngle);
+      const isRight = Math.sin((midAngle * Math.PI) / 180) >= 0;
+      const endX = isRight ? pElbow.x + 8 : pElbow.x - 8;
+      const textX = isRight ? endX + 4 : endX - 4;
+      paths.push(
+        <path key={s.color} d={wedgePath(wcx, wcy, r, startAngle, endAngle)} fill={s.color} stroke="#ffffff" strokeWidth={2.5} />,
+      );
+      callouts.push(
+        <g key={`c-${s.color}`}>
+          <circle cx={pEdge.x} cy={pEdge.y} r={3.5} fill="#ffffff" stroke={s.color} strokeWidth={1.5} />
+          <polyline
+            points={`${pEdge.x.toFixed(1)},${pEdge.y.toFixed(1)} ${pElbow.x.toFixed(1)},${pElbow.y.toFixed(1)} ${endX.toFixed(1)},${pElbow.y.toFixed(1)}`}
+            fill="none" stroke={s.color} strokeWidth={1.75}
+          />
+          <text
+            x={textX} y={pElbow.y + 5} textAnchor={isRight ? "start" : "end"}
+            fill={s.color} fontFamily="ui-monospace, monospace" fontSize={15.5} fontWeight={600}
+          >
+            {s.label}
+          </text>
+        </g>,
+      );
+    }
+    return { paths, callouts };
+  }, [pieData]);
 
   return (
     <AppLayout>
-      <div className="flex w-full flex-col pb-12">
+      <div className="flex w-full flex-col gap-4 pb-12">
         {/* ── Header ─────────────────────────────────────────── */}
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3 py-4">
+        <div className="flex flex-wrap items-end justify-between gap-3 pt-4">
           <div>
             <div className="flex items-center gap-2">
               <h1 className="font-headline-lg text-headline-lg font-semibold tracking-tight text-on-surface">
-                Floor Overview
+                Initiator Console
               </h1>
               <span className="flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-label-sm text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
                 <span className="relative flex h-1.5 w-1.5">
@@ -182,14 +252,9 @@ export default function InitiatorDashboardPage() {
                 </span>
                 Live
               </span>
-              {alerting > 0 && (
-                <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-label-sm text-[11px] font-semibold uppercase tracking-wider text-amber-800">
-                  {alerting} attention {alerting === 1 ? "item" : "items"}
-                </span>
-              )}
             </div>
             <p className="mt-0.5 font-body-sm text-body-sm text-on-surface-variant">
-              Everything moving on the floor right now — read top to bottom in two seconds.
+              {currentUser ? `${currentUser.fullName} · ` : ""}floor status, rooms and your event log.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -215,543 +280,540 @@ export default function InitiatorDashboardPage() {
         </div>
 
         {error && (
-          <p role="alert" className="mb-4 rounded-lg bg-error-container/50 p-3 text-sm text-on-error-container">
+          <p role="alert" className="rounded-lg bg-error-container/50 p-3 text-sm text-on-error-container">
             {error}
           </p>
         )}
-        {loading && <p className="mb-4 text-sm text-on-surface-variant">Loading floor board…</p>}
+        {loading && <p className="text-sm text-on-surface-variant">Loading console…</p>}
 
-        {/* ── 1. Command band — the six numbers that matter ── */}
-        <section className="relative mb-5 overflow-hidden rounded-2xl bg-slate-950 shadow-lg ring-1 ring-white/10">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-400/70 to-transparent" />
-          <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-cyan-500/10 blur-3xl" />
-          <div className="relative flex items-center justify-between px-5 pt-4">
-            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.25em] text-slate-500">
-              Floor status · live
-            </span>
-            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-slate-600">
-              21 CFR Part 11
-            </span>
-          </div>
-          <div className="relative mt-2 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 xl:divide-x xl:divide-white/[0.08]">
-            <CommandStat
-              label="Batches live"
-              value={totals ? String(totals.batches) : "—"}
-              sub="in progress"
-              href="/binders"
-            />
-            <CommandStat
-              label="Trays in cold storage"
-              value={totals ? String(totals.traysInColdRooms) : "—"}
-              sub={totals ? `of ${totals.trays} trays` : "loading"}
-              tone="sky"
-              href="/cold-room-map"
-            />
-            <CommandStat
-              label="Outside cold room"
-              value={totals ? String(openExcursions.length) : "—"}
-              sub={openExcursions.length > 0 ? `out for ${fmtHms(outsideNowMs)} total` : "all accounted for"}
-              tone={openExcursions.length > 0 ? "amber" : "emerald"}
-              href="/movements"
-              pulse={openExcursions.length > 0}
-            />
-            <CommandStat
-              label="Hold warnings"
-              value={String(clockTotals.warningClocks)}
-              sub="≥80% of window"
-              tone={clockTotals.warningClocks > 0 ? "amber" : "default"}
-              href="/reports"
-            />
-            <CommandStat
-              label="Hold exceeded"
-              value={String(clockTotals.exceededClocks)}
-              sub={clockTotals.exceededClocks > 0 ? "QA review needed" : "none"}
-              tone={clockTotals.exceededClocks > 0 ? "red" : "default"}
-              href="/reports"
-              pulse={clockTotals.exceededClocks > 0}
-            />
-            <CommandStat
-              label="Movements today"
-              value={totals ? String(totals.movementsToday) : "—"}
-              sub="chain-of-custody"
-              tone="emerald"
-              href="/movements"
-            />
-          </div>
+        {/* ── 0. Quick scan ──────────────────────────────────── */}
+        <ScanBar stages={stages} />
+
+        {/* ── 1. 3D room occupancy + hold-clock pie ──────────── */}
+        <section className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
+          <IsoRoomView rooms={rooms} totalTrays={summary?.totals.trays ?? 0} />
+          <HoldClockPie
+            timeframe={timeframe}
+            onTimeframe={setTimeframe}
+            data={pieData}
+            slices={pieSlices}
+          />
         </section>
 
-        {/* ── 2. Stage pipeline — where every tray is right now ── */}
-        <section className="relative mb-4 overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-container-lowest shadow-sm">
-          <div className="flex items-center justify-between border-b border-outline-variant/40 bg-surface-container-low/30 px-4 py-2.5">
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-[18px] text-primary">linear_scale</span>
-              <h2 className="font-headline-sm text-body-md font-semibold text-on-surface">Where product is right now</h2>
-            </div>
-            <span className="font-mono text-[11px] tabular-nums text-on-surface-variant">
-              {sortedStages.reduce((sum, stage) => sum + (occupancy[stage.id] ?? 0), 0)} trays · {sortedStages.length} phases
+        {/* ── 2. Workflow stage occupancy strip ──────────────── */}
+        <section className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-4 shadow-sm">
+          <header className="mb-3 flex items-center justify-between">
+            <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">
+              Workflow Stage Occupancy
+            </h2>
+            <span className="font-headline-md text-headline-md tabular-nums text-on-surface-variant">
+              {summary?.totals.trays ?? 0} trays total
             </span>
-          </div>
-          <div className="flex gap-2 overflow-x-auto p-4">
-            {sortedStages.map((stage, index) => {
+          </header>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+            {sortedStages.map((stage) => {
               const count = occupancy[stage.id] ?? 0;
-              const kind = STAGE_KIND_STYLE[stage.kind] ?? STAGE_KIND_STYLE.PROCESS;
+              const level = stageHealth[stage.id] ?? "OK";
               const isCorridor = stage.kind === "CORRIDOR";
-              const share = Math.round((count / maxStageOccupancy) * 100);
               return (
-                <React.Fragment key={stage.id}>
-                  {index > 0 && (
-                    <span className="flex shrink-0 items-center self-center text-outline-variant">
-                      <span className="material-symbols-outlined text-[16px]">chevron_right</span>
+                <div
+                  key={stage.id}
+                  className={`flex min-h-[104px] flex-col justify-between gap-1.5 rounded-md border-2 bg-surface-container-low p-3 ${
+                    isCorridor ? "border-dashed border-teal-400" : LEVEL_BORDER[level]
+                  } ${count === 0 ? "opacity-60" : ""}`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className={`font-label-lg text-label-lg text-label-lg ${isCorridor ? "text-teal-700" : LEVEL_TEXT[level]}`}>
+                      {String(stage.order).padStart(2, "0")} · {KIND_ABBR[stage.kind] ?? stage.kind}
                     </span>
-                  )}
-                  <Link
-                    href="/movements"
-                    className={`group flex w-[132px] shrink-0 flex-col gap-1.5 rounded-lg border px-3 py-3 text-center transition-all hover:-translate-y-0.5 hover:shadow-md ${
-                      isCorridor
-                        ? "border-dashed border-teal-300 bg-teal-50/60 hover:border-teal-400 hover:bg-teal-50"
-                        : "border-outline-variant/50 bg-surface-container-lowest hover:border-primary/50"
-                    } ${count === 0 ? "opacity-60" : ""}`}
-                    title={`${stage.name} — ${count} tray${count === 1 ? "" : "s"}`}
-                  >
-                    <span className={`self-center rounded border px-1.5 py-px font-label-sm text-[9px] font-bold uppercase tracking-wider ${kind.chip}`}>
-                      {kind.label}
-                    </span>
-                    <span className="min-h-[28px] text-[11px] font-medium leading-tight text-on-surface-variant">
-                      {stage.name}
-                    </span>
-                    <span className={`font-mono text-2xl font-bold tabular-nums leading-none ${count > 0 ? "text-on-surface" : "text-outline"}`}>
-                      {count}
-                    </span>
-                    <div className="h-1 overflow-hidden rounded-full bg-surface-container">
-                      <div
-                        className={`h-full rounded-full transition-[width] duration-500 ${isCorridor ? "bg-teal-400" : count > 0 ? "bg-primary/70" : "bg-transparent"}`}
-                        style={{ width: `${share}%` }}
-                      />
-                    </div>
-                  </Link>
-                </React.Fragment>
+                    {level === "EXCEEDED" && (
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-error font-mono text-[10px] font-bold text-on-error">!</span>
+                    )}
+                    {level === "WARNING" && (
+                      <span className="h-2 w-2 rounded-full bg-[#B45309]" title="Near hold limit" />
+                    )}
+                  </div>
+                  <p className="font-headline-sm text-headline-sm leading-tight text-on-surface">{stage.name}</p>
+                  <span className={`font-headline-md text-headline-md tabular-nums ${count > 0 ? "text-on-surface" : "text-outline"}`}>
+                    {count}
+                  </span>
+                </div>
               );
             })}
-            {sortedStages.length === 0 && (
-              <p className="px-3 py-4 text-sm text-on-surface-variant">No workflow stages configured.</p>
-            )}
           </div>
         </section>
 
-        {/* ── 2b. Today's pulse — charts ────────────────────── */}
-        <section className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-12">
-          {/* Movement mix donut */}
-          <div className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4 shadow-sm md:col-span-4">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="font-headline-sm text-body-md font-semibold text-on-surface">Movement mix today</h3>
-              <span className="font-mono text-[11px] tabular-nums text-on-surface-variant">
-                {totals?.movementsToday ?? 0} events
-              </span>
-            </div>
-            <MixDonut mix={summary?.movementMixToday ?? []} total={totals?.movementsToday ?? 0} />
-          </div>
-
-          {/* Hourly movements area */}
-          <div className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4 shadow-sm md:col-span-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="font-headline-sm text-body-md font-semibold text-on-surface">Movements by hour</h3>
-              <span className="font-mono text-[11px] tabular-nums text-on-surface-variant">today, server time</span>
-            </div>
-            <HourlyArea hours={summary?.hourlyMovements ?? []} now={now} />
-          </div>
-
-          {/* Time outside cold room today */}
-          <div className="flex flex-col justify-between rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4 shadow-sm md:col-span-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-headline-sm text-body-md font-semibold text-on-surface">Outside cold room</h3>
-              <span className="material-symbols-outlined text-[18px] text-teal-600">ac_unit</span>
-            </div>
-            <div className="my-3">
-              <p className="font-mono text-3xl font-bold tabular-nums leading-none text-on-surface">
-                {fmtHms(
-                  (summary?.timeOutsideToday.totalMs ?? 0) +
-                    openExcursions.length * Math.max(0, now - fetchedAt),
-                )}
-              </p>
-              <p className="mt-1.5 text-[11px] text-on-surface-variant">
-                total time outside today · {summary?.timeOutsideToday.excursionCount ?? 0} excursion{(summary?.timeOutsideToday.excursionCount ?? 0) === 1 ? "" : "s"}
-              </p>
-            </div>
-            <Link href="/reports/inspection-record" className="text-xs font-semibold text-primary hover:underline">
-              Inspection record →
-            </Link>
-          </div>
-        </section>
-
-        {/* ── 3. Attention + live boards ─────────────────────── */}
-        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
-          {/* Left: hold-clock attention list */}
-          <section className="overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-container-lowest shadow-sm xl:col-span-7">
-            <div className="flex items-center justify-between border-b border-outline-variant/40 bg-surface-container-low/30 px-4 py-2.5">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[18px] text-amber-600">timer</span>
-                <h2 className="font-headline-sm text-body-md font-semibold text-on-surface">Needs attention</h2>
-                {(clockTotals.exceededClocks > 0 || clockTotals.warningClocks > 0) && (
-                  <span className="rounded bg-surface-container px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-on-surface-variant">
-                    {clockTotals.exceededClocks} over · {clockTotals.warningClocks} warn
-                  </span>
-                )}
+        {/* ── 3. Hourly movements + movement mix ─────────────── */}
+        <section className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
+          <article className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-4 shadow-sm lg:col-span-7">
+            <header className="mb-3 flex items-center justify-between gap-2">
+              <div>
+                <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">Hourly Movements</h2>
+                <p className="font-body-sm text-body-sm text-on-surface-variant">
+                  UTC activity today · Peak {hourly[peakHour] ?? 0} at {pad2(peakHour)}:00
+                </p>
               </div>
-              <Link href="/reports" className="text-xs font-semibold text-primary hover:underline">
-                All clocks →
-              </Link>
-            </div>
-            <div className="divide-y divide-outline-variant/30">
-              {attentionClocks.length === 0 && (
-                <div className="flex items-center gap-3 px-4 py-6">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 ring-4 ring-emerald-50/50">
-                    <span className="material-symbols-outlined text-[22px]">check_circle</span>
-                  </span>
-                  <div>
-                    <p className="text-sm font-semibold text-on-surface">All hold clocks within limits</p>
-                    <p className="text-xs text-on-surface-variant">No tray is approaching or past its stage window.</p>
-                  </div>
-                </div>
-              )}
-              {attentionClocks.map((clock) => {
-                const exceeded = clock.level === "EXCEEDED";
-                const effectiveElapsed = clock.elapsedMs + Math.max(0, now - fetchedAt);
-                const pct = clock.limitMs > 0 ? Math.min(100, (effectiveElapsed / clock.limitMs) * 100) : 0;
+              <span className="font-headline-md text-headline-md tabular-nums text-primary">{hourlyTotal.toLocaleString()} total</span>
+            </header>
+            <div className="flex h-36 items-end gap-1 pt-2">
+              {hourly.map((count, hour) => {
+                const height = count > 0 ? Math.max(4, Math.round((count / hourlyMax) * 84)) : 2;
+                const isPeak = count === hourlyMax && count > 0;
+                const isNow = hour === currentUtcHour;
                 return (
-                  <Link
-                    key={clock.clockKey}
-                    href={`/binders/${clock.binderId}`}
-                    className={`flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-container-low/60 ${
-                      exceeded ? "bg-red-50/40" : "bg-amber-50/30"
-                    }`}
-                  >
-                    <span
-                      className={`h-8 w-1 shrink-0 rounded-full ${exceeded ? "bg-error" : "bg-amber-500"}`}
-                      aria-hidden="true"
+                  <div key={hour} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${pad2(hour)}:00 UTC — ${count} movements`}>
+                    <span className={`font-mono text-[9px] tabular-nums ${isPeak ? "text-primary" : "text-on-surface-variant"}`}>
+                      {count > 0 ? count.toLocaleString() : ""}
+                    </span>
+                    <div
+                      className={`w-full rounded-t ${isPeak ? "bg-primary" : isNow ? "bg-secondary" : "bg-secondary-container"}`}
+                      style={{ height: `${height}px` }}
                     />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className={`truncate text-sm font-semibold ${exceeded ? "text-error" : "text-amber-800"}`}>
-                          {clock.productName ?? clock.binderId}
-                        </span>
-                        <span className="shrink-0 rounded bg-surface-container px-1.5 py-px font-mono text-[10px] tabular-nums text-on-surface-variant">
-                          {clock.lotNo ?? "—"}
-                        </span>
-                        <span className="shrink-0 rounded bg-surface-container px-1.5 py-px font-mono text-[10px] tabular-nums text-on-surface-variant">
-                          Tray {clock.trayId.split("-").pop()}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 truncate text-[11px] text-on-surface-variant">
-                        {clock.ruleName ?? "Hold window"}
-                        {exceeded && ` · over by ${fmtHms(effectiveElapsed - clock.limitMs)}`}
-                      </p>
-                    </div>
-                    <div className="w-28 shrink-0 sm:w-40">
-                      <div className="mb-1 flex items-center justify-between font-mono text-[10px] tabular-nums">
-                        <span className={exceeded ? "font-bold text-error" : "font-semibold text-amber-700"}>
-                          {fmtHms(effectiveElapsed)}
-                        </span>
-                        <span className="text-on-surface-variant">/ {fmtHms(clock.limitMs)}</span>
-                      </div>
-                      <div className={`h-1.5 overflow-hidden rounded-full ${exceeded ? "bg-error-container" : "bg-amber-100"}`}>
-                        <div
-                          className={`h-full rounded-full transition-[width] duration-1000 ${exceeded ? "bg-error" : "bg-amber-500"}`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                    <span className="material-symbols-outlined shrink-0 text-[18px] text-outline-variant">chevron_right</span>
-                  </Link>
+                    <span className={`font-mono text-[9px] tabular-nums ${isNow ? "font-bold text-primary" : "text-on-surface-variant"}`}>
+                      {hour % 3 === 0 ? `${pad2(hour)}:00` : ""}
+                    </span>
+                  </div>
                 );
               })}
             </div>
-          </section>
+          </article>
 
-          {/* Right: outside-cold-room board + live feed */}
-          <section className="flex flex-col gap-4 xl:col-span-5">
-            <div className="overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-container-lowest shadow-sm">
-              <div className="flex items-center justify-between border-b border-outline-variant/40 bg-surface-container-low/30 px-4 py-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[18px] text-teal-600">ac_unit</span>
-                  <h2 className="font-headline-sm text-body-md font-semibold text-on-surface">Outside cold room</h2>
-                </div>
-                {openExcursions.length > 0 ? (
-                  <span className="rounded-md bg-amber-100 px-2 py-1 font-mono text-[11px] font-bold tabular-nums text-amber-900">
-                    {openExcursions.length} out · {fmtHms(outsideNowMs)}
-                  </span>
-                ) : (
-                  <span className="rounded-md bg-emerald-50 px-2 py-1 font-mono text-[11px] font-bold text-emerald-800">
-                    clear
-                  </span>
-                )}
-              </div>
-              <div className="max-h-[300px] divide-y divide-outline-variant/30 overflow-y-auto">
-                {openExcursions.length === 0 && (
-                  <div className="flex items-center gap-3 px-4 py-5">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 ring-4 ring-emerald-50/50">
-                      <span className="material-symbols-outlined text-[22px]">verified</span>
-                    </span>
-                    <div>
-                      <p className="text-sm font-semibold text-on-surface">All trays accounted for</p>
-                      <p className="text-xs text-on-surface-variant">Nothing is currently outside cold storage.</p>
-                    </div>
+          <article className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-4 shadow-sm lg:col-span-5">
+            <header className="mb-3">
+              <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">Movement Mix Today</h2>
+              <p className="font-body-sm text-body-sm text-on-surface-variant">
+                Distribution across {hourlyTotal.toLocaleString()} events
+              </p>
+            </header>
+            <div className="flex flex-col gap-2.5">
+              {mixRows.map((row) => (
+                <div key={row.type} className="flex items-center gap-3">
+                  <span className="w-24 shrink-0 font-label-sm text-label-sm text-on-surface">{row.style.label}</span>
+                  <div className="h-3 flex-1 overflow-hidden rounded-full bg-surface-container-high">
+                    <div className={`h-full rounded-full ${row.style.bar}`} style={{ width: `${row.pct}%` }} />
                   </div>
-                )}
-                {openExcursions.map((excursion) => {
-                  const elapsed = Math.max(0, now - Date.parse(excursion.startedAt));
-                  return (
-                    <Link
-                      key={excursion.id}
-                      href={`/binders/${excursion.binderId}`}
-                      className="group flex items-center gap-3 bg-amber-50/40 px-4 py-3 transition-colors hover:bg-amber-50/70"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate text-sm font-semibold text-on-surface">
-                            {excursion.productName}
-                          </span>
-                          <span className="shrink-0 rounded bg-amber-200/70 px-1.5 py-px font-mono text-[10px] font-bold tabular-nums text-amber-900">
-                            Tray {excursion.trayNumber}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 truncate text-[11px] text-on-surface-variant">
-                          {excursion.lotNo} · out {fmtClockTime(excursion.startedAt)} by {excursion.startedByName}
-                          {excursion.remarks ? ` — ${excursion.remarks}` : ""}
-                        </p>
-                      </div>
-                      <span className="flex shrink-0 items-center gap-1.5 font-mono text-base font-bold tabular-nums text-amber-800">
-                        <span className="relative flex h-2 w-2">
-                          <span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-amber-500 opacity-75" />
-                          <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
-                        </span>
-                        {fmtHms(elapsed)}
+                  <span className="w-14 shrink-0 text-right font-label-sm text-label-sm tabular-nums text-on-surface">
+                    {row.count.toLocaleString()}
+                  </span>
+                </div>
+              ))}
+              {mixRows.length === 0 && <p className="text-sm text-on-surface-variant">No movements yet today.</p>}
+            </div>
+          </article>
+        </section>
+
+        {/* ── 4. My movement & event log ─────────────────────── */}
+        <section className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest shadow-sm">
+          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant/50 px-4 py-3">
+            <div>
+              <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">
+                Movement &amp; Event Log{currentUser ? ` — ${currentUser.fullName}` : ""}
+              </h2>
+              <p className="font-body-sm text-body-sm text-on-surface-variant">
+                <span className="tabular-nums">{myEvents.length}</span> recent movement{myEvents.length === 1 ? "" : "s"} recorded by you
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter events">
+              {eventTypes.map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setEventFilter(type)}
+                  className={`rounded-full px-3.5 py-1.5 font-label-lg text-label-lg transition-colors ${
+                    eventFilter === type
+                      ? "bg-primary text-on-primary"
+                      : "border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low"
+                  }`}
+                >
+                  {type === "ALL" ? "All" : type}
+                </button>
+              ))}
+            </div>
+          </header>
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left">
+              <thead className="border-b border-outline-variant bg-surface-container-low">
+                <tr>
+                  {["Time", "Tray / Batch", "Event", "Transition", "Location", "Remarks"].map((h) => (
+                    <th key={h} scope="col" className="px-4 py-2.5 font-label-lg text-label-lg uppercase text-on-surface-variant">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-outline-variant/60">
+                {myEvents.map((ev) => (
+                  <tr key={ev.id} className="transition-colors hover:bg-surface-container-low">
+                    <td className="whitespace-nowrap px-4 py-2.5 font-label-lg text-label-lg text-label-lg tabular-nums text-on-surface-variant">
+                      {fmtClockTime(ev.at)}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <span className="font-label-lg text-label-lg text-label-lg tabular-nums text-on-surface">
+                        {ev.trayId ? ev.trayId.split("-tray-").pop() : "—"}
                       </span>
-                    </Link>
-                  );
-                })}
-              </div>
-              <div className="border-t border-outline-variant/40 px-4 py-2">
-                <Link href="/reports/inspection-record" className="text-xs font-semibold text-primary hover:underline">
-                  Inspection record →
-                </Link>
-              </div>
-            </div>
-
-            {/* Live feed */}
-            <div className="overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-container-lowest shadow-sm">
-              <div className="flex items-center justify-between border-b border-outline-variant/40 bg-surface-container-low/30 px-4 py-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[18px] text-primary">sensors</span>
-                  <h2 className="font-headline-sm text-body-md font-semibold text-on-surface">Live feed</h2>
-                </div>
-                <span className="font-mono text-[11px] tabular-nums text-on-surface-variant">
-                  {summary?.recentEvents.length ?? 0} latest
-                </span>
-              </div>
-              <div className="max-h-[340px] divide-y divide-outline-variant/20 overflow-y-auto">
-                {(summary?.recentEvents ?? []).map((event) => (
-                  <div key={event.id} className="flex items-center gap-2.5 px-4 py-2">
-                    <span className="w-16 shrink-0 font-mono text-[10px] tabular-nums text-on-surface-variant">
-                      {fmtAgo(event.at, now)}
-                    </span>
-                    <span className={`shrink-0 rounded border px-1.5 py-px font-mono text-[9px] font-bold uppercase ${EVENT_TYPE_STYLE[event.type] ?? "bg-surface-container text-on-surface-variant border-outline-variant"}`}>
-                      {event.type.replace(/_/g, " ")}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-xs text-on-surface">
-                      {event.remarks || event.productName}
-                    </span>
-                    <span className="shrink-0 truncate text-[10px] text-on-surface-variant">{event.actorName}</span>
-                  </div>
+                      <span className="block text-[11px] text-on-surface-variant">
+                        {ev.productName} · {ev.batchNo}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-label-lg text-label-lg ${EVENT_BADGE[ev.type] ?? "bg-surface-container text-on-surface-variant"}`}>
+                        {ev.type}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5 font-body-sm text-on-surface">{ev.transition || "—"}</td>
+                    <td className="px-4 py-2.5 font-label-sm text-label-sm text-on-surface-variant">{ev.locationName || "—"}</td>
+                    <td className="px-4 py-2.5 font-body-sm text-on-surface-variant">{ev.remarks || "—"}</td>
+                  </tr>
                 ))}
-                {(summary?.recentEvents.length ?? 0) === 0 && (
-                  <p className="px-4 py-5 text-sm text-on-surface-variant">No movements recorded yet.</p>
+                {myEvents.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-6 text-center text-sm text-on-surface-variant">
+                      No movements recorded by you in the recent feed.
+                    </td>
+                  </tr>
                 )}
-              </div>
-            </div>
-          </section>
-        </div>
-
-        {/* ── 4. Work surface ────────────────────────────────── */}
-        <div className="mt-4">
-          <ProductMovementConsole />
-        </div>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </AppLayout>
   );
 }
 
-const MIX_COLORS: Record<string, string> = {
-  STAGE_ENTER: "#38bdf8",
-  STAGE_EXIT: "#94a3b8",
-  LOAD: "#22d3ee",
-  UNLOAD: "#fbbf24",
-  RECEIVED: "#a78bfa",
-};
-const MIX_FALLBACK = "#64748b";
+/* ── 0. Quick Tray Scan ─────────────────────────────────────────── */
 
-function MixDonut({ mix, total }: { mix: { type: string; count: number }[]; total: number }) {
-  const segments = mix.filter((row) => row.count > 0);
-  const grand = total > 0 ? total : segments.reduce((sum, row) => sum + row.count, 0);
-  if (grand === 0) {
-    return <p className="py-6 text-center text-sm text-on-surface-variant">No movements recorded yet today.</p>;
-  }
-  let cursor = 0;
-  const stops = segments.map((row) => {
-    const color = MIX_COLORS[row.type] ?? MIX_FALLBACK;
-    const start = cursor;
-    cursor += (row.count / grand) * 100;
-    return `${color} ${start}% ${cursor}%`;
-  });
+function ScanBar({ stages }: { stages: WorkflowStage[] }) {
+  const { currentUser } = useSession();
+  const [value, setValue] = useState("");
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{
+    title: string;
+    lines: Array<[string, string]>;
+    href?: string;
+  } | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const stageName = useMemo(() => {
+    const map = new Map(stages.map((s) => [s.id, s.name]));
+    return (id?: string) => (id ? map.get(id) ?? id : "—");
+  }, [stages]);
+
+  const scan = async () => {
+    const code = value.trim();
+    if (!code || busy) return;
+    setBusy(true);
+    setResult(null);
+    setNotFound(false);
+    try {
+      // 1) Real barcode allocation
+      const resolved = await apiRequest<{ found: boolean; entityType?: string; entity?: Record<string, unknown>; details?: string }>(
+        `/api/barcodes/resolve?code=${encodeURIComponent(code)}`,
+      );
+      if (resolved.ok && resolved.data?.found) {
+        const entity = resolved.data.entity ?? {};
+        const binderId = (entity.binderId as string) ?? (entity.binder as { id?: string } | undefined)?.id;
+        setResult({
+          title: resolved.data.details ?? resolved.data.entityType ?? "Resolved",
+          lines: [
+            ["Type", resolved.data.entityType ?? "—"],
+            ["Code", String(entity.barcode ?? entity.code ?? code)],
+            ...(binderId ? [["Batch", String(entity.batchNo ?? "")]] : []),
+          ].filter(([, v]) => v) as Array<[string, string]>,
+          href: binderId ? `/binders/detail?binder=${encodeURIComponent(binderId)}` : undefined,
+        });
+        return;
+      }
+      // 2) Raw tray id fallback: "<binderId>-tray-NNNN"
+      const trayMatch = code.match(/^(.*-tray-\d+)$/i);
+      if (trayMatch) {
+        const binderId = code.replace(/-tray-\d+$/i, "");
+        const traceRes = await bindersClient.getBinderTrace(binderId);
+        if (traceRes.ok && traceRes.data) {
+          const tray = traceRes.data.trays.find((t) => t.id === code || t.barcode === code);
+          if (tray) {
+            setResult({
+              title: `Tray ${tray.trayNumber} · ${traceRes.data.binder.productName}`,
+              lines: [
+                ["Batch", traceRes.data.binder.batchNo],
+                ["Lot", traceRes.data.binder.lotNo],
+                ["Stage", stageName(tray.stageId)],
+                ["Inspection", tray.inspectionStatus ?? "—"],
+                ["Qty", tray.quantity !== undefined ? String(tray.quantity) : "—"],
+              ],
+              href: `/binders/detail?binder=${encodeURIComponent(binderId)}&tray=${encodeURIComponent(tray.id)}`,
+            });
+            return;
+          }
+        }
+      }
+      setNotFound(true);
+    } catch (err) {
+      console.error("Scan lookup failed:", err);
+      setNotFound(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <div className="flex items-center gap-4">
-      <div className="relative h-28 w-28 shrink-0">
-        <div
-          className="h-full w-full rounded-full"
-          style={{ background: `conic-gradient(${stops.join(", ")})` }}
-          role="img"
-          aria-label={`Movement mix: ${segments.map((row) => `${row.type} ${row.count}`).join(", ")}`}
-        />
-        <div className="absolute inset-[26%] flex flex-col items-center justify-center rounded-full bg-surface-container-lowest">
-          <span className="font-mono text-lg font-bold tabular-nums leading-none text-on-surface">{grand}</span>
-          <span className="text-[9px] uppercase tracking-wide text-on-surface-variant">events</span>
+    <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-4 shadow-sm">
+      <div className="flex items-center gap-3">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-primary text-on-primary shadow-sm">
+          <span className="material-symbols-outlined text-headline-md">qr_code_scanner</span>
+        </div>
+        <div>
+          <h2 className="font-headline-md text-headline-md text-on-surface">Quick Tray Scan</h2>
+          <p className="font-body-sm text-body-sm text-on-surface-variant">
+            Scan a tray or batch label for instant stage lookup
+            {currentUser ? ` · ${currentUser.fullName}` : ""}
+          </p>
         </div>
       </div>
-      <ul className="flex min-w-0 flex-1 flex-col gap-1">
-        {segments.slice(0, 5).map((row) => (
-          <li key={row.type} className="flex items-center gap-1.5 text-[11px]">
-            <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: MIX_COLORS[row.type] ?? MIX_FALLBACK }} />
-            <span className="truncate text-on-surface-variant">{row.type.replace(/_/g, " ")}</span>
-            <span className="ml-auto shrink-0 font-mono font-semibold tabular-nums text-on-surface">{row.count}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-const CHART_W = 560;
-const CHART_H = 140;
-const CHART_PAD = 4;
-
-function HourlyArea({ hours, now }: { hours: { hour: string; count: number }[]; now: number }) {
-  const buckets = useMemo(() => {
-    const counts = new Array(24).fill(0) as number[];
-    for (const row of hours) {
-      const hour = new Date(row.hour).getUTCHours();
-      counts[hour] = (counts[hour] ?? 0) + row.count;
-    }
-    return counts;
-  }, [hours]);
-
-  const max = Math.max(1, ...buckets);
-  const slot = (CHART_W - CHART_PAD * 2) / 24;
-  const points = buckets.map((count, hour) => {
-    const x = CHART_PAD + slot * hour + slot / 2;
-    const y = CHART_H - CHART_PAD - (count / max) * (CHART_H - CHART_PAD * 2 - 14);
-    return { x, y, count, hour };
-  });
-  const linePath = points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-  const areaPath = `${linePath} L${points[points.length - 1].x.toFixed(1)},${CHART_H - CHART_PAD} L${points[0].x.toFixed(1)},${CHART_H - CHART_PAD} Z`;
-  const currentHour = new Date(now).getUTCHours();
-  const currentPoint = points[currentHour];
-
-  return (
-    <div>
-      <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} className="h-36 w-full" preserveAspectRatio="none" role="img" aria-label="Movements per hour today">
-        <defs>
-          <linearGradient id="hourly-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.02" />
-          </linearGradient>
-        </defs>
-        {[0.25, 0.5, 0.75].map((f) => (
-          <line
-            key={f}
-            x1={CHART_PAD}
-            x2={CHART_W - CHART_PAD}
-            y1={CHART_PAD + (CHART_H - CHART_PAD * 2) * f}
-            y2={CHART_PAD + (CHART_H - CHART_PAD * 2) * f}
-            stroke="#e2e8f0"
-            strokeWidth="1"
-            strokeDasharray="3 5"
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 rounded-md border border-outline-variant bg-surface-container-low px-3 py-2">
+          <span className="material-symbols-outlined text-[18px] text-on-surface-variant">barcode</span>
+          <input
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && void scan()}
+            placeholder="Tray or Batch ID"
+            aria-label="Tray or Batch ID"
+            className="w-56 border-0 bg-transparent p-0 font-label-lg text-label-lg text-label-lg text-on-surface placeholder:text-on-surface-variant focus:ring-0"
           />
-        ))}
-        <path d={areaPath} fill="url(#hourly-fill)" />
-        <path d={linePath} fill="none" stroke="#0284c7" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-        {currentPoint && (
-          <>
-            <circle cx={currentPoint.x} cy={currentPoint.y} r="7" fill="#0284c7" opacity="0.2" />
-            <circle cx={currentPoint.x} cy={currentPoint.y} r="3.5" fill="#0284c7" />
-          </>
-        )}
-        {[0, 6, 12, 18, 23].map((hour) => (
-          <text
-            key={hour}
-            x={CHART_PAD + slot * hour + slot / 2}
-            y={CHART_H - 2}
-            textAnchor="middle"
-            className="fill-slate-400"
-            fontSize="9"
-            fontFamily="monospace"
-          >
-            {pad2(hour)}
-          </text>
-        ))}
-      </svg>
-      <p className="mt-1 text-center font-mono text-[10px] tabular-nums text-on-surface-variant">
-        peak {max} events/hr{currentPoint && currentPoint.count > 0 ? ` · now ${currentPoint.count}` : ""}
-      </p>
-    </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => { setOpen(true); setResult(null); setNotFound(false); }}
+          className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 font-label-lg text-label-lg text-on-primary shadow-sm transition-colors hover:bg-primary-container"
+        >
+          <span className="material-symbols-outlined text-[18px]">qr_code_scanner</span>
+          Scan
+        </button>
+      </div>
+
+      {open && (
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-inverse-surface/40 p-4" role="dialog" aria-modal="true">
+          <div className="flex w-full max-w-md flex-col gap-4 rounded-md border border-outline-variant bg-surface-container-lowest p-6 shadow-lg">
+            <header className="flex items-center justify-between">
+              <h3 className="font-headline-md text-headline-md text-on-surface">Scan Tray or Batch</h3>
+              <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="flex h-8 w-8 items-center justify-center rounded text-on-surface-variant hover:bg-surface-container-low">
+                <span className="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </header>
+            {result ? (
+              <div className="flex flex-col gap-2 rounded-md border border-outline-variant bg-surface-container-low p-4">
+                <p className="font-headline-sm text-headline-sm text-on-surface">{result.title}</p>
+                {result.lines.map(([k, v]) => (
+                  <div key={k} className="flex justify-between gap-3 text-sm">
+                    <span className="text-on-surface-variant">{k}</span>
+                    <span className="font-label-sm text-label-sm text-on-surface">{v}</span>
+                  </div>
+                ))}
+                {result.href && (
+                  <Link href={result.href} onClick={() => setOpen(false)} className="mt-1 text-sm font-semibold text-primary hover:underline">
+                    Open batch record →
+                  </Link>
+                )}
+              </div>
+            ) : notFound ? (
+              <p className="rounded-md border border-error-container bg-error-container/40 p-3 text-sm text-on-error-container">
+                No tray or batch found for “{value}”. Check the code and try again.
+              </p>
+            ) : (
+              <div className="flex h-52 flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-primary bg-surface-container-low p-4 text-center">
+                <span className="material-symbols-outlined text-5xl text-primary">qr_code_scanner</span>
+                <p className="font-headline-sm text-headline-sm text-on-surface">Align tray barcode inside frame</p>
+                <p className="font-body-sm text-body-sm text-on-surface-variant">Instant stage &amp; hold-clock lookup</p>
+              </div>
+            )}
+            <div className="flex items-center justify-end gap-2">
+              <button type="button" onClick={() => setOpen(false)} className="rounded border border-outline-variant px-4 py-2 font-label-lg text-label-lg text-on-surface hover:bg-surface-container-low">
+                Close
+              </button>
+              {!result && (
+                <button type="button" onClick={() => void scan()} disabled={busy || !value.trim()} className="rounded bg-primary px-4 py-2 font-label-lg text-label-lg text-on-primary hover:bg-primary-container disabled:opacity-50">
+                  {busy ? "Looking up…" : "Scan"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 
-function CommandStat({
-  label,
-  value,
-  sub,
-  tone = "default",
-  href,
-  pulse = false,
-}: {
-  label: string;
-  value: string;
-  sub: string;
-  tone?: "default" | "sky" | "amber" | "red" | "emerald";
-  href: string;
-  pulse?: boolean;
-}) {
-  const valueColor = {
-    default: "text-white",
-    sky: "text-sky-300",
-    amber: "text-amber-300",
-    red: "text-red-400",
-    emerald: "text-emerald-300",
-  }[tone];
-  const alertBg = {
-    default: "hover:bg-white/[0.04]",
-    sky: "hover:bg-sky-400/[0.06]",
-    amber: "bg-amber-400/[0.05] hover:bg-amber-400/[0.09]",
-    red: "bg-red-400/[0.06] hover:bg-red-400/[0.1]",
-    emerald: "hover:bg-emerald-400/[0.05]",
-  }[tone];
-  const labelColor = {
-    default: "text-slate-500",
-    sky: "text-sky-400/80",
-    amber: "text-amber-400/80",
-    red: "text-red-400/80",
-    emerald: "text-emerald-400/80",
-  }[tone];
+
+/* ── 1a. 3D isometric room occupancy ────────────────────────────── */
+
+function IsoRoomView({ rooms, totalTrays }: { rooms: DashboardSummary["rooms"]; totalTrays: number }) {
+  const floorRef = useRef<HTMLDivElement>(null);
+  const [cam, setCam] = useState({ rotX: 42, rotZ: -20, panX: 0, panY: -14, scale: 0.95 });
+  const [dragging, setDragging] = useState(false);
+  const dragRef = useRef({ x: 0, y: 0 });
+  const [callout, setCallout] = useState<string | null>(null);
+
+  const applyCam = (next: Partial<typeof cam>) => setCam((c) => ({ ...c, ...next }));
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    setDragging(true);
+    dragRef.current = { x: e.clientX, y: e.clientY };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!dragging) return;
+    const dx = e.clientX - dragRef.current.x;
+    const dy = e.clientY - dragRef.current.y;
+    dragRef.current = { x: e.clientX, y: e.clientY };
+    setCam((c) => ({
+      ...c,
+      panX: Math.max(-160, Math.min(160, c.panX + dx * 0.7)),
+      panY: Math.max(-100, Math.min(100, c.panY + dy * 0.7)),
+    }));
+  };
+  const onPointerUp = () => setDragging(false);
+
+  const camBtn = (active: boolean) =>
+    `rounded-full px-3 py-1.5 font-label-lg text-label-lg transition-colors ${
+      active ? "bg-primary text-on-primary shadow-sm" : "border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low"
+    }`;
+
   return (
-    <Link
-      href={href}
-      className={`group flex flex-col gap-1.5 px-5 py-4 transition-colors ${alertBg} ${tone === "amber" || tone === "red" ? "" : ""}`}
-    >
-      <span className={`flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] ${labelColor}`}>
-        {label}
-        {pulse && <span className="h-1.5 w-1.5 rounded-full bg-current motion-safe:animate-pulse" />}
-      </span>
-      <span className={`font-mono text-[26px] font-bold leading-none tabular-nums ${valueColor}`}>{value}</span>
-      <span className="truncate font-caption text-[10px] text-slate-500">{sub}</span>
-    </Link>
+    <article className="flex flex-col gap-4 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-5 shadow-sm lg:col-span-7">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">Live Room Occupancy</h2>
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            {([["OK", "Normal"], ["WARNING", "Near Limit"], ["EXCEEDED", "Over Limit"]] as Array<[Level, string]>).map(([lvl, label]) => (
+              <span key={lvl} className="inline-flex items-center gap-1.5 font-body-sm text-body-sm text-on-surface-variant">
+                <span className={`h-3 w-3 rounded-full border-2 ${lvl === "OK" ? "border-primary" : lvl === "WARNING" ? "border-[#B45309]" : "border-error"}`} />
+                {label}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="flex items-center gap-1" role="group" aria-label="3D view controls">
+          <button type="button" className={camBtn(cam.rotX === 42)} onClick={() => applyCam({ rotX: 42, rotZ: -20, panX: 0, panY: -14, scale: 0.95 })}>Isometric</button>
+          <button type="button" className={camBtn(cam.rotX === 0)} onClick={() => applyCam({ rotX: 0, rotZ: 0, panX: 0, panY: -6, scale: 0.92 })}>Top-Down</button>
+          <button type="button" className={camBtn(false)} onClick={() => applyCam({ rotX: 42, rotZ: -20, panX: 0, panY: -14, scale: 0.95 })}>Reset</button>
+        </div>
+      </header>
+
+      <div
+        className="relative flex h-[420px] items-center justify-center overflow-hidden rounded-md border border-outline-variant bg-surface-container-low"
+        style={{ perspective: "1200px", cursor: dragging ? "grabbing" : "grab", userSelect: "none", touchAction: "none" }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
+        <div
+          ref={floorRef}
+          className="relative grid w-[680px] grid-cols-4 gap-6 p-4"
+          style={{
+            transformStyle: "preserve-3d",
+            transition: dragging ? "none" : "transform 180ms cubic-bezier(0.2,0,0,1)",
+            transform: `rotateX(${cam.rotX}deg) rotateZ(${cam.rotZ}deg) translate3d(${cam.panX}px, ${cam.panY}px, 0) scale(${cam.scale})`,
+          }}
+        >
+          {rooms.map((room) => (
+            <button
+              key={room.key}
+              type="button"
+              onClick={() => setCallout(`${room.label}: ${room.count} tray${room.count === 1 ? "" : "s"} · ${room.level === "OK" ? "Normal" : room.level === "WARNING" ? "Near limit" : "Over limit"}`)}
+              className={`iso-block relative z-10 flex h-28 flex-col justify-between rounded-md border-2 bg-surface-container-lowest p-3 text-left shadow-md transition-transform duration-200 ${LEVEL_BORDER[room.level]}`}
+              style={{ transform: "translateZ(8px)", transformStyle: "preserve-3d" }}
+            >
+              <span className="font-label-sm text-label-sm text-on-surface-variant">
+                {room.key.startsWith("loc:") ? "CR" : "ZONE"}
+              </span>
+              <div>
+                <p className="font-headline-sm text-headline-sm leading-tight text-on-surface">{room.label}</p>
+                <p className="font-label-sm text-label-sm tabular-nums text-on-surface-variant">{room.count} trays</p>
+              </div>
+              {room.level === "EXCEEDED" && (
+                <span className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-error font-mono text-[10px] font-bold text-on-error">!</span>
+              )}
+            </button>
+          ))}
+          {rooms.length === 0 && (
+            <p className="col-span-4 self-center text-sm text-on-surface-variant">No trays on the floor yet.</p>
+          )}
+        </div>
+        <div className="pointer-events-none absolute bottom-2 left-3 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-widest text-on-surface-variant">
+          <span className="material-symbols-outlined text-[14px]">open_with</span> drag to pan
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between rounded-md border border-outline-variant bg-surface-container-low px-3 py-2">
+        <span className="font-label-lg text-label-lg text-label-lg text-primary">3D PAN</span>
+        <span className="font-body-sm text-body-sm text-on-surface-variant">
+          {callout ?? `${rooms.length} zones · ${totalTrays} trays — click a zone for detail`}
+        </span>
+      </div>
+    </article>
+  );
+}
+
+/* ── 1b. Hold clocks exploded pie ──────────────────────────────── */
+
+function HoldClockPie({
+  timeframe,
+  onTimeframe,
+  data,
+  slices,
+}: {
+  timeframe: Timeframe;
+  onTimeframe: (tf: Timeframe) => void;
+  data: { total: number; exceeded: number; warning: number; normal: number };
+  slices: { paths: React.ReactNode[]; callouts: React.ReactNode[] };
+}) {
+  return (
+    <article className="flex flex-col justify-between gap-4 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-5 shadow-sm lg:col-span-5">
+      <header className="flex flex-col gap-2">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">Hold Clocks</h2>
+            <p className="font-body-sm text-body-sm text-on-surface-variant">
+              {data.total.toLocaleString()} clocks · {data.exceeded.toLocaleString()} exceeded
+            </p>
+          </div>
+          <span className="shrink-0 rounded-full bg-error-container px-3 py-1 font-label-lg text-label-lg tabular-nums text-on-error-container">
+            {data.exceeded.toLocaleString()} EXCEEDED
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Hold clock timeframe">
+          {(Object.keys(TIMEFRAME_LABEL) as Timeframe[]).map((tf) => (
+            <button
+              key={tf}
+              type="button"
+              onClick={() => onTimeframe(tf)}
+              className={`rounded-full px-3 py-1.5 font-label-lg text-label-lg transition-colors ${
+                timeframe === tf ? "bg-primary text-on-primary shadow-sm" : "border border-outline-variant bg-surface-container-low text-on-surface-variant hover:bg-surface-container"
+              }`}
+            >
+              {TIMEFRAME_LABEL[tf]}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <div className="flex flex-col items-center gap-2 py-1">
+        <svg className="h-[330px] w-full max-w-[460px] overflow-visible" viewBox="0 0 460 310" aria-label="Hold clocks pie chart">
+          <g>{slices.paths}</g>
+          <g>{slices.callouts}</g>
+        </svg>
+        <p className="font-headline-md text-headline-md tabular-nums text-on-surface">Total: {data.total.toLocaleString()} clocks</p>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 border-t border-outline-variant pt-3">
+        {([["EXCEEDED", "Exceeded", "bg-error"], ["WARNING", "Near limit", "bg-[#B45309]"], ["OK", "Within limit", "bg-primary"]] as const).map(([key, label, dot]) => (
+          <span key={key} className="inline-flex items-center gap-2 font-body-sm text-[18px] text-on-surface">
+            <span className={`h-3 w-3 rounded-full ${dot}`} />
+            {label}
+          </span>
+        ))}
+      </div>
+    </article>
   );
 }

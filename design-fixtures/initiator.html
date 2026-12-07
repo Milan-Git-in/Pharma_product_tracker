@@ -1,0 +1,1857 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Biotech Initiator Console — CryoTrack Ops</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">
+      /** @type {import('tailwindcss').Config} */
+      globalThis.tailwind = globalThis.tailwind || {};
+      globalThis.tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              success: "#15803D",
+              "on-success": "#FFFFFF",
+              "success-container": "#DCFCE7",
+              "on-success-container": "#14532D",
+              warning: "#B45309",
+              "on-warning": "#FFFFFF",
+              "warning-container": "#FEF3C7",
+              "on-warning-container": "#78350F",
+              "light-primary": "#0037B0",
+              "light-on-primary": "#FFFFFF",
+              "light-primary-container": "#1D4ED8",
+              "light-on-primary-container": "#FFFFFF",
+              "light-secondary": "#4D5B94",
+              "light-on-secondary": "#FFFFFF",
+              "light-secondary-container": "#DCE1FF",
+              "light-on-secondary-container": "#1D2C63",
+              "light-tertiary": "#8E0026",
+              "light-on-tertiary": "#FFFFFF",
+              "light-tertiary-container": "#FFDADA",
+              "light-on-tertiary-container": "#68001A",
+              "light-error": "#BA1A1A",
+              "light-on-error": "#FFFFFF",
+              "light-error-container": "#FFDAD6",
+              "light-on-error-container": "#93000A",
+              "light-background": "#F4F7FB",
+              "light-on-background": "#1A1B23",
+              "light-surface": "#F4F7FB",
+              "light-surface-dim": "#D9D9E5",
+              "light-surface-bright": "#FFFFFF",
+              "light-surface-container-lowest": "#FFFFFF",
+              "light-surface-container-low": "#F8FAFE",
+              "light-surface-container": "#EDEDF9",
+              "light-surface-container-high": "#E8E7F3",
+              "light-surface-container-highest": "#E2E1ED",
+              "light-on-surface": "#1A1B23",
+              "light-surface-variant": "#E0E1F4",
+              "light-on-surface-variant": "#434655",
+              "light-outline": "#747686",
+              "light-outline-variant": "#C4C5D7",
+              "light-inverse-surface": "#2E3039",
+              "light-inverse-on-surface": "#F0F0FB",
+              "light-inverse-primary": "#B7C4FF",
+              "dark-primary": "#B7C4FF",
+              "dark-on-primary": "#002682",
+              "dark-primary-container": "#1D4ED8",
+              "dark-on-primary-container": "#CAD3FF",
+              "dark-secondary": "#B7C4FF",
+              "dark-on-secondary": "#1D2C63",
+              "dark-secondary-container": "#35437B",
+              "dark-on-secondary-container": "#A4B2F1",
+              "dark-tertiary": "#FFB3B6",
+              "dark-on-tertiary": "#68001A",
+              "dark-tertiary-container": "#BA0035",
+              "dark-on-tertiary-container": "#FFC7C9",
+              "dark-error": "#FFB4AB",
+              "dark-on-error": "#690005",
+              "dark-error-container": "#93000A",
+              "dark-on-error-container": "#FFDAD6",
+              "dark-background": "#11131B",
+              "dark-on-background": "#E2E1ED",
+              "dark-surface": "#11131B",
+              "dark-surface-dim": "#11131B",
+              "dark-surface-bright": "#373942",
+              "dark-surface-container-lowest": "#0C0E16",
+              "dark-surface-container-low": "#1A1B23",
+              "dark-surface-container": "#1E1F27",
+              "dark-surface-container-high": "#282932",
+              "dark-surface-container-highest": "#33343D",
+              "dark-on-surface": "#E2E1ED",
+              "dark-surface-variant": "#434655",
+              "dark-on-surface-variant": "#C4C5D7",
+              "dark-outline": "#8E90A0",
+              "dark-outline-variant": "#434655",
+              "dark-inverse-surface": "#E2E1ED",
+              "dark-inverse-on-surface": "#2E3039",
+              "dark-inverse-primary": "#2151DA",
+            },
+            borderRadius: {
+              sm: "4px",
+              DEFAULT: "8px",
+              md: "12px",
+              lg: "16px",
+              full: "9999px",
+            },
+            spacing: {
+              "gutter-xs": "4px",
+              "gutter-sm": "8px",
+              "gutter-md": "16px",
+              "gutter-lg": "24px",
+              "gutter-xl": "32px",
+              section: "24px",
+              "page-margin": "24px",
+            },
+            fontFamily: {
+              display: ['"DM Sans"', "sans-serif"],
+              headline: ['"DM Sans"', "sans-serif"],
+              title: ['"DM Sans"', "sans-serif"],
+              body: ['"Geist"', "sans-serif"],
+              label: ['"Geist"', "sans-serif"],
+              mono: ['"Geist Mono"', "monospace"],
+            },
+            fontSize: {
+              "display-lg": [
+                "36px",
+                {
+                  lineHeight: "44px",
+                  letterSpacing: "-0.5px",
+                  fontWeight: "700",
+                },
+              ],
+              "display-lg-mobile": [
+                "28px",
+                {
+                  lineHeight: "36px",
+                  letterSpacing: "-0.25px",
+                  fontWeight: "700",
+                },
+              ],
+              "headline-lg": [
+                "24px",
+                {
+                  lineHeight: "32px",
+                  letterSpacing: "-0.25px",
+                  fontWeight: "700",
+                },
+              ],
+              "headline-md": [
+                "18px",
+                {
+                  lineHeight: "24px",
+                  letterSpacing: "-0.1px",
+                  fontWeight: "600",
+                },
+              ],
+              "title-sm": [
+                "15px",
+                { lineHeight: "20px", letterSpacing: "0px", fontWeight: "600" },
+              ],
+              "body-md": [
+                "14px",
+                { lineHeight: "20px", letterSpacing: "0px", fontWeight: "400" },
+              ],
+              "body-sm": [
+                "12px",
+                { lineHeight: "16px", letterSpacing: "0px", fontWeight: "400" },
+              ],
+              "label-lg": [
+                "13px",
+                {
+                  lineHeight: "18px",
+                  letterSpacing: "0.1px",
+                  fontWeight: "600",
+                },
+              ],
+              "label-sm": [
+                "11px",
+                {
+                  lineHeight: "16px",
+                  letterSpacing: "0.3px",
+                  fontWeight: "600",
+                },
+              ],
+              "mono-md": [
+                "13px",
+                { lineHeight: "18px", letterSpacing: "0px", fontWeight: "500" },
+              ],
+              "mono-sm": [
+                "11px",
+                { lineHeight: "16px", letterSpacing: "0px", fontWeight: "500" },
+              ],
+            },
+            transitionDuration: {
+              "state-change": "120ms",
+              "surface-enter": "250ms",
+            },
+            transitionDelay: {
+              "state-change": "0ms",
+              "surface-enter": "0ms",
+            },
+            transitionTimingFunction: {
+              "state-change": "ease-out",
+              "surface-enter": "cubic-bezier(0.2, 0, 0, 1)",
+            },
+          },
+        },
+      };
+      if (typeof module !== "undefined")
+        module.exports = globalThis.tailwind.config;
+    </script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block"
+      rel="stylesheet"
+    />
+    <style>
+      .material-symbols-outlined {
+        display: inline-block;
+        width: 1em;
+        height: 1em;
+        line-height: 1 !important;
+        box-sizing: content-box;
+        overflow: hidden;
+        white-space: nowrap;
+        direction: ltr;
+        vertical-align: middle;
+      }
+      .scene-viewport {
+        perspective: 1200px;
+        cursor: grab;
+        user-select: none;
+        touch-action: none;
+      }
+      .scene-viewport:active {
+        cursor: grabbing;
+      }
+      .scene-floor {
+        transform-style: preserve-3d;
+        transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
+      }
+      .scene-floor.dragging {
+        transition: none;
+      }
+      .iso-block {
+        transform-style: preserve-3d;
+        transition: transform 200ms ease-out;
+      }
+      .iso-block:hover {
+        transform: translateZ(10px);
+      }
+      @keyframes flowDash {
+        to {
+          stroke-dashoffset: -28;
+        }
+      }
+      .flow-line {
+        stroke-dasharray: 8 6;
+        animation: flowDash 1.4s linear infinite;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .flow-line {
+          animation: none;
+        }
+        .scene-floor,
+        .iso-block {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body
+    class="min-h-[1024px] bg-light-surface text-light-on-surface font-body antialiased"
+    data-stitch-vh="min-h-[1024px]===min-h-screen"
+  >
+    <div
+      class="min-h-[1024px] flex flex-col"
+      data-stitch-vh="min-h-[1024px]===min-h-screen"
+    >
+      <!-- Main Page Content (No Header) -->
+      <main
+        class="flex-1 max-w-7xl w-full mx-auto px-gutter-lg py-gutter-lg flex flex-col gap-section"
+      >
+        <!-- 0. Standalone Scan UI Component (before Live Stage & Hold Clocks) -->
+        <section
+          aria-label="Tray and batch scan"
+          class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant shadow-sm p-4 flex flex-wrap items-center justify-between gap-gutter-md"
+        >
+          <div class="flex items-center gap-gutter-md">
+            <div
+              class="w-11 h-11 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shadow-sm shrink-0"
+            >
+              <span
+                class="material-symbols-outlined text-headline-md"
+                aria-hidden="true"
+                >qr_code_scanner</span
+              >
+            </div>
+            <div>
+              <h1
+                class="font-headline text-headline-lg text-light-on-surface"
+                data-design-text-token="headline-lg"
+              >
+                Quick Tray Scan
+              </h1>
+              <p
+                class="font-body text-body-md text-light-on-surface-variant"
+                data-design-text-token="body-md"
+              >
+                Scan a tray or batch label to log movement or inspect hold
+                status · Anita Shah (INITIATOR)
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <div
+              class="flex items-center gap-2 px-3 py-2 rounded bg-light-surface-container-low border border-light-outline-variant"
+            >
+              <span
+                class="material-symbols-outlined text-light-on-surface-variant text-title-sm"
+                aria-hidden="true"
+                >barcode</span
+              >
+              <input
+                id="scan-input"
+                type="text"
+                placeholder="Tray or Batch ID (e.g. tray-0004)"
+                aria-label="Tray or Batch ID"
+                class="bg-transparent border-0 p-0 font-mono text-mono-md text-light-on-surface placeholder:text-light-on-surface-variant focus:ring-0 w-64"
+              />
+            </div>
+
+            <button
+              id="open-scan-btn"
+              data-component-id="button-with-icon"
+              data-component-type="button"
+              data-component-variant="with-icon"
+              type="button"
+              class="inline-flex items-center justify-center gap-gutter-sm px-5 py-2.5 rounded bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm transition-colors duration-state-change ease-state-change hover:bg-light-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary"
+            >
+              <span
+                class="material-symbols-outlined text-title-sm"
+                aria-hidden="true"
+                >qr_code_scanner</span
+              >
+              <span data-design-text-token="label-lg">Scan</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 1. Large-Scale Live Stage Occupancy 3D (7 cols) + Hold Clocks (5 cols) -->
+        <section
+          aria-label="Live 3D stage occupancy and hold clocks"
+          class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch"
+        >
+          <!-- Large Live Room Occupancy 3D -->
+          <article
+            class="lg:col-span-7 rounded-md bg-light-surface-container-lowest border border-light-outline-variant shadow-sm p-5 flex flex-col gap-gutter-md"
+          >
+            <header
+              class="flex flex-wrap items-center justify-between gap-gutter-sm"
+            >
+              <div>
+                <h2
+                  class="font-headline text-headline-lg text-light-on-surface"
+                  data-design-text-token="headline-lg"
+                >
+                  Live Room Occupancy (3D)
+                </h2>
+                <div class="flex flex-wrap items-center gap-gutter-md mt-1">
+                  <span
+                    class="inline-flex items-center gap-1.5 font-body text-body-md text-light-on-surface-variant"
+                    data-design-text-token="body-md"
+                  >
+                    <span
+                      class="w-3 h-3 rounded-full border-2 border-light-primary"
+                    ></span>
+                    Normal
+                  </span>
+                  <span
+                    class="inline-flex items-center gap-1.5 font-body text-body-md text-light-on-surface-variant"
+                    data-design-text-token="body-md"
+                  >
+                    <span
+                      class="w-3 h-3 rounded-full border-2 border-warning"
+                    ></span>
+                    Near Limit
+                  </span>
+                  <span
+                    class="inline-flex items-center gap-1.5 font-body text-body-md text-light-on-surface-variant"
+                    data-design-text-token="body-md"
+                  >
+                    <span
+                      class="w-3 h-3 rounded-full border-2 border-light-error"
+                    ></span>
+                    Over Limit (!)
+                  </span>
+                </div>
+              </div>
+
+              <div
+                class="flex items-center gap-gutter-xs"
+                role="group"
+                aria-label="3D view controls"
+              >
+                <button
+                  type="button"
+                  data-cam="iso"
+                  class="cam-btn px-3 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm"
+                >
+                  Isometric
+                </button>
+                <button
+                  type="button"
+                  data-cam="top"
+                  class="cam-btn px-3 py-1.5 rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container-low"
+                >
+                  Top-Down
+                </button>
+                <button
+                  type="button"
+                  data-cam="reset"
+                  class="cam-btn px-3 py-1.5 rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container-low"
+                >
+                  Reset
+                </button>
+              </div>
+            </header>
+
+            <!-- Large 3D Viewport -->
+            <div
+              id="scene-viewport"
+              class="scene-viewport relative w-full h-[420px] rounded-md bg-light-surface-container-low border border-light-outline-variant overflow-hidden flex items-center justify-center"
+            >
+              <div
+                id="scene-floor"
+                class="scene-floor relative w-[660px] h-[300px] grid grid-cols-4 grid-rows-2 gap-7 p-4"
+                style="
+                  transform: rotateX(40deg) rotateZ(-18deg)
+                    translate3d(0px, -16px, 0px) scale(0.92);
+                "
+              >
+                <!-- Animated Flow Paths -->
+                <svg
+                  class="absolute inset-0 w-full h-full pointer-events-none z-0"
+                  viewBox="0 0 660 300"
+                  fill="none"
+                >
+                  <path
+                    d="M 84 76 L 248 76"
+                    stroke="#0037B0"
+                    stroke-width="2.5"
+                    class="flow-line"
+                  ></path>
+                  <path
+                    d="M 248 76 L 412 76"
+                    stroke="#BA1A1A"
+                    stroke-width="3"
+                    class="flow-line"
+                  ></path>
+                  <path
+                    d="M 412 76 L 576 76"
+                    stroke="#0037B0"
+                    stroke-width="2.5"
+                    class="flow-line"
+                  ></path>
+                  <path
+                    d="M 412 76 Q 330 150 248 224"
+                    stroke="#0037B0"
+                    stroke-width="2.5"
+                    class="flow-line"
+                  ></path>
+                  <path
+                    d="M 248 224 L 412 224"
+                    stroke="#B45309"
+                    stroke-width="2.5"
+                    class="flow-line"
+                  ></path>
+                  <path
+                    d="M 412 224 L 576 224"
+                    stroke="#0037B0"
+                    stroke-width="2.5"
+                    class="flow-line"
+                  ></path>
+                </svg>
+
+                <!-- Row 1, Col 1: Receiving Bay (Blue = Normal, 85 trays) -->
+                <button
+                  type="button"
+                  data-stage="Receiving Bay: 85 trays · 2–8°C (Normal)"
+                  class="stage-3d iso-block relative z-10 w-full h-full rounded-md bg-light-surface-container-lowest border-2 border-light-primary p-3 text-left flex flex-col justify-between shadow-md"
+                  style="transform: translateZ(8px)"
+                >
+                  <span
+                    class="font-mono text-mono-sm text-light-primary"
+                    data-design-text-token="mono-sm"
+                    >RM-RECV</span
+                  >
+                  <div>
+                    <p
+                      class="font-title text-title-sm text-light-on-surface"
+                      data-design-text-token="title-sm"
+                    >
+                      Receiving
+                    </p>
+                    <p
+                      class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums"
+                      data-design-text-token="mono-sm"
+                    >
+                      85 trays
+                    </p>
+                  </div>
+                </button>
+
+                <!-- Row 1, Col 2: Corridor (Red = Over Time Limit + "!" badge, 65 trays) -->
+                <button
+                  type="button"
+                  data-stage="Corridor: 65 trays · Ambient · Over hold limit"
+                  class="stage-3d iso-block relative z-10 w-full h-full rounded-md bg-light-surface-container-lowest border-2 border-light-error p-3 text-left flex flex-col justify-between shadow-lg"
+                  style="transform: translateZ(12px)"
+                >
+                  <div class="flex items-center justify-between w-full">
+                    <span
+                      class="font-mono text-mono-sm text-light-error"
+                      data-design-text-token="mono-sm"
+                      >CORR-A</span
+                    >
+                    <span
+                      class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-light-error text-light-on-error font-mono text-mono-sm"
+                      aria-label="Over time limit"
+                      >!</span
+                    >
+                  </div>
+                  <div>
+                    <p
+                      class="font-title text-title-sm text-light-on-surface"
+                      data-design-text-token="title-sm"
+                    >
+                      Corridor
+                    </p>
+                    <p
+                      class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums"
+                      data-design-text-token="mono-sm"
+                    >
+                      65 trays
+                    </p>
+                  </div>
+                </button>
+
+                <!-- Row 1, Col 3: COLD ROOM 01 (Blue = Normal, 410 trays) -->
+                <button
+                  type="button"
+                  data-stage="COLD ROOM 01: 410 trays · 2–8°C (Normal)"
+                  class="stage-3d iso-block relative z-10 w-full h-full rounded-md bg-light-surface-container-lowest border-2 border-light-primary p-3 text-left flex flex-col justify-between shadow-md"
+                  style="transform: translateZ(14px)"
+                >
+                  <span
+                    class="font-mono text-mono-sm text-light-primary"
+                    data-design-text-token="mono-sm"
+                    >CR-01 · 3.4°C</span
+                  >
+                  <div>
+                    <p
+                      class="font-title text-title-sm text-light-on-surface"
+                      data-design-text-token="title-sm"
+                    >
+                      COLD ROOM 01
+                    </p>
+                    <p
+                      class="font-mono text-mono-sm text-light-primary tabular-nums"
+                      data-design-text-token="mono-sm"
+                    >
+                      410 trays
+                    </p>
+                  </div>
+                </button>
+
+                <!-- Row 1, Col 4: COLD ROOM 02 (Blue = Normal, 285 trays) -->
+                <button
+                  type="button"
+                  data-stage="COLD ROOM 02: 285 trays · 2–8°C (Normal)"
+                  class="stage-3d iso-block relative z-10 w-full h-full rounded-md bg-light-surface-container-lowest border-2 border-light-primary p-3 text-left flex flex-col justify-between shadow-md"
+                  style="transform: translateZ(10px)"
+                >
+                  <span
+                    class="font-mono text-mono-sm text-light-primary"
+                    data-design-text-token="mono-sm"
+                    >CR-02 · 4.1°C</span
+                  >
+                  <div>
+                    <p
+                      class="font-title text-title-sm text-light-on-surface"
+                      data-design-text-token="title-sm"
+                    >
+                      COLD ROOM 02
+                    </p>
+                    <p
+                      class="font-mono text-mono-sm text-light-primary tabular-nums"
+                      data-design-text-token="mono-sm"
+                    >
+                      285 trays
+                    </p>
+                  </div>
+                </button>
+
+                <!-- Row 2, Col 2: Filling Suite (Blue = Normal, 240 trays) -->
+                <button
+                  type="button"
+                  data-stage="Filling Suite: 240 trays · 18–22°C (Normal)"
+                  class="stage-3d iso-block relative z-10 col-start-2 w-full h-full rounded-md bg-light-surface-container-lowest border-2 border-light-primary p-3 text-left flex flex-col justify-between shadow-md"
+                  style="transform: translateZ(10px)"
+                >
+                  <span
+                    class="font-mono text-mono-sm text-light-primary"
+                    data-design-text-token="mono-sm"
+                    >RM-FILL</span
+                  >
+                  <div>
+                    <p
+                      class="font-title text-title-sm text-light-on-surface"
+                      data-design-text-token="title-sm"
+                    >
+                      Filling Suite
+                    </p>
+                    <p
+                      class="font-mono text-mono-sm text-light-primary tabular-nums"
+                      data-design-text-token="mono-sm"
+                    >
+                      240 trays
+                    </p>
+                  </div>
+                </button>
+
+                <!-- Row 2, Col 3: Vi Room (Yellow = Near Time Limit, 240 trays) -->
+                <button
+                  type="button"
+                  data-stage="Vi Room: 240 trays · 15–20°C (Near hold limit)"
+                  class="stage-3d iso-block relative z-10 col-start-3 w-full h-full rounded-md bg-light-surface-container-lowest border-2 border-warning p-3 text-left flex flex-col justify-between shadow-md"
+                  style="transform: translateZ(12px)"
+                >
+                  <span
+                    class="font-mono text-mono-sm text-warning"
+                    data-design-text-token="mono-sm"
+                    >VI-RM</span
+                  >
+                  <div>
+                    <p
+                      class="font-title text-title-sm text-light-on-surface"
+                      data-design-text-token="title-sm"
+                    >
+                      Vi Room
+                    </p>
+                    <p
+                      class="font-mono text-mono-sm text-warning tabular-nums"
+                      data-design-text-token="mono-sm"
+                    >
+                      240 trays
+                    </p>
+                  </div>
+                </button>
+
+                <!-- Row 2, Col 4: Packing Line (Blue = Normal, 155 trays) -->
+                <button
+                  type="button"
+                  data-stage="Packing Line: 155 trays · 15–20°C (Normal)"
+                  class="stage-3d iso-block relative z-10 col-start-4 w-full h-full rounded-md bg-light-surface-container-lowest border-2 border-light-primary p-3 text-left flex flex-col justify-between shadow-md"
+                  style="transform: translateZ(8px)"
+                >
+                  <span
+                    class="font-mono text-mono-sm text-light-primary"
+                    data-design-text-token="mono-sm"
+                    >PK-LN</span
+                  >
+                  <div>
+                    <p
+                      class="font-title text-title-sm text-light-on-surface"
+                      data-design-text-token="title-sm"
+                    >
+                      Packing Line
+                    </p>
+                    <p
+                      class="font-mono text-mono-sm text-light-primary tabular-nums"
+                      data-design-text-token="mono-sm"
+                    >
+                      155 trays
+                    </p>
+                  </div>
+                </button>
+              </div>
+
+              <!-- Floating Room Callout -->
+              <div
+                class="absolute bottom-3 left-3 right-3 sm:right-auto bg-light-surface-container-lowest border border-light-outline-variant rounded px-3 py-2 shadow-sm flex items-center justify-between gap-gutter-md"
+              >
+                <span
+                  id="stage-callout-text"
+                  class="font-body text-body-md text-light-on-surface"
+                  data-design-text-token="body-md"
+                >
+                  Drag to pan 3D floorplan · Click any room to inspect occupancy
+                </span>
+                <span
+                  class="font-mono text-mono-md text-light-primary shrink-0"
+                  data-design-text-token="mono-md"
+                  >3D PAN</span
+                >
+              </div>
+            </div>
+          </article>
+
+          <!-- Hold Clocks Card (5 cols: extra-large Pie Chart + Daily/Weekly/Monthly/Till Date filter) -->
+          <article
+            class="lg:col-span-5 rounded-md bg-light-surface-container-lowest border border-light-outline-variant shadow-sm p-5 flex flex-col justify-between gap-gutter-md"
+          >
+            <header class="flex flex-col gap-gutter-sm">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div>
+                  <h2
+                    class="font-headline text-headline-lg text-light-on-surface"
+                    data-design-text-token="headline-lg"
+                  >
+                    Hold Clocks
+                  </h2>
+                  <p
+                    id="clock-subtitle"
+                    class="font-body text-body-md text-light-on-surface-variant"
+                    data-design-text-token="body-md"
+                  >
+                    1,480 trays · 420 exceeded clocks
+                  </p>
+                </div>
+                <span
+                  id="clock-badge"
+                  class="inline-flex items-center px-3 py-1 rounded-full bg-light-error-container text-light-on-error-container font-label text-label-lg tabular-nums shrink-0"
+                  data-design-text-token="label-lg"
+                  >420 EXCEEDED</span
+                >
+              </div>
+
+              <!-- Timeframe Filter Chips -->
+              <div
+                class="flex flex-wrap items-center gap-2"
+                role="group"
+                aria-label="Hold clock timeframe"
+              >
+                <button
+                  type="button"
+                  data-tf="daily"
+                  class="tf-btn px-3 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm"
+                >
+                  Daily
+                </button>
+                <button
+                  type="button"
+                  data-tf="weekly"
+                  class="tf-btn px-3 py-1.5 rounded-full bg-light-surface-container-low text-light-on-surface-variant border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container"
+                >
+                  Weekly
+                </button>
+                <button
+                  type="button"
+                  data-tf="monthly"
+                  class="tf-btn px-3 py-1.5 rounded-full bg-light-surface-container-low text-light-on-surface-variant border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container"
+                >
+                  Monthly
+                </button>
+                <button
+                  type="button"
+                  data-tf="tillDate"
+                  class="tf-btn px-3 py-1.5 rounded-full bg-light-surface-container-low text-light-on-surface-variant border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container"
+                >
+                  Till Date
+                </button>
+              </div>
+            </header>
+
+            <!-- Solid Filled SVG Pie Chart with Outside Callout Labels -->
+            <div
+              class="flex flex-col items-center justify-center gap-gutter-sm py-1"
+            >
+              <svg
+                id="hold-pie-svg"
+                class="w-full max-w-[460px] h-[330px] overflow-visible"
+                viewBox="0 0 460 310"
+                aria-label="Hold clocks pie chart"
+              >
+                <!-- Pie wedges rendered dynamically at center (230, 155), radius 98 -->
+                <g id="pie-slices"></g>
+                <g id="pie-callouts"></g>
+              </svg>
+              <p
+                id="pie-total-label"
+                class="font-mono text-headline-md text-light-on-surface tabular-nums"
+                data-design-text-token="headline-md"
+              >
+                Total: 1,480 trays
+              </p>
+            </div>
+
+            <!-- Color-Only Legend -->
+            <div
+              class="flex flex-wrap items-center justify-between gap-gutter-sm pt-3 border-t border-light-outline-variant"
+            >
+              <span
+                class="inline-flex items-center gap-2 font-body text-title-sm text-light-on-surface"
+                data-design-text-token="title-sm"
+              >
+                <span class="w-3 h-3 rounded-full bg-light-error"></span>
+                Exceeded
+              </span>
+              <span
+                class="inline-flex items-center gap-2 font-body text-title-sm text-light-on-surface"
+                data-design-text-token="title-sm"
+              >
+                <span class="w-3 h-3 rounded-full bg-warning"></span>
+                Near limit
+              </span>
+              <span
+                class="inline-flex items-center gap-2 font-body text-title-sm text-light-on-surface"
+                data-design-text-token="title-sm"
+              >
+                <span class="w-3 h-3 rounded-full bg-light-primary"></span>
+                Within limit
+              </span>
+            </div>
+          </article>
+        </section>
+
+        <!-- 2. Workflow Stage Occupancy Strip (All 7 Stages) -->
+        <section
+          aria-label="Workflow stage occupancy"
+          class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant shadow-sm p-5 flex flex-col gap-gutter-md"
+        >
+          <header class="flex items-center justify-between">
+            <h2
+              class="font-headline text-headline-lg text-light-on-surface"
+              data-design-text-token="headline-lg"
+            >
+              Workflow Stage Occupancy
+            </h2>
+            <span
+              class="font-mono text-headline-md text-light-on-surface-variant tabular-nums"
+              data-design-text-token="headline-md"
+              >1,480 trays total</span
+            >
+          </header>
+
+          <div
+            class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-gutter-sm items-stretch"
+          >
+            <div
+              class="h-full rounded bg-light-surface-container-low border-2 border-light-primary p-3.5 flex flex-col justify-between gap-1.5"
+            >
+              <span
+                class="font-mono text-mono-md text-light-primary"
+                data-design-text-token="mono-md"
+                >01 · START</span
+              >
+              <p
+                class="font-title text-headline-md text-light-on-surface"
+                data-design-text-token="headline-md"
+              >
+                Received
+              </p>
+              <span
+                class="font-mono text-headline-md text-light-on-surface-variant tabular-nums"
+                data-design-text-token="headline-md"
+                >45</span
+              >
+            </div>
+
+            <div
+              class="h-full rounded bg-light-surface-container-low border-2 border-light-error p-3.5 flex flex-col justify-between gap-1.5"
+            >
+              <div class="flex items-center justify-between">
+                <span
+                  class="font-mono text-mono-md text-light-error"
+                  data-design-text-token="mono-md"
+                  >02 · CORR</span
+                >
+                <span
+                  class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-light-error text-light-on-error font-mono text-mono-md"
+                  >!</span
+                >
+              </div>
+              <p
+                class="font-title text-headline-md text-light-on-surface"
+                data-design-text-token="headline-md"
+              >
+                Corridor
+              </p>
+              <span
+                class="font-mono text-headline-md text-light-error tabular-nums"
+                data-design-text-token="headline-md"
+                >65</span
+              >
+            </div>
+
+            <div
+              class="h-full rounded bg-light-surface-container-low border-2 border-light-primary p-3.5 flex flex-col justify-between gap-1.5"
+            >
+              <span
+                class="font-mono text-mono-md text-light-primary"
+                data-design-text-token="mono-md"
+                >03 · STOR</span
+              >
+              <p
+                class="font-title text-headline-md text-light-on-surface"
+                data-design-text-token="headline-md"
+              >
+                Cold Room
+              </p>
+              <span
+                class="font-mono text-headline-md text-light-primary tabular-nums"
+                data-design-text-token="headline-md"
+                >520</span
+              >
+            </div>
+
+            <div
+              class="h-full rounded bg-light-surface-container-low border-2 border-light-primary p-3.5 flex flex-col justify-between gap-1.5"
+            >
+              <span
+                class="font-mono text-mono-md text-light-primary"
+                data-design-text-token="mono-md"
+                >04 · PROC</span
+              >
+              <p
+                class="font-title text-headline-md text-light-on-surface"
+                data-design-text-token="headline-md"
+              >
+                Filling
+              </p>
+              <span
+                class="font-mono text-headline-md text-light-primary tabular-nums"
+                data-design-text-token="headline-md"
+                >310</span
+              >
+            </div>
+
+            <div
+              class="h-full rounded bg-light-surface-container-low border-2 border-light-primary p-3.5 flex flex-col justify-between gap-1.5"
+            >
+              <span
+                class="font-mono text-mono-md text-light-primary"
+                data-design-text-token="mono-md"
+                >05 · PROC</span
+              >
+              <p
+                class="font-title text-headline-md text-light-on-surface"
+                data-design-text-token="headline-md"
+              >
+                Inspection
+              </p>
+              <span
+                class="font-mono text-headline-md text-light-primary tabular-nums"
+                data-design-text-token="headline-md"
+                >140</span
+              >
+            </div>
+
+            <div
+              class="h-full rounded bg-light-surface-container-low border-2 border-warning p-3.5 flex flex-col justify-between gap-1.5"
+            >
+              <span
+                class="font-mono text-mono-md text-warning"
+                data-design-text-token="mono-md"
+                >06 · PROC</span
+              >
+              <p
+                class="font-title text-headline-md text-light-on-surface"
+                data-design-text-token="headline-md"
+              >
+                Packing
+              </p>
+              <span
+                class="font-mono text-headline-md text-warning tabular-nums"
+                data-design-text-token="headline-md"
+                >245</span
+              >
+            </div>
+
+            <div
+              class="h-full rounded bg-light-surface-container-low border-2 border-light-primary p-3.5 flex flex-col justify-between gap-1.5"
+            >
+              <span
+                class="font-mono text-mono-md text-light-primary"
+                data-design-text-token="mono-md"
+                >07 · END</span
+              >
+              <p
+                class="font-title text-headline-md text-light-on-surface"
+                data-design-text-token="headline-md"
+              >
+                Packed
+              </p>
+              <span
+                class="font-mono text-headline-md text-light-primary tabular-nums"
+                data-design-text-token="headline-md"
+                >155</span
+              >
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Hourly Movements + Movement Mix Today -->
+        <section
+          aria-label="Hourly movements and movement mix"
+          class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch"
+        >
+          <!-- Hourly Movements (7 cols) -->
+          <article
+            class="lg:col-span-7 rounded-md bg-light-surface-container-lowest border border-light-outline-variant shadow-sm p-5 flex flex-col justify-between gap-gutter-md"
+          >
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <div>
+                <h2
+                  class="font-headline text-headline-lg text-light-on-surface"
+                  data-design-text-token="headline-lg"
+                >
+                  Hourly Movements
+                </h2>
+                <p
+                  class="font-body text-body-md text-light-on-surface-variant"
+                  data-design-text-token="body-md"
+                >
+                  UTC activity today · Peak 1,920 at 06:00
+                </p>
+              </div>
+              <span
+                class="font-mono text-headline-md text-light-primary tabular-nums"
+                data-design-text-token="headline-md"
+                >6,840 total</span
+              >
+            </header>
+
+            <div class="w-full h-36 flex items-end gap-gutter-sm pt-2">
+              <div class="flex-1 flex flex-col items-center gap-1">
+                <span
+                  class="font-mono text-mono-md text-light-on-surface-variant tabular-nums"
+                  data-design-text-token="mono-md"
+                  >240</span
+                >
+                <div
+                  class="w-full rounded-t bg-light-secondary-container"
+                  style="height: 10px"
+                ></div>
+                <span
+                  class="font-mono text-mono-md text-light-on-surface-variant tabular-nums"
+                  data-design-text-token="mono-md"
+                  >00:00</span
+                >
+              </div>
+              <div class="flex-1 flex flex-col items-center gap-1">
+                <span
+                  class="font-mono text-mono-md text-light-on-surface-variant tabular-nums"
+                  data-design-text-token="mono-md"
+                  >620</span
+                >
+                <div
+                  class="w-full rounded-t bg-light-secondary-container"
+                  style="height: 27px"
+                ></div>
+                <span
+                  class="font-mono text-mono-md text-light-on-surface-variant tabular-nums"
+                  data-design-text-token="mono-md"
+                  >01:00</span
+                >
+              </div>
+              <div class="flex-1 flex flex-col items-center gap-1">
+                <span
+                  class="font-mono text-mono-md text-light-on-surface-variant tabular-nums"
+                  data-design-text-token="mono-md"
+                  >510</span
+                >
+                <div
+                  class="w-full rounded-t bg-light-secondary-container"
+                  style="height: 22px"
+                ></div>
+                <span
+                  class="font-mono text-mono-md text-light-on-surface-variant tabular-nums"
+                  data-design-text-token="mono-md"
+                  >02:00</span
+                >
+              </div>
+              <div class="flex-1 flex flex-col items-center gap-1">
+                <span
+                  class="font-mono text-mono-md text-light-on-surface-variant tabular-nums"
+                  data-design-text-token="mono-md"
+                  >260</span
+                >
+                <div
+                  class="w-full rounded-t bg-light-secondary-container"
+                  style="height: 11px"
+                ></div>
+                <span
+                  class="font-mono text-mono-md text-light-on-surface-variant tabular-nums"
+                  data-design-text-token="mono-md"
+                  >03:00</span
+                >
+              </div>
+              <div class="flex-1 flex flex-col items-center gap-1">
+                <span
+                  class="font-mono text-mono-md text-light-on-surface-variant tabular-nums"
+                  data-design-text-token="mono-md"
+                  >920</span
+                >
+                <div
+                  class="w-full rounded-t bg-light-secondary-container"
+                  style="height: 39px"
+                ></div>
+                <span
+                  class="font-mono text-mono-md text-light-on-surface-variant tabular-nums"
+                  data-design-text-token="mono-md"
+                  >04:00</span
+                >
+              </div>
+              <div class="flex-1 flex flex-col items-center gap-1">
+                <span
+                  class="font-mono text-mono-md text-light-on-surface tabular-nums"
+                  data-design-text-token="mono-md"
+                  >1,410</span
+                >
+                <div
+                  class="w-full rounded-t bg-light-secondary"
+                  style="height: 60px"
+                ></div>
+                <span
+                  class="font-mono text-mono-md text-light-on-surface-variant tabular-nums"
+                  data-design-text-token="mono-md"
+                  >05:00</span
+                >
+              </div>
+              <div class="flex-1 flex flex-col items-center gap-1">
+                <span
+                  class="font-mono text-mono-md text-light-primary tabular-nums"
+                  data-design-text-token="mono-md"
+                  >1,920</span
+                >
+                <div
+                  class="w-full rounded-t bg-light-primary"
+                  style="height: 82px"
+                ></div>
+                <span
+                  class="font-mono text-mono-md text-light-primary tabular-nums"
+                  data-design-text-token="mono-md"
+                  >06:00</span
+                >
+              </div>
+              <div class="flex-1 flex flex-col items-center gap-1">
+                <span
+                  class="font-mono text-mono-md text-light-on-surface tabular-nums"
+                  data-design-text-token="mono-md"
+                  >960</span
+                >
+                <div
+                  class="w-full rounded-t bg-light-secondary"
+                  style="height: 42px"
+                ></div>
+                <span
+                  class="font-mono text-mono-md text-light-on-surface-variant tabular-nums"
+                  data-design-text-token="mono-md"
+                  >07:00</span
+                >
+              </div>
+            </div>
+          </article>
+
+          <!-- Movement Mix Today (5 cols) -->
+          <article
+            class="lg:col-span-5 rounded-md bg-light-surface-container-lowest border border-light-outline-variant shadow-sm p-5 flex flex-col justify-between gap-gutter-md"
+          >
+            <header>
+              <h2
+                class="font-headline text-headline-lg text-light-on-surface"
+                data-design-text-token="headline-lg"
+              >
+                Movement Mix Today
+              </h2>
+              <p
+                class="font-body text-body-md text-light-on-surface-variant"
+                data-design-text-token="body-md"
+              >
+                Distribution across 6,840 events
+              </p>
+            </header>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span
+                  class="font-mono text-mono-md text-light-on-surface w-28"
+                  data-design-text-token="mono-md"
+                  >STAGE_ENTER</span
+                >
+                <div
+                  class="flex-1 h-3 rounded-full bg-light-surface-container-high overflow-hidden"
+                >
+                  <div
+                    class="h-full rounded-full bg-light-primary"
+                    style="width: 43.4%"
+                  ></div>
+                </div>
+                <span
+                  class="font-mono text-mono-md text-light-on-surface tabular-nums w-14 text-right"
+                  data-design-text-token="mono-md"
+                  >2,970</span
+                >
+              </div>
+
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span
+                  class="font-mono text-mono-md text-light-on-surface w-28"
+                  data-design-text-token="mono-md"
+                  >STAGE_EXIT</span
+                >
+                <div
+                  class="flex-1 h-3 rounded-full bg-light-surface-container-high overflow-hidden"
+                >
+                  <div
+                    class="h-full rounded-full bg-light-secondary"
+                    style="width: 36.3%"
+                  ></div>
+                </div>
+                <span
+                  class="font-mono text-mono-md text-light-on-surface tabular-nums w-14 text-right"
+                  data-design-text-token="mono-md"
+                  >2,480</span
+                >
+              </div>
+
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span
+                  class="font-mono text-mono-md text-light-on-surface w-28"
+                  data-design-text-token="mono-md"
+                  >LOAD</span
+                >
+                <div
+                  class="flex-1 h-3 rounded-full bg-light-surface-container-high overflow-hidden"
+                >
+                  <div
+                    class="h-full rounded-full bg-success"
+                    style="width: 11.1%"
+                  ></div>
+                </div>
+                <span
+                  class="font-mono text-mono-md text-light-on-surface tabular-nums w-14 text-right"
+                  data-design-text-token="mono-md"
+                  >760</span
+                >
+              </div>
+
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span
+                  class="font-mono text-mono-md text-light-on-surface w-28"
+                  data-design-text-token="mono-md"
+                  >UNLOAD</span
+                >
+                <div
+                  class="flex-1 h-3 rounded-full bg-light-surface-container-high overflow-hidden"
+                >
+                  <div
+                    class="h-full rounded-full bg-light-error"
+                    style="width: 8%"
+                  ></div>
+                </div>
+                <span
+                  class="font-mono text-mono-md text-light-on-surface tabular-nums w-14 text-right"
+                  data-design-text-token="mono-md"
+                  >550</span
+                >
+              </div>
+
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span
+                  class="font-mono text-mono-md text-light-on-surface w-28"
+                  data-design-text-token="mono-md"
+                  >RECEIVED</span
+                >
+                <div
+                  class="flex-1 h-3 rounded-full bg-light-surface-container-high overflow-hidden"
+                >
+                  <div
+                    class="h-full rounded-full bg-warning"
+                    style="width: 1.2%"
+                  ></div>
+                </div>
+                <span
+                  class="font-mono text-mono-md text-light-on-surface tabular-nums w-14 text-right"
+                  data-design-text-token="mono-md"
+                  >80</span
+                >
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <!-- 4. Movement & Event Log (Anita Shah Only — NO other members) -->
+        <section
+          aria-label="Movement and event log for Anita Shah"
+          class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant shadow-sm p-5 flex flex-col gap-gutter-md"
+        >
+          <header
+            class="flex flex-wrap items-center justify-between gap-gutter-sm"
+          >
+            <div>
+              <h2
+                class="font-headline text-headline-lg text-light-on-surface"
+                data-design-text-token="headline-lg"
+              >
+                Movement &amp; Event Log — Anita Shah
+              </h2>
+              <p
+                class="font-body text-body-md text-light-on-surface-variant"
+                data-design-text-token="body-md"
+              >
+                Showing
+                <span id="anita-count" class="tabular-nums">12</span> recent
+                movements recorded by Anita Shah (init1) only
+              </p>
+            </div>
+
+            <div
+              class="flex flex-wrap items-center gap-gutter-xs"
+              role="group"
+              aria-label="Filter Anita Shah events"
+            >
+              <button
+                type="button"
+                data-filter="ALL"
+                class="ev-filter-btn px-3.5 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg"
+              >
+                All
+              </button>
+              <button
+                type="button"
+                data-filter="STAGE_ENTER"
+                class="ev-filter-btn px-3.5 py-1.5 rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container-low"
+              >
+                STAGE_ENTER
+              </button>
+              <button
+                type="button"
+                data-filter="STAGE_EXIT"
+                class="ev-filter-btn px-3.5 py-1.5 rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container-low"
+              >
+                STAGE_EXIT
+              </button>
+              <button
+                type="button"
+                data-filter="LOAD"
+                class="ev-filter-btn px-3.5 py-1.5 rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container-low"
+              >
+                LOAD
+              </button>
+              <button
+                type="button"
+                data-filter="UNLOAD"
+                class="ev-filter-btn px-3.5 py-1.5 rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container-low"
+              >
+                UNLOAD
+              </button>
+            </div>
+          </header>
+
+          <div
+            data-component-id="table-standard"
+            data-component-type="table"
+            data-component-variant="standard"
+            class="w-full overflow-x-auto rounded bg-light-surface-container-lowest border border-light-outline-variant"
+          >
+            <table class="w-full text-left border-collapse">
+              <thead
+                class="bg-light-surface-container-low border-b border-light-outline-variant"
+              >
+                <tr>
+                  <th
+                    scope="col"
+                    class="px-4 py-3 font-label text-label-lg text-light-on-surface-variant uppercase"
+                  >
+                    Time
+                  </th>
+                  <th
+                    scope="col"
+                    class="px-4 py-3 font-label text-label-lg text-light-on-surface-variant uppercase"
+                  >
+                    Tray
+                  </th>
+                  <th
+                    scope="col"
+                    class="px-4 py-3 font-label text-label-lg text-light-on-surface-variant uppercase"
+                  >
+                    Event
+                  </th>
+                  <th
+                    scope="col"
+                    class="px-4 py-3 font-label text-label-lg text-light-on-surface-variant uppercase"
+                  >
+                    Transition
+                  </th>
+                  <th
+                    scope="col"
+                    class="px-4 py-3 font-label text-label-lg text-light-on-surface-variant uppercase"
+                  >
+                    Location
+                  </th>
+                  <th
+                    scope="col"
+                    class="px-4 py-3 font-label text-label-lg text-light-on-surface-variant uppercase"
+                  >
+                    Remarks
+                  </th>
+                </tr>
+              </thead>
+              <tbody
+                id="anita-tbody"
+                class="divide-y divide-light-outline-variant"
+              >
+                <tr>
+                  <td
+                    class="px-4 py-2.5 font-mono text-mono-sm text-light-on-surface-variant tabular-nums"
+                  >
+                    07:26:21
+                  </td>
+                  <td
+                    class="px-4 py-2.5 font-mono text-mono-sm text-light-on-surface tabular-nums"
+                  >
+                    tray-0004
+                  </td>
+                  <td class="px-4 py-2.5">
+                    <span
+                      class="inline-flex items-center px-2 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm"
+                      >STAGE_ENTER</span
+                    >
+                  </td>
+                  <td
+                    class="px-4 py-2.5 font-body text-body-sm text-light-on-surface"
+                  >
+                    Filling complete → Cold room storage
+                  </td>
+                  <td
+                    class="px-4 py-2.5 font-mono text-mono-sm text-light-on-surface-variant"
+                  >
+                    Vi Room
+                  </td>
+                  <td
+                    class="px-4 py-2.5 font-body text-body-sm text-light-on-surface-variant"
+                  >
+                    Rack placement confirmed
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Scan Overlay (Clean, never says camera) -->
+    <div
+      id="scan-modal"
+      class="hidden fixed inset-0 z-30 bg-light-inverse-surface/40 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="scan-title"
+    >
+      <div
+        class="w-full max-w-md rounded-md bg-light-surface-container-lowest border border-light-outline-variant shadow-lg p-6 flex flex-col gap-gutter-md"
+      >
+        <header class="flex items-center justify-between">
+          <h2
+            id="scan-title"
+            class="font-headline text-headline-md text-light-on-surface"
+            data-design-text-token="headline-md"
+          >
+            Scan Tray or Batch
+          </h2>
+          <button
+            id="close-scan-btn"
+            type="button"
+            aria-label="Close scan dialog"
+            class="w-8 h-8 rounded flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container-low"
+          >
+            <span
+              class="material-symbols-outlined text-title-sm"
+              aria-hidden="true"
+              >close</span
+            >
+          </button>
+        </header>
+        <div
+          class="h-52 rounded-md bg-light-surface-container-low border-2 border-dashed border-light-primary flex flex-col items-center justify-center gap-2 p-4 text-center"
+        >
+          <span
+            class="material-symbols-outlined text-display-lg text-light-primary"
+            aria-hidden="true"
+            >qr_code_scanner</span
+          >
+          <p
+            class="font-title text-title-sm text-light-on-surface"
+            data-design-text-token="title-sm"
+          >
+            Align tray barcode inside frame
+          </p>
+          <p
+            class="font-body text-body-sm text-light-on-surface-variant"
+            data-design-text-token="body-sm"
+          >
+            Instant stage &amp; hold-clock lookup for Anita Shah
+          </p>
+        </div>
+        <div class="flex items-center justify-end gap-gutter-sm">
+          <button
+            id="cancel-scan-btn"
+            type="button"
+            class="px-4 py-2 rounded border border-light-outline-variant font-label text-label-lg text-light-on-surface hover:bg-light-surface-container-low"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="px-4 py-2 rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container"
+          >
+            Scan
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const ANITA_EVENTS = [
+        {
+          at: "07:26:21",
+          tray: "tray-0004",
+          type: "STAGE_ENTER",
+          path: "Filling complete → Cold room storage",
+          loc: "Vi Room",
+          remarks: "Rack placement confirmed",
+        },
+        {
+          at: "06:53:21",
+          tray: "tray-0006",
+          type: "LOAD",
+          path: "Vi Room → COLD ROOM 01",
+          loc: "COLD ROOM 01",
+          remarks: "Cold room put-away",
+        },
+        {
+          at: "06:51:21",
+          tray: "tray-0004",
+          type: "STAGE_EXIT",
+          path: "Filling complete → Cold room storage",
+          loc: "Vi Room",
+          remarks: "Rack placement confirmed",
+        },
+        {
+          at: "06:51:21",
+          tray: "tray-0004",
+          type: "LOAD",
+          path: "Vi Room → COLD ROOM 1",
+          loc: "COLD ROOM 1",
+          remarks: "Load tray into cold room storage",
+        },
+        {
+          at: "06:50:21",
+          tray: "tray-0003",
+          type: "STAGE_ENTER",
+          path: "Cold room storage → Packing",
+          loc: "COLD ROOM 01",
+          remarks: "Move to packing line",
+        },
+        {
+          at: "06:47:21",
+          tray: "tray-0008",
+          type: "STAGE_ENTER",
+          path: "Corridor → Cold room storage",
+          loc: "Vi Room",
+          remarks: "Cold room put-away",
+        },
+        {
+          at: "06:42:21",
+          tray: "tray-0006",
+          type: "STAGE_EXIT",
+          path: "Visual inspection → Corridor",
+          loc: "Vi Room",
+          remarks: "Held in corridor for scheduling",
+        },
+        {
+          at: "06:38:21",
+          tray: "tray-0008",
+          type: "STAGE_ENTER",
+          path: "Visual inspection → Corridor",
+          loc: "Vi Room",
+          remarks: "Held in corridor for scheduling",
+        },
+        {
+          at: "06:35:21",
+          tray: "tray-0003",
+          type: "STAGE_ENTER",
+          path: "Cold room storage → Packing",
+          loc: "COLD ROOM 1",
+          remarks: "Move to packing line",
+        },
+        {
+          at: "06:25:24",
+          tray: "tray-0001",
+          type: "UNLOAD",
+          path: "COLD ROOM 01 → Vi Room",
+          loc: "COLD ROOM 01",
+          remarks: "Pull sample for inspection",
+        },
+        {
+          at: "06:21:21",
+          tray: "tray-0007",
+          type: "STAGE_ENTER",
+          path: "Cold room storage → Packing",
+          loc: "COLD ROOM 01",
+          remarks: "Move to packing line",
+        },
+        {
+          at: "06:08:12",
+          tray: "tray-0001",
+          type: "UNLOAD",
+          path: "COLD ROOM 1 → Vi Room",
+          loc: "COLD ROOM 1",
+          remarks: "Second excursion test",
+        },
+      ];
+
+      let activeFilter = "ALL";
+
+      function badgeStyle(type) {
+        if (type === "UNLOAD")
+          return "bg-light-error-container text-light-on-error-container";
+        if (type === "LOAD")
+          return "bg-success-container text-on-success-container";
+        if (type === "STAGE_ENTER")
+          return "bg-light-secondary-container text-light-on-secondary-container";
+        return "bg-light-surface-container text-light-on-surface-variant";
+      }
+
+      function renderAnitaEvents() {
+        const tbody = document.getElementById("anita-tbody");
+        const countEl = document.getElementById("anita-count");
+        const rows =
+          activeFilter === "ALL"
+            ? ANITA_EVENTS
+            : ANITA_EVENTS.filter((e) => e.type === activeFilter);
+        countEl.textContent = String(rows.length);
+        tbody.innerHTML = rows
+          .map(
+            (ev) => `
+        <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+          <td class="px-4 py-3 font-mono text-mono-md text-light-on-surface-variant tabular-nums">${ev.at}</td>
+          <td class="px-4 py-3 font-mono text-mono-md text-light-on-surface tabular-nums">${ev.tray}</td>
+          <td class="px-4 py-3"><span class="inline-flex items-center px-2.5 py-0.5 rounded-full ${badgeStyle(ev.type)} font-label text-label-lg">${ev.type}</span></td>
+          <td class="px-4 py-3 font-body text-body-md text-light-on-surface">${ev.path}</td>
+          <td class="px-4 py-3 font-mono text-mono-md text-light-on-surface-variant">${ev.loc}</td>
+          <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant">${ev.remarks}</td>
+        </tr>
+      `,
+          )
+          .join("");
+      }
+
+      document.querySelectorAll(".ev-filter-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeFilter = btn.dataset.filter;
+          document.querySelectorAll(".ev-filter-btn").forEach((b) => {
+            const active = b === btn;
+            b.className = active
+              ? "ev-filter-btn px-3.5 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg"
+              : "ev-filter-btn px-3.5 py-1.5 rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container-low";
+          });
+          renderAnitaEvents();
+        });
+      });
+
+      renderAnitaEvents();
+
+      // 3D Panning
+      const floor = document.getElementById("scene-floor");
+      const viewport = document.getElementById("scene-viewport");
+      const callout = document.getElementById("stage-callout-text");
+      let state = { rotX: 42, rotZ: -20, panX: 0, panY: -14, scale: 0.95 };
+      let dragging = false,
+        startX = 0,
+        startY = 0;
+
+      function applyTransform() {
+        floor.style.transform = `rotateX(${state.rotX}deg) rotateZ(${state.rotZ}deg) translate3d(${state.panX}px, ${state.panY}px, 0px) scale(${state.scale})`;
+      }
+
+      viewport.addEventListener("pointerdown", (e) => {
+        if (e.target.closest("button")) return;
+        dragging = true;
+        floor.classList.add("dragging");
+        startX = e.clientX;
+        startY = e.clientY;
+        viewport.setPointerCapture(e.pointerId);
+      });
+
+      viewport.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - startX,
+          dy = e.clientY - startY;
+        startX = e.clientX;
+        startY = e.clientY;
+        state.panX = Math.max(-160, Math.min(160, state.panX + dx * 0.7));
+        state.panY = Math.max(-100, Math.min(100, state.panY + dy * 0.7));
+        applyTransform();
+      });
+
+      viewport.addEventListener("pointerup", () => {
+        dragging = false;
+        floor.classList.remove("dragging");
+      });
+
+      document.querySelectorAll(".cam-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const cam = btn.dataset.cam;
+          if (cam === "iso" || cam === "reset")
+            state = { rotX: 42, rotZ: -20, panX: 0, panY: -14, scale: 0.95 };
+          if (cam === "top")
+            state = { rotX: 0, rotZ: 0, panX: 0, panY: -6, scale: 0.92 };
+          applyTransform();
+          document.querySelectorAll(".cam-btn").forEach((b) => {
+            const active = b === btn;
+            b.className = active
+              ? "cam-btn px-3 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm"
+              : "cam-btn px-3 py-1.5 rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container-low";
+          });
+        });
+      });
+
+      document.querySelectorAll(".stage-3d").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          callout.textContent = btn.dataset.stage;
+        });
+      });
+
+      // Hold Clocks Exploded Filled Pie Chart with Outside Callouts
+      const TIMEFRAME_DATA = {
+        daily: { total: 1480, exceeded: 420, warning: 285, normal: 775 },
+        weekly: { total: 9420, exceeded: 1840, warning: 1960, normal: 5620 },
+        monthly: { total: 38600, exceeded: 6120, warning: 7480, normal: 25000 },
+        tillDate: {
+          total: 142800,
+          exceeded: 19400,
+          warning: 26800,
+          normal: 96600,
+        },
+      };
+
+      function polarToXY(cx, cy, r, angleDeg) {
+        const rad = ((angleDeg - 90) * Math.PI) / 180;
+        return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+      }
+
+      function wedgePath(cx, cy, r, startAngle, endAngle) {
+        const start = polarToXY(cx, cy, r, startAngle);
+        const end = polarToXY(cx, cy, r, endAngle);
+        const largeArc = endAngle - startAngle > 180 ? 1 : 0;
+        return `M ${cx.toFixed(2)} ${cy.toFixed(2)} L ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)} Z`;
+      }
+
+      function renderHoldPie(tf) {
+        const d = TIMEFRAME_DATA[tf];
+        const cx = 230,
+          cy = 155,
+          r = 98,
+          explode = 9;
+        const slices = [
+          {
+            val: d.exceeded,
+            color: "#BA1A1A",
+            label: `${d.exceeded.toLocaleString()} trays`,
+          },
+          {
+            val: d.warning,
+            color: "#B45309",
+            label: `${d.warning.toLocaleString()} trays`,
+          },
+          {
+            val: d.normal,
+            color: "#0037B0",
+            label: `${d.normal.toLocaleString()} trays`,
+          },
+        ];
+
+        let angle = 0;
+        const slicesEl = document.getElementById("pie-slices");
+        const calloutsEl = document.getElementById("pie-callouts");
+        let slicesHtml = "";
+        let calloutsHtml = "";
+
+        slices.forEach((s) => {
+          const sweep = (s.val / d.total) * 360;
+          const startAngle = angle;
+          const endAngle = angle + sweep;
+          const midAngle = startAngle + sweep / 2;
+          angle = endAngle;
+
+          const offset = polarToXY(0, 0, explode, midAngle);
+          const wcx = cx + offset.x;
+          const wcy = cy + offset.y;
+
+          slicesHtml += `<path d="${wedgePath(wcx, wcy, r, startAngle, endAngle)}" fill="${s.color}" stroke="#FFFFFF" stroke-width="2.5" />`;
+
+          const pEdge = polarToXY(wcx, wcy, r - 2, midAngle);
+          const pElbow = polarToXY(wcx, wcy, r + 10, midAngle);
+          const isRight = Math.sin((midAngle * Math.PI) / 180) >= 0;
+          const endX = isRight ? pElbow.x + 8 : pElbow.x - 8;
+          const textX = isRight ? endX + 4 : endX - 4;
+          const anchor = isRight ? "start" : "end";
+
+          calloutsHtml += `
+          <circle cx="${pEdge.x.toFixed(1)}" cy="${pEdge.y.toFixed(1)}" r="3.5" fill="#FFFFFF" stroke="${s.color}" stroke-width="1.5" />
+          <polyline points="${pEdge.x.toFixed(1)},${pEdge.y.toFixed(1)} ${pElbow.x.toFixed(1)},${pElbow.y.toFixed(1)} ${endX.toFixed(1)},${pElbow.y.toFixed(1)}" fill="none" stroke="${s.color}" stroke-width="1.75" />
+          <text x="${textX.toFixed(1)}" y="${(pElbow.y + 5).toFixed(1)}" text-anchor="${anchor}" fill="${s.color}" font-family="Geist Mono, monospace" font-size="15.5" font-weight="600">${s.label}</text>
+        `;
+        });
+
+        slicesEl.innerHTML = slicesHtml;
+        calloutsEl.innerHTML = calloutsHtml;
+        document.getElementById("pie-total-label").textContent =
+          `Total: ${d.total.toLocaleString()} trays`;
+        document.getElementById("clock-subtitle").textContent =
+          `${d.total.toLocaleString()} trays · ${d.exceeded.toLocaleString()} exceeded clocks`;
+        document.getElementById("clock-badge").textContent =
+          `${d.exceeded.toLocaleString()} EXCEEDED`;
+      }
+
+      document.querySelectorAll(".tf-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          renderHoldPie(btn.dataset.tf);
+          document.querySelectorAll(".tf-btn").forEach((b) => {
+            const active = b === btn;
+            b.className = active
+              ? "tf-btn px-3 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm"
+              : "tf-btn px-3 py-1.5 rounded-full bg-light-surface-container-low text-light-on-surface-variant border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container";
+          });
+        });
+      });
+
+      renderHoldPie("daily");
+
+      // Scan Modal
+      const scanModal = document.getElementById("scan-modal");
+      document
+        .getElementById("open-scan-btn")
+        .addEventListener("click", () => scanModal.classList.remove("hidden"));
+      document
+        .getElementById("close-scan-btn")
+        .addEventListener("click", () => scanModal.classList.add("hidden"));
+      document
+        .getElementById("cancel-scan-btn")
+        .addEventListener("click", () => scanModal.classList.add("hidden"));
+    </script>
+  </body>
+</html>

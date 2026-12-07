@@ -1,0 +1,4580 @@
+{
+  "user": {
+    "userId": "hod1",
+    "fullName": "Dr. Marcus Vance",
+    "roles": [
+      "HOD"
+    ]
+  },
+  "capturedAt": "2026-12-07T07:31:34.147Z",
+  "movementHoldTime": {
+    "ok": true,
+    "data": {
+      "generatedAt": "2026-12-07T07:31:34.178Z",
+      "filters": {
+        "from": "2026-11-30T07:31:33.486Z"
+      },
+      "truncated": false,
+      "totals": {
+        "events": 235,
+        "exceededClocks": 16,
+        "warningClocks": 0
+      },
+      "clocks": [
+        {
+          "clockKey": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0002|rule-coldroom|1796623586203",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0002",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "ruleId": "rule-coldroom",
+          "ruleName": "Cold room storage hold time",
+          "level": "EXCEEDED",
+          "startedAt": "2026-12-07T06:06:26.203Z",
+          "elapsedMs": 5107956,
+          "limitMs": 3600000,
+          "percent": 141.88766666666666,
+          "limitOverridden": false,
+          "productName": "TestMab 100mg",
+          "lotNo": "LOT-EXC-1",
+          "batchNo": "BAT-EXC-1"
+        },
+        {
+          "clockKey": "bnd-seed-010-tray-0002|rule-filling|1796428581429",
+          "trayId": "bnd-seed-010-tray-0002",
+          "binderId": "bnd-seed-010",
+          "ruleId": "rule-filling",
+          "ruleName": "Filling complete hold time",
+          "level": "EXCEEDED",
+          "startedAt": "2026-12-04T23:56:21.429Z",
+          "elapsedMs": 200112730,
+          "limitMs": 3600000,
+          "percent": 5558.686944444445,
+          "limitOverridden": false,
+          "productName": "Omeprazole",
+          "lotNo": "LOT-OME-1009",
+          "batchNo": "BAT-2026-1009"
+        },
+        {
+          "clockKey": "bnd-seed-010-tray-0004|rule-coldroom|1796450301429",
+          "trayId": "bnd-seed-010-tray-0004",
+          "binderId": "bnd-seed-010",
+          "ruleId": "rule-coldroom",
+          "ruleName": "Cold room storage hold time",
+          "level": "EXCEEDED",
+          "startedAt": "2026-12-05T05:58:21.429Z",
+          "elapsedMs": 178392730,
+          "limitMs": 3600000,
+          "percent": 4955.353611111112,
+          "limitOverridden": false,
+          "productName": "Omeprazole",
+          "lotNo": "LOT-OME-1009",
+          "batchNo": "BAT-2026-1009"
+        },
+        {
+          "clockKey": "bnd-seed-010-tray-0005|rule-packing|1796493621429",
+          "trayId": "bnd-seed-010-tray-0005",
+          "binderId": "bnd-seed-010",
+          "ruleId": "rule-packing",
+          "ruleName": "Packing stage hold time",
+          "level": "EXCEEDED",
+          "startedAt": "2026-12-05T18:00:21.429Z",
+          "elapsedMs": 135072730,
+          "limitMs": 3600000,
+          "percent": 3752.0202777777777,
+          "limitOverridden": false,
+          "productName": "Omeprazole",
+          "lotNo": "LOT-OME-1009",
+          "batchNo": "BAT-2026-1009"
+        },
+        {
+          "clockKey": "bnd-seed-010-tray-0006|rule-filling|1796428761429",
+          "trayId": "bnd-seed-010-tray-0006",
+          "binderId": "bnd-seed-010",
+          "ruleId": "rule-filling",
+          "ruleName": "Filling complete hold time",
+          "level": "EXCEEDED",
+          "startedAt": "2026-12-04T23:59:21.429Z",
+          "elapsedMs": 199932730,
+          "limitMs": 3600000,
+          "percent": 5553.686944444444,
+          "limitOverridden": false,
+          "productName": "Omeprazole",
+          "lotNo": "LOT-OME-1009",
+          "batchNo": "BAT-2026-1009"
+        },
+        {
+          "clockKey": "bnd-seed-010-tray-0007|rule-coldroom|1796442921429",
+          "trayId": "bnd-seed-010-tray-0007",
+          "binderId": "bnd-seed-010",
+          "ruleId": "rule-coldroom",
+          "ruleName": "Cold room storage hold time",
+          "level": "EXCEEDED",
+          "startedAt": "2026-12-05T03:55:21.429Z",
+          "elapsedMs": 185772730,
+          "limitMs": 3600000,
+          "percent": 5160.353611111112,
+          "limitOverridden": false,
+          "productName": "Omeprazole",
+          "lotNo": "LOT-OME-1009",
+          "batchNo": "BAT-2026-1009"
+        },
+        {
+          "clockKey": "bnd-seed-011-tray-0002|rule-filling|1796256081429",
+          "trayId": "bnd-seed-011-tray-0002",
+          "binderId": "bnd-seed-011",
+          "ruleId": "rule-filling",
+          "ruleName": "Filling complete hold time",
+          "level": "EXCEEDED",
+          "startedAt": "2026-12-03T00:01:21.429Z",
+          "elapsedMs": 372612730,
+          "limitMs": 3600000,
+          "percent": 10350.353611111112,
+          "limitOverridden": false,
+          "productName": "Dexamethasone",
+          "lotNo": "LOT-DEX-1010",
+          "batchNo": "BAT-2026-1010"
+        },
+        {
+          "clockKey": "bnd-seed-011-tray-0003|rule-filling|1796256021429",
+          "trayId": "bnd-seed-011-tray-0003",
+          "binderId": "bnd-seed-011",
+          "ruleId": "rule-filling",
+          "ruleName": "Filling complete hold time",
+          "level": "EXCEEDED",
+          "startedAt": "2026-12-03T00:00:21.429Z",
+          "elapsedMs": 372672730,
+          "limitMs": 3600000,
+          "percent": 10352.020277777778,
+          "limitOverridden": false,
+          "productName": "Dexamethasone",
+          "lotNo": "LOT-DEX-1010",
+          "batchNo": "BAT-2026-1010"
+        },
+        {
+          "clockKey": "bnd-seed-011-tray-0004|rule-filling|1796257041429",
+          "trayId": "bnd-seed-011-tray-0004",
+          "binderId": "bnd-seed-011",
+          "ruleId": "rule-filling",
+          "ruleName": "Filling complete hold time",
+          "level": "EXCEEDED",
+          "startedAt": "2026-12-03T00:17:21.429Z",
+          "elapsedMs": 371652730,
+          "limitMs": 3600000,
+          "percent": 10323.686944444446,
+          "limitOverridden": false,
+          "productName": "Dexamethasone",
+          "lotNo": "LOT-DEX-1010",
+          "batchNo": "BAT-2026-1010"
+        },
+        {
+          "clockKey": "bnd-seed-011-tray-0005|rule-filling|1796257101429",
+          "trayId": "bnd-seed-011-tray-0005",
+          "binderId": "bnd-seed-011",
+          "ruleId": "rule-filling",
+          "ruleName": "Filling complete hold time",
+          "level": "EXCEEDED",
+          "startedAt": "2026-12-03T00:18:21.429Z",
+          "elapsedMs": 371592730,
+          "limitMs": 3600000,
+          "percent": 10322.020277777778,
+          "limitOverridden": false,
+          "productName": "Dexamethasone",
+          "lotNo": "LOT-DEX-1010",
+          "batchNo": "BAT-2026-1010"
+        },
+        {
+          "clockKey": "bnd-seed-012-tray-0001|rule-coldroom|1796104581429",
+          "trayId": "bnd-seed-012-tray-0001",
+          "binderId": "bnd-seed-012",
+          "ruleId": "rule-coldroom",
+          "ruleName": "Cold room storage hold time",
+          "level": "EXCEEDED",
+          "startedAt": "2026-12-01T05:56:21.429Z",
+          "elapsedMs": 524112730,
+          "limitMs": 3600000,
+          "percent": 14558.686944444444,
+          "limitOverridden": false,
+          "productName": "TestMab",
+          "lotNo": "LOT-TMB-1011",
+          "batchNo": "BAT-2026-1011"
+        },
+        {
+          "clockKey": "bnd-seed-012-tray-0002|rule-filling|1796072541429",
+          "trayId": "bnd-seed-012-tray-0002",
+          "binderId": "bnd-seed-012",
+          "ruleId": "rule-filling",
+          "ruleName": "Filling complete hold time",
+          "level": "EXCEEDED",
+          "startedAt": "2026-11-30T21:02:21.429Z",
+          "elapsedMs": 556152730,
+          "limitMs": 3600000,
+          "percent": 15448.686944444444,
+          "limitOverridden": false,
+          "productName": "TestMab",
+          "lotNo": "LOT-TMB-1011",
+          "batchNo": "BAT-2026-1011"
+        },
+        {
+          "clockKey": "bnd-seed-012-tray-0003|rule-packing|1796134761429",
+          "trayId": "bnd-seed-012-tray-0003",
+          "binderId": "bnd-seed-012",
+          "ruleId": "rule-packing",
+          "ruleName": "Packing stage hold time",
+          "level": "EXCEEDED",
+          "startedAt": "2026-12-01T14:19:21.429Z",
+          "elapsedMs": 493932730,
+          "limitMs": 3600000,
+          "percent": 13720.35361111111,
+          "limitOverridden": false,
+          "productName": "TestMab",
+          "lotNo": "LOT-TMB-1011",
+          "batchNo": "BAT-2026-1011"
+        },
+        {
+          "clockKey": "bnd-seed-012-tray-0004|rule-coldroom|1796096661429",
+          "trayId": "bnd-seed-012-tray-0004",
+          "binderId": "bnd-seed-012",
+          "ruleId": "rule-coldroom",
+          "ruleName": "Cold room storage hold time",
+          "level": "EXCEEDED",
+          "startedAt": "2026-12-01T03:44:21.429Z",
+          "elapsedMs": 532032730,
+          "limitMs": 3600000,
+          "percent": 14778.686944444446,
+          "limitOverridden": false,
+          "productName": "TestMab",
+          "lotNo": "LOT-TMB-1011",
+          "batchNo": "BAT-2026-1011"
+        },
+        {
+          "clockKey": "bnd-seed-012-tray-0006|rule-packing|1796148801429",
+          "trayId": "bnd-seed-012-tray-0006",
+          "binderId": "bnd-seed-012",
+          "ruleId": "rule-packing",
+          "ruleName": "Packing stage hold time",
+          "level": "EXCEEDED",
+          "startedAt": "2026-12-01T18:13:21.429Z",
+          "elapsedMs": 479892730,
+          "limitMs": 3600000,
+          "percent": 13330.35361111111,
+          "limitOverridden": false,
+          "productName": "TestMab",
+          "lotNo": "LOT-TMB-1011",
+          "batchNo": "BAT-2026-1011"
+        },
+        {
+          "clockKey": "bnd-seed-012-tray-0008|rule-coldroom|1796098401429",
+          "trayId": "bnd-seed-012-tray-0008",
+          "binderId": "bnd-seed-012",
+          "ruleId": "rule-coldroom",
+          "ruleName": "Cold room storage hold time",
+          "level": "EXCEEDED",
+          "startedAt": "2026-12-01T04:13:21.429Z",
+          "elapsedMs": 530292730,
+          "limitMs": 3600000,
+          "percent": 14730.35361111111,
+          "limitOverridden": false,
+          "productName": "TestMab",
+          "lotNo": "LOT-TMB-1011",
+          "batchNo": "BAT-2026-1011"
+        }
+      ],
+      "events": [
+        {
+          "id": "c5092c74-ae43-45c6-846c-3192adbe0fe1",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0001",
+          "type": "UNLOAD",
+          "stageId": "cold-room",
+          "from": "COLD ROOM 1",
+          "to": "Vi Room",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Second excursion test",
+          "at": "2026-12-07T06:08:12.913Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "a4ef800e-e588-4d3f-984f-0f32fb9c561f",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0001",
+          "type": "STAGE_EXIT",
+          "stageId": "cold-room",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Second excursion test",
+          "at": "2026-12-07T06:08:12.913Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 437638
+        },
+        {
+          "id": "4b4e6ff1-16b7-4203-b6bd-725db73e2185",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Second excursion test",
+          "at": "2026-12-07T06:08:12.913Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "dcd98ca6-93a2-405f-962d-785b4e87a749",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0002",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Corridor (outside cold room)",
+          "to": "Cold room storage",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Tray two return to cold room",
+          "at": "2026-12-07T06:06:26.203Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "7ad43cec-ab23-4bc9-b1c7-da591611831c",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0002",
+          "type": "STAGE_EXIT",
+          "stageId": "corridor",
+          "from": "Corridor (outside cold room)",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray two return to cold room",
+          "at": "2026-12-07T06:06:26.203Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 318350
+        },
+        {
+          "id": "5a5f0596-5710-4dff-addf-bf5c086af2d5",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0002",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 1",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Tray two return to cold room",
+          "at": "2026-12-07T06:06:26.203Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "d682193f-f3a8-4c49-b287-c1c627bf38ca",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0002",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray two out to corridor",
+          "at": "2026-12-07T06:01:07.853Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "56c89d3d-a8ae-40dd-bae8-ca565fbe50dd",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0002",
+          "type": "STAGE_EXIT",
+          "stageId": "cold-room",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Tray two out to corridor",
+          "at": "2026-12-07T06:01:07.853Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 403
+        },
+        {
+          "id": "03e874af-5cf8-48fd-aec6-ef64cde5823e",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0002",
+          "type": "UNLOAD",
+          "stageId": "cold-room",
+          "from": "COLD ROOM 1",
+          "to": "Vi Room",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Tray two out to corridor",
+          "at": "2026-12-07T06:01:07.853Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "a99b1a5a-cceb-4883-84e5-e9c98ba78f24",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0002",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 1",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Tray two into cold room",
+          "at": "2026-12-07T06:01:07.450Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "51b3936a-dc60-4814-9c65-de0fc96fbb66",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0002",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Corridor (outside cold room)",
+          "to": "Cold room storage",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Tray two into cold room",
+          "at": "2026-12-07T06:01:07.450Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "2361be14-982a-4390-818b-8927bd48e794",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0002",
+          "type": "STAGE_EXIT",
+          "stageId": "corridor",
+          "from": "Corridor (outside cold room)",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray two into cold room",
+          "at": "2026-12-07T06:01:07.450Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 4883
+        },
+        {
+          "id": "897bd91d-ab72-4196-a22e-c8c09e326d78",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0002",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray two to corridor",
+          "at": "2026-12-07T06:01:02.567Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 57826
+        },
+        {
+          "id": "021e1ade-3e65-40c8-ac82-32fd5df5ddd6",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0002",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Received",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray two to corridor",
+          "at": "2026-12-07T06:01:02.567Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "b099553a-bd1c-438c-a143-a384e58d7cda",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0001",
+          "type": "STAGE_EXIT",
+          "stageId": "visual-inspection",
+          "from": "Visual inspection",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Return tray to cold room after inspection",
+          "at": "2026-12-07T06:00:55.275Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 8505
+        },
+        {
+          "id": "8f06c334-371a-4c82-8598-546bbe3a21dc",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0001",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 1",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Return tray to cold room after inspection",
+          "at": "2026-12-07T06:00:55.275Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "4a4d5402-4b42-4943-987c-d2931a3b791b",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Visual inspection",
+          "to": "Cold room storage",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Return tray to cold room after inspection",
+          "at": "2026-12-07T06:00:55.275Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "85eb50fe-d495-41d0-adfc-dce62583d435",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "visual-inspection",
+          "from": "Corridor (outside cold room)",
+          "to": "Visual inspection",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Move tray to visual inspection",
+          "at": "2026-12-07T06:00:46.770Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "111a332e-50a7-4da2-93d0-c8d864f9d901",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0001",
+          "type": "STAGE_EXIT",
+          "stageId": "corridor",
+          "from": "Corridor (outside cold room)",
+          "to": "Visual inspection",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Move tray to visual inspection",
+          "at": "2026-12-07T06:00:46.770Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 4547
+        },
+        {
+          "id": "6dd8ed55-b6fb-4f19-830e-ff44b5da567d",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0001",
+          "type": "UNLOAD",
+          "stageId": "cold-room",
+          "from": "COLD ROOM 1",
+          "to": "Vi Room",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Take tray out for visual inspection",
+          "at": "2026-12-07T06:00:42.223Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "54a841a7-cbc9-4c99-9a3a-6d9ba6adf0fa",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0001",
+          "type": "STAGE_EXIT",
+          "stageId": "cold-room",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Take tray out for visual inspection",
+          "at": "2026-12-07T06:00:42.223Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 4196
+        },
+        {
+          "id": "488acb27-fff4-444f-b3db-28e073d806f9",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Take tray out for visual inspection",
+          "at": "2026-12-07T06:00:42.223Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "744d4430-dd53-4618-94df-798f3de6b1cd",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0001",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 1",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-07T06:00:38.027Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "0c75ed94-5f84-4fa5-9717-4d5a195c009e",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Corridor (outside cold room)",
+          "to": "Cold room storage",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-07T06:00:38.027Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "0a249e93-154c-407f-800b-552cafbebb70",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0001",
+          "type": "STAGE_EXIT",
+          "stageId": "corridor",
+          "from": "Corridor (outside cold room)",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-07T06:00:38.027Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 3590
+        },
+        {
+          "id": "e3b33710-1765-45ed-903e-3e863e7ae895",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Received",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Move tray to corridor staging",
+          "at": "2026-12-07T06:00:34.437Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "841c5001-ed88-4172-96a6-8ffd5ef80c77",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0001",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Move tray to corridor staging",
+          "at": "2026-12-07T06:00:34.437Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 29696
+        },
+        {
+          "id": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0002-stage-enter",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0002",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued; earlier tray movement history is unavailable.",
+          "at": "2026-12-07T06:00:04.741Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0001-stage-enter",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued; earlier tray movement history is unavailable.",
+          "at": "2026-12-07T06:00:04.741Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-stage-enter",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Excursion feature verification batch",
+          "at": "2026-12-07T05:59:52.154Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-received",
+          "binderId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e",
+          "type": "RECEIVED",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Excursion feature verification batch",
+          "at": "2026-12-07T05:59:52.154Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "31fcf862-600f-4b73-add3-644d38238e76",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0005",
+          "type": "UNLOAD",
+          "stageId": "cold-room",
+          "from": "COLD ROOM 01",
+          "to": "Vi Room",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Excursion for lab testing",
+          "at": "2026-12-05T18:00:24.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          }
+        },
+        {
+          "id": "9b7baa28-790e-4428-b81d-541edb606773",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0005",
+          "type": "STAGE_EXIT",
+          "stageId": "cold-room",
+          "from": "Cold room storage",
+          "to": "Packing",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Move to packing line",
+          "at": "2026-12-05T18:00:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 9180000
+        },
+        {
+          "id": "83889943-feb2-46f6-9733-281796ca1dbb",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0005",
+          "type": "STAGE_ENTER",
+          "stageId": "packing",
+          "from": "Cold room storage",
+          "to": "Packing",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Move to packing line",
+          "at": "2026-12-05T18:00:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "fb2141b1-8a8d-4e6c-8388-2889f5cdc732",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0005",
+          "type": "STAGE_EXIT",
+          "stageId": "corridor",
+          "from": "Corridor (outside cold room)",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-05T15:27:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          },
+          "durationMs": 4980000
+        },
+        {
+          "id": "5c4f9273-e29b-4882-a78c-faffb3f6c56b",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0005",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Corridor (outside cold room)",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-05T15:27:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "152103f1-75b3-4418-9b83-b6b875cb53b5",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0005",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 01",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-05T15:27:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "fffd0f1a-467d-406c-926a-f9bba67277d5",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "STAGE_ENTER",
+          "stageId": "packed",
+          "from": "Packing",
+          "to": "Packed",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Batch packed and staged for dispatch",
+          "at": "2026-12-05T14:12:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        },
+        {
+          "id": "7c1c4a31-7796-4b0b-ab27-db8a6dcf3068",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "STAGE_EXIT",
+          "stageId": "packing",
+          "from": "Packing",
+          "to": "Packed",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Batch packed and staged for dispatch",
+          "at": "2026-12-05T14:12:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 10920000
+        },
+        {
+          "id": "ff300997-e70e-4348-99ba-a9a56c85b370",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0005",
+          "type": "STAGE_EXIT",
+          "stageId": "visual-inspection",
+          "from": "Visual inspection",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Held in corridor for scheduling",
+          "at": "2026-12-05T14:04:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          },
+          "durationMs": 720000
+        },
+        {
+          "id": "faf6dabf-6505-4b62-a500-0e74b2a23ba2",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0005",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Visual inspection",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Held in corridor for scheduling",
+          "at": "2026-12-05T14:04:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          }
+        },
+        {
+          "id": "bbf38a7c-62d8-4329-be4c-79827665d78b",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0005",
+          "type": "STAGE_ENTER",
+          "stageId": "visual-inspection",
+          "from": "Corridor (outside cold room)",
+          "to": "Visual inspection",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-12-05T13:52:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          }
+        },
+        {
+          "id": "6de0b2fd-be2d-4e9b-9087-ceca20df8258",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0005",
+          "type": "STAGE_EXIT",
+          "stageId": "corridor",
+          "from": "Corridor (outside cold room)",
+          "to": "Visual inspection",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-05T13:52:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          },
+          "durationMs": 8940000
+        },
+        {
+          "id": "26c0b4eb-6a30-4f49-a74c-d25f8ecd00ff",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0005",
+          "type": "UNLOAD",
+          "stageId": "cold-room",
+          "from": "COLD ROOM 01",
+          "to": "Vi Room",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Excursion for lab testing",
+          "at": "2026-12-05T11:23:24.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          }
+        },
+        {
+          "id": "fb98385e-6b70-4057-9e30-6fb315768479",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0005",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Corridor staging pending next step",
+          "at": "2026-12-05T11:23:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          }
+        },
+        {
+          "id": "f96fa9e0-562f-4d12-93b5-ea53944dbff5",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0005",
+          "type": "STAGE_EXIT",
+          "stageId": "cold-room",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Held in corridor for scheduling",
+          "at": "2026-12-05T11:23:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          },
+          "durationMs": 3480000
+        },
+        {
+          "id": "d161bef7-dd0a-4f49-830e-42081019118f",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "UNLOAD",
+          "stageId": "cold-room",
+          "from": "COLD ROOM 01",
+          "to": "Vi Room",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Pull sample for inspection",
+          "at": "2026-12-05T11:10:24.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          }
+        },
+        {
+          "id": "423d3857-894d-4256-af90-ac01ce45f225",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "STAGE_EXIT",
+          "stageId": "cold-room",
+          "from": "Cold room storage",
+          "to": "Packing",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Secondary packaging started",
+          "at": "2026-12-05T11:10:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 14580000
+        },
+        {
+          "id": "0b43233e-8a03-4df0-9dc1-7cafb0e020b1",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "STAGE_ENTER",
+          "stageId": "packing",
+          "from": "Cold room storage",
+          "to": "Packing",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Secondary packaging started",
+          "at": "2026-12-05T11:10:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "dd8829e0-b7e2-492c-8979-e2aa5f305788",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0005",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-05T10:25:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        },
+        {
+          "id": "a77b50e7-df08-4e83-9517-9d1c24147bc6",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0005",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 01",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-05T10:25:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "73ab0fc0-c216-41a1-82c0-5f747faa137e",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0005",
+          "type": "STAGE_EXIT",
+          "stageId": "filling-complete",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-05T10:25:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          },
+          "durationMs": 24960000
+        },
+        {
+          "id": "416dd406-8a79-4550-b19a-3c74927d0bfd",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0001",
+          "type": "UNLOAD",
+          "stageId": "cold-room",
+          "from": "COLD ROOM 1",
+          "to": "Vi Room",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Take tray out for visual inspection",
+          "at": "2026-12-05T07:21:24.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "90298902-ca6a-4f60-800a-01149de92f8a",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0001",
+          "type": "STAGE_EXIT",
+          "stageId": "cold-room",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Corridor staging pending next step",
+          "at": "2026-12-05T07:21:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          },
+          "durationMs": 3720000
+        },
+        {
+          "id": "24f66036-f588-417c-ab0c-869b6b2799c8",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Held in corridor for scheduling",
+          "at": "2026-12-05T07:21:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          }
+        },
+        {
+          "id": "de26c81a-cfe8-4e3c-978b-d9066f122c65",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 01",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-05T07:07:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          }
+        },
+        {
+          "id": "86d19518-99c2-48b0-a30e-1eb70a2e887f",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Corridor (outside cold room)",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-05T07:07:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          }
+        },
+        {
+          "id": "6988d67e-1ead-4d86-abd5-2b68232a7a60",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "STAGE_EXIT",
+          "stageId": "corridor",
+          "from": "Corridor (outside cold room)",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-05T07:07:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          },
+          "durationMs": 4860000
+        },
+        {
+          "id": "e8df8689-2737-490a-ae43-913b7f31d7da",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0001",
+          "type": "STAGE_EXIT",
+          "stageId": "filling-complete",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-05T06:19:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          },
+          "durationMs": 11640000
+        },
+        {
+          "id": "e8809a1d-0091-45f9-aeaf-6038bcbf1aaa",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0001",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 1",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-05T06:19:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          }
+        },
+        {
+          "id": "a822ab41-07d6-4dc0-b8be-86900ba057ab",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-05T06:19:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "9608daa3-9101-46fd-85ac-2d5cdcdd480a",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0004",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-05T05:58:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        },
+        {
+          "id": "262fc54c-d0b5-4945-ad15-072d1a7f775f",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0004",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 1",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-05T05:58:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "198fc1e7-1e09-4f34-8ea2-1307cbb5216c",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0004",
+          "type": "STAGE_EXIT",
+          "stageId": "filling-complete",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-05T05:58:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          },
+          "durationMs": 8220000
+        },
+        {
+          "id": "ebef2d7b-12f8-48bf-9a04-142937c7f5d8",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "STAGE_EXIT",
+          "stageId": "visual-inspection",
+          "from": "Visual inspection",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Corridor staging pending next step",
+          "at": "2026-12-05T05:46:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          },
+          "durationMs": 1620000
+        },
+        {
+          "id": "87b5ed73-d31a-409f-83d5-921fee011705",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Visual inspection",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Held in corridor for scheduling",
+          "at": "2026-12-05T05:46:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "e122082c-a828-4198-83c9-3b892b299324",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "STAGE_ENTER",
+          "stageId": "visual-inspection",
+          "from": "Corridor (outside cold room)",
+          "to": "Visual inspection",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-12-05T05:19:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        },
+        {
+          "id": "5d5909ec-e3ce-4c6b-9068-f803c9754c30",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "STAGE_EXIT",
+          "stageId": "corridor",
+          "from": "Corridor (outside cold room)",
+          "to": "Visual inspection",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-12-05T05:19:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          },
+          "durationMs": 5340000
+        },
+        {
+          "id": "b179d948-0261-4bc9-bf7e-bcedcb20d220",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0007",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 1",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-05T03:55:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "7c4b1f38-6b7f-406b-ae4e-d34bf38952c0",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0007",
+          "type": "STAGE_EXIT",
+          "stageId": "filling-complete",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-05T03:55:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          },
+          "durationMs": 6540000
+        },
+        {
+          "id": "1d9e937e-3c46-477c-865b-bedc4b210b2f",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0007",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Cold room put-away",
+          "at": "2026-12-05T03:55:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          }
+        },
+        {
+          "id": "b5ac3205-df17-4eef-b6b0-47b632d6b158",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "UNLOAD",
+          "stageId": "cold-room",
+          "from": "COLD ROOM 01",
+          "to": "Vi Room",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Pull sample for inspection",
+          "at": "2026-12-05T03:50:24.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "aa8c863f-e038-4b47-96fc-70c0fdfb3f36",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "STAGE_EXIT",
+          "stageId": "cold-room",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Corridor staging pending next step",
+          "at": "2026-12-05T03:50:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          },
+          "durationMs": 2700000
+        },
+        {
+          "id": "8179bbdd-d779-4ae6-984d-cbf8ee7070bb",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Held in corridor for scheduling",
+          "at": "2026-12-05T03:50:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          }
+        },
+        {
+          "id": "63e2173a-44ba-462f-889f-0c1360d5393d",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0004",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-05T03:41:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          },
+          "durationMs": 13560000
+        },
+        {
+          "id": "51c88c23-b4ff-472f-b8db-48c5611ff01d",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0004",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-12-05T03:41:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "ab0bec3b-1a50-433c-a0b5-f08d177572cf",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0005",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-05T03:29:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "6620fc22-5904-4b6c-bdc3-cee8390a41a1",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0005",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Move to cold room staging",
+          "at": "2026-12-05T03:29:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          },
+          "durationMs": 13440000
+        },
+        {
+          "id": "f30ab83d-0df8-4bc0-8d96-d05dfb7a57bd",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-05T03:05:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        },
+        {
+          "id": "937ff143-07aa-4cfd-9e7d-dfdde9ad0c82",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0001",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-05T03:05:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          },
+          "durationMs": 11940000
+        },
+        {
+          "id": "913f24c7-432b-4c21-9f00-09ee235bf951",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Cold room put-away",
+          "at": "2026-12-05T03:05:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          }
+        },
+        {
+          "id": "8f2a1179-45f9-4271-aa9c-44f7ca0c3eed",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 01",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-05T03:05:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "23019a39-5d83-465e-83d1-3325d503be41",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "STAGE_EXIT",
+          "stageId": "filling-complete",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-05T03:05:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 9060000
+        },
+        {
+          "id": "ece9b9e1-6b74-4cf5-918a-6a27d954c1eb",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0007",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-12-05T02:06:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "cbc57915-a3fd-430b-beaa-0582cd6436f9",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0007",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-05T02:06:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          },
+          "durationMs": 8280000
+        },
+        {
+          "id": "5b64eb7e-7f07-4bee-8987-3d793564a0c5",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-12-05T00:34:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          }
+        },
+        {
+          "id": "29c858b1-e6ce-4091-9444-c545aceea0bf",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-05T00:34:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          },
+          "durationMs": 3540000
+        },
+        {
+          "id": "fbf6da25-a517-4622-8c54-6d4cb0feb74c",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0006",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-04T23:59:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          }
+        },
+        {
+          "id": "89f58bde-8d85-4f23-a402-05bd61a6ad34",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0006",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-04T23:59:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          },
+          "durationMs": 1200000
+        },
+        {
+          "id": "ed13e4a5-0aa6-42c5-bc9d-d3abdac52883",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0002",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-04T23:56:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          },
+          "durationMs": 1200000
+        },
+        {
+          "id": "a4e31d7a-17de-4d97-9d3f-fc99df5c3e7d",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0002",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-04T23:56:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          }
+        },
+        {
+          "id": "59220101-51fc-4562-b83a-92b91b0fc4ec",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0004",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-12-04T23:55:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "ec89ec2a-dae8-4711-ada8-815dab2b96d6",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0007",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-12-04T23:48:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          }
+        },
+        {
+          "id": "9112b32b-6eb0-49cf-ad34-bd1b34507f7d",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-12-04T23:46:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        },
+        {
+          "id": "114c7466-c20e-4294-b650-5087580f4fea",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0005",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-12-04T23:45:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "6d548a42-bd6f-4a7a-9cad-f7315475c308",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0006",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-12-04T23:39:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          }
+        },
+        {
+          "id": "15b2a7e8-eddf-4068-b66c-59f9dc5fcd0c",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0002",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-12-04T23:36:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          }
+        },
+        {
+          "id": "76fd4db7-cad5-45fa-833e-3aaa1e8e6d91",
+          "binderId": "bnd-seed-010",
+          "trayId": "bnd-seed-010-tray-0003",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-12-04T23:35:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          }
+        },
+        {
+          "id": "45975009-2b66-4881-8e29-8614d10ff7a4",
+          "binderId": "bnd-seed-010",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Batch received from filling suite",
+          "at": "2026-12-04T23:31:23.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "5e84e2ec-94ae-4964-8770-f6f0fc63e742",
+          "binderId": "bnd-seed-010",
+          "type": "RECEIVED",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray labels issued at receipt",
+          "at": "2026-12-04T23:31:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "6fe9e7f3-a746-4afc-a372-15e0c58d513d",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "packed",
+          "from": "Packing",
+          "to": "Packed",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Secondary pack complete",
+          "at": "2026-12-03T23:30:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "4668de87-ffae-451d-9261-b5038843f315",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "STAGE_EXIT",
+          "stageId": "packing",
+          "from": "Packing",
+          "to": "Packed",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Secondary pack complete",
+          "at": "2026-12-03T23:30:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          },
+          "durationMs": 13020000
+        },
+        {
+          "id": "1034d333-f76a-4d7f-a995-8b63ca937927",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "UNLOAD",
+          "stageId": "cold-room",
+          "from": "COLD ROOM 1",
+          "to": "Vi Room",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Take tray out for visual inspection",
+          "at": "2026-12-03T19:53:24.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          }
+        },
+        {
+          "id": "95bd8932-942d-4fe6-9a2f-7a77bba5715f",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "STAGE_EXIT",
+          "stageId": "cold-room",
+          "from": "Cold room storage",
+          "to": "Packing",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Secondary packaging started",
+          "at": "2026-12-03T19:53:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          },
+          "durationMs": 16860000
+        },
+        {
+          "id": "2473d80b-8600-41a7-8015-720f960c234f",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "packing",
+          "from": "Cold room storage",
+          "to": "Packing",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Move to packing line",
+          "at": "2026-12-03T19:53:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          }
+        },
+        {
+          "id": "66a8ce63-b5b6-4d1e-b322-7c41ac688aab",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "STAGE_EXIT",
+          "stageId": "corridor",
+          "from": "Corridor (outside cold room)",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Cold room put-away",
+          "at": "2026-12-03T15:12:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          },
+          "durationMs": 4500000
+        },
+        {
+          "id": "632f5013-3a1a-4e1b-98a7-8ecb7d915789",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Corridor (outside cold room)",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-03T15:12:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "28c80dd3-e12b-4923-9e22-6f52e009e4c5",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 1",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-03T15:12:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "c28fa9bc-3cf1-494c-8604-c7ee4bef6416",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Visual inspection",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Held in corridor for scheduling",
+          "at": "2026-12-03T13:57:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          }
+        },
+        {
+          "id": "9e18fa72-f16a-426b-bb5f-1e21c61bb482",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "STAGE_EXIT",
+          "stageId": "visual-inspection",
+          "from": "Visual inspection",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Corridor staging pending next step",
+          "at": "2026-12-03T13:57:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          },
+          "durationMs": 1680000
+        },
+        {
+          "id": "9f70608f-5896-437f-99e7-05b9e10c21ab",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "STAGE_EXIT",
+          "stageId": "corridor",
+          "from": "Corridor (outside cold room)",
+          "to": "Visual inspection",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-12-03T13:29:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          },
+          "durationMs": 8220000
+        },
+        {
+          "id": "5fb75b32-3948-4bda-a1ee-455e90299f85",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "visual-inspection",
+          "from": "Corridor (outside cold room)",
+          "to": "Visual inspection",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-03T13:29:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          }
+        },
+        {
+          "id": "08918ca4-4349-43ed-8cc8-078ea2205ac0",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "UNLOAD",
+          "stageId": "cold-room",
+          "from": "COLD ROOM 1",
+          "to": "Vi Room",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Pull sample for inspection",
+          "at": "2026-12-03T11:12:24.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        },
+        {
+          "id": "f889e3b0-4f02-4d32-a3b2-d5376a015711",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Corridor staging pending next step",
+          "at": "2026-12-03T11:12:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          }
+        },
+        {
+          "id": "a0d1ec66-224f-49a5-bd2e-6ba731b83d5d",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "STAGE_EXIT",
+          "stageId": "cold-room",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Corridor staging pending next step",
+          "at": "2026-12-03T11:12:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          },
+          "durationMs": 2040000
+        },
+        {
+          "id": "fa5dfc42-4529-48b3-ad05-3614f5641e11",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-03T10:38:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "77ab650e-de29-4721-ab3b-436665ac076b",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 1",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-03T10:38:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "00300edb-4da8-4483-ace0-17196dbe4a14",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "STAGE_EXIT",
+          "stageId": "filling-complete",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-03T10:38:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          },
+          "durationMs": 32580000
+        },
+        {
+          "id": "ad01c51a-bae6-46ca-a7e9-d433714c39e9",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-12-03T01:35:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          }
+        },
+        {
+          "id": "3eddb2f3-1b9d-4a07-9bc9-107c9ed0e10a",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-03T01:35:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          },
+          "durationMs": 6900000
+        },
+        {
+          "id": "a3bb0e86-e82f-46a3-a57d-59995ee21c2a",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0005",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-12-03T00:18:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          },
+          "durationMs": 1200000
+        },
+        {
+          "id": "a12f684d-3ad0-4558-9cba-5ad13ff8a13a",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0005",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Move to cold room staging",
+          "at": "2026-12-03T00:18:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          }
+        },
+        {
+          "id": "caaf0696-bee9-4e71-a2ab-48e012386738",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0004",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-03T00:17:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          }
+        },
+        {
+          "id": "2a17efa7-ce89-4506-b332-99c36768ee5c",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0004",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-03T00:17:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          },
+          "durationMs": 1200000
+        },
+        {
+          "id": "79dac1a1-a837-4636-9fdd-9a6027529bbd",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0002",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-12-03T00:01:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "08a16fd9-9d02-48a9-87ec-01f65af45678",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0002",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-12-03T00:01:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          },
+          "durationMs": 1200000
+        },
+        {
+          "id": "b8437206-1b6e-4731-8991-a5e916f36082",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0003",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-03T00:00:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          },
+          "durationMs": 1200000
+        },
+        {
+          "id": "a5c64e77-fe71-4820-b49a-da8fcba90958",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0003",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-03T00:00:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          }
+        },
+        {
+          "id": "7b98062a-cf6e-4b97-89f8-335d6c048ac4",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0005",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-12-02T23:58:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "78d0f07c-7476-4d04-8e3a-a1f56be0c861",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0004",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-12-02T23:57:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "b9cef0fa-8844-4eb4-9b24-aa4e1ed9ee71",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0002",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-12-02T23:41:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          }
+        },
+        {
+          "id": "97ad5fcb-88f6-4ecf-884e-378f525ea91f",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-12-02T23:40:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        },
+        {
+          "id": "067ba101-c0e7-451f-a9b7-714ac7220d74",
+          "binderId": "bnd-seed-011",
+          "trayId": "bnd-seed-011-tray-0003",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-12-02T23:40:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        },
+        {
+          "id": "095b33c8-3c0a-42fe-9545-7686b9f041e4",
+          "binderId": "bnd-seed-011",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Goods receipt completed",
+          "at": "2026-12-02T23:31:23.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "1b9e24da-04eb-4baf-a214-d17d10f52063",
+          "binderId": "bnd-seed-011",
+          "type": "RECEIVED",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Batch received from filling suite",
+          "at": "2026-12-02T23:31:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "516b66fa-3f7d-477d-b576-68ba7924ba47",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "STAGE_ENTER",
+          "stageId": "packed",
+          "from": "Packing",
+          "to": "Packed",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Secondary pack complete",
+          "at": "2026-12-01T20:58:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "4daef575-804a-4145-a260-8afc63988555",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "STAGE_EXIT",
+          "stageId": "packing",
+          "from": "Packing",
+          "to": "Packed",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Secondary pack complete",
+          "at": "2026-12-01T20:58:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          },
+          "durationMs": 12840000
+        },
+        {
+          "id": "2b022776-5a9c-4890-a6e2-0abb880eb6e5",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0006",
+          "type": "UNLOAD",
+          "stageId": "cold-room",
+          "from": "COLD ROOM 01",
+          "to": "Vi Room",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Pull sample for inspection",
+          "at": "2026-12-01T18:13:24.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "dff48b5b-2ca1-440e-8244-8944973c806e",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0006",
+          "type": "STAGE_EXIT",
+          "stageId": "cold-room",
+          "from": "Cold room storage",
+          "to": "Packing",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Move to packing line",
+          "at": "2026-12-01T18:13:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          },
+          "durationMs": 17280000
+        },
+        {
+          "id": "58f4a4cb-56d0-43e2-86f5-d4a7f7246eac",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0006",
+          "type": "STAGE_ENTER",
+          "stageId": "packing",
+          "from": "Cold room storage",
+          "to": "Packing",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Secondary packaging started",
+          "at": "2026-12-01T18:13:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        },
+        {
+          "id": "fccc9297-72f9-4a4f-a511-ca92631e4442",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "UNLOAD",
+          "stageId": "cold-room",
+          "from": "COLD ROOM 1",
+          "to": "Vi Room",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Pull sample for inspection",
+          "at": "2026-12-01T17:24:24.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          }
+        },
+        {
+          "id": "b68fd125-e492-4e2e-8a96-60732b179dec",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "STAGE_ENTER",
+          "stageId": "packing",
+          "from": "Cold room storage",
+          "to": "Packing",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Move to packing line",
+          "at": "2026-12-01T17:24:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          }
+        },
+        {
+          "id": "3f4033cd-33a6-40f0-b41a-1486ec98663d",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "STAGE_EXIT",
+          "stageId": "cold-room",
+          "from": "Cold room storage",
+          "to": "Packing",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Move to packing line",
+          "at": "2026-12-01T17:24:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          },
+          "durationMs": 14160000
+        },
+        {
+          "id": "01d8f52f-76be-4bb3-a6d7-5fe6293a8d88",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0003",
+          "type": "UNLOAD",
+          "stageId": "cold-room",
+          "from": "COLD ROOM 1",
+          "to": "Vi Room",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Pull sample for inspection",
+          "at": "2026-12-01T14:19:24.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "92aa4a0d-e648-40d4-86a8-3346cb70aee3",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0003",
+          "type": "STAGE_EXIT",
+          "stageId": "cold-room",
+          "from": "Cold room storage",
+          "to": "Packing",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Move to packing line",
+          "at": "2026-12-01T14:19:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          },
+          "durationMs": 14040000
+        },
+        {
+          "id": "24de7cf6-e663-4fd8-8f00-9d13f9a9a191",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0003",
+          "type": "STAGE_ENTER",
+          "stageId": "packing",
+          "from": "Cold room storage",
+          "to": "Packing",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Secondary packaging started",
+          "at": "2026-12-01T14:19:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "ce9d5fb3-a37f-4d0e-bb88-fc86cb417771",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Corridor (outside cold room)",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-01T13:28:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          }
+        },
+        {
+          "id": "95943f8a-7299-407c-9481-f27753226246",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "STAGE_EXIT",
+          "stageId": "corridor",
+          "from": "Corridor (outside cold room)",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-01T13:28:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          },
+          "durationMs": 5220000
+        },
+        {
+          "id": "8f89fb02-acb0-4f50-b4d6-48c247dbabd8",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 1",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-01T13:28:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "743c0fcd-224e-4217-ae02-0eec287c14cb",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0006",
+          "type": "STAGE_EXIT",
+          "stageId": "corridor",
+          "from": "Corridor (outside cold room)",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-01T13:25:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 2760000
+        },
+        {
+          "id": "37fa4993-ae3e-456a-9b0e-371c79b8e53c",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0006",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Corridor (outside cold room)",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-01T13:25:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          }
+        },
+        {
+          "id": "0b4cfaae-29ef-4c1e-9dbd-b7474532fa2c",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0006",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 01",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-01T13:25:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "e649ed29-1e6b-4317-a9f6-cc33c13aec19",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0006",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Visual inspection",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Held in corridor for scheduling",
+          "at": "2026-12-01T12:39:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "02bd143d-a33b-479a-9666-4f0f3ce38ca3",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0006",
+          "type": "STAGE_EXIT",
+          "stageId": "visual-inspection",
+          "from": "Visual inspection",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Corridor staging pending next step",
+          "at": "2026-12-01T12:39:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          },
+          "durationMs": 1500000
+        },
+        {
+          "id": "a06c4bc8-45eb-45c0-bcd2-0331b83cb467",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0006",
+          "type": "STAGE_EXIT",
+          "stageId": "corridor",
+          "from": "Corridor (outside cold room)",
+          "to": "Visual inspection",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-01T12:14:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          },
+          "durationMs": 12060000
+        },
+        {
+          "id": "2d20f785-f4da-466c-bf2e-bec1cf577561",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0006",
+          "type": "STAGE_ENTER",
+          "stageId": "visual-inspection",
+          "from": "Corridor (outside cold room)",
+          "to": "Visual inspection",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-01T12:14:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "f3312b54-903d-4b20-96e9-e20e93300089",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Visual inspection",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Held in corridor for scheduling",
+          "at": "2026-12-01T12:01:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "d26a54fd-bac8-483f-be60-548e5c3195e5",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "STAGE_EXIT",
+          "stageId": "visual-inspection",
+          "from": "Visual inspection",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Held in corridor for scheduling",
+          "at": "2026-12-01T12:01:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 1980000
+        },
+        {
+          "id": "c1395ffb-2ce0-45b1-ac8e-d15ae41b9186",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "STAGE_EXIT",
+          "stageId": "corridor",
+          "from": "Corridor (outside cold room)",
+          "to": "Visual inspection",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-01T11:28:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 17640000
+        },
+        {
+          "id": "34710b44-473a-4aca-b459-660e79bae768",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "STAGE_ENTER",
+          "stageId": "visual-inspection",
+          "from": "Corridor (outside cold room)",
+          "to": "Visual inspection",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-01T11:28:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "6abda9c6-d986-48c5-bdc9-8c51dd835777",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0003",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Corridor (outside cold room)",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-01T10:25:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          }
+        },
+        {
+          "id": "1b29faf2-879b-40ba-9157-6cdda35e61f7",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0003",
+          "type": "STAGE_EXIT",
+          "stageId": "corridor",
+          "from": "Corridor (outside cold room)",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-01T10:25:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          },
+          "durationMs": 6000000
+        },
+        {
+          "id": "0e2e9a0c-6655-4330-a72f-a10ca223a727",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0003",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 1",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-01T10:25:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          }
+        },
+        {
+          "id": "bb10e578-714a-4cdf-aea5-d51e127228dc",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0006",
+          "type": "UNLOAD",
+          "stageId": "cold-room",
+          "from": "COLD ROOM 01",
+          "to": "Vi Room",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Excursion for lab testing",
+          "at": "2026-12-01T08:53:24.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        },
+        {
+          "id": "f72fe63e-d604-4d93-bd27-145e055b85e1",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0006",
+          "type": "STAGE_EXIT",
+          "stageId": "cold-room",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Corridor staging pending next step",
+          "at": "2026-12-01T08:53:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          },
+          "durationMs": 1980000
+        },
+        {
+          "id": "b3a0dfa3-2192-4b59-985e-15745f106584",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0006",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Held in corridor for scheduling",
+          "at": "2026-12-01T08:53:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          }
+        },
+        {
+          "id": "fecd9035-1b2f-483a-93d8-3d55ac93c8c2",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0003",
+          "type": "STAGE_EXIT",
+          "stageId": "visual-inspection",
+          "from": "Visual inspection",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Held in corridor for scheduling",
+          "at": "2026-12-01T08:45:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          },
+          "durationMs": 720000
+        },
+        {
+          "id": "dedee423-27f4-4d88-bd88-0bfcae0cc170",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0003",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Visual inspection",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Held in corridor for scheduling",
+          "at": "2026-12-01T08:45:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "ff47d25f-ee3f-4b46-9d5b-83e479f1646c",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0003",
+          "type": "STAGE_EXIT",
+          "stageId": "corridor",
+          "from": "Corridor (outside cold room)",
+          "to": "Visual inspection",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-12-01T08:33:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          },
+          "durationMs": 16800000
+        },
+        {
+          "id": "b5f0e30d-a6a0-410c-996e-8ca09b5a478f",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0003",
+          "type": "STAGE_ENTER",
+          "stageId": "visual-inspection",
+          "from": "Corridor (outside cold room)",
+          "to": "Visual inspection",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-12-01T08:33:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        },
+        {
+          "id": "67db7c53-922f-4ef1-8b4d-ab8c816f8103",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0006",
+          "type": "STAGE_EXIT",
+          "stageId": "filling-complete",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-01T08:20:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          },
+          "durationMs": 30720000
+        },
+        {
+          "id": "4b472fc1-ff21-46f5-b9ff-0e17950fc417",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0006",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 01",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-01T08:20:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          }
+        },
+        {
+          "id": "0a68bb8a-9d6d-43f9-a2bc-895dc93551be",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0006",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-01T08:20:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          }
+        },
+        {
+          "id": "74bf1c19-f0c7-4049-9593-c84ad196d85f",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "UNLOAD",
+          "stageId": "cold-room",
+          "from": "COLD ROOM 1",
+          "to": "Vi Room",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Take tray out for visual inspection",
+          "at": "2026-12-01T06:34:24.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "7e548a8a-0b4b-4a9e-b1c4-7b7e4bf45d3e",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "STAGE_EXIT",
+          "stageId": "cold-room",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Corridor staging pending next step",
+          "at": "2026-12-01T06:34:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          },
+          "durationMs": 2880000
+        },
+        {
+          "id": "1a25a7d4-44d3-4e69-a7af-65b65d241434",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Corridor staging pending next step",
+          "at": "2026-12-01T06:34:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          }
+        },
+        {
+          "id": "b05167a5-bdce-4efb-a801-2c0e1020b821",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-01T05:56:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        },
+        {
+          "id": "969dbd78-66f5-4c10-a0fb-b0ad57af4bb3",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0001",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 01",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-01T05:56:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "3828f957-520b-4ba6-be22-33a6da2533fd",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0001",
+          "type": "STAGE_EXIT",
+          "stageId": "filling-complete",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Cold room put-away",
+          "at": "2026-12-01T05:56:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          },
+          "durationMs": 28200000
+        },
+        {
+          "id": "85f24b8b-0dec-4ec5-bcda-ae86da176b27",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 1",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Cold room put-away",
+          "at": "2026-12-01T05:46:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "8040326f-9955-4c93-bf39-2849121663c7",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Cold room put-away",
+          "at": "2026-12-01T05:46:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "611e0fc5-f733-4236-801b-c02ecdf6f55c",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "STAGE_EXIT",
+          "stageId": "filling-complete",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Cold room put-away",
+          "at": "2026-12-01T05:46:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          },
+          "durationMs": 25980000
+        },
+        {
+          "id": "fc52229a-bb35-4530-875a-1bdf8e6c1874",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0008",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 01",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-01T04:13:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "c1952734-4524-47b6-83f8-ee3322d50c25",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0008",
+          "type": "STAGE_EXIT",
+          "stageId": "filling-complete",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-01T04:13:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          },
+          "durationMs": 21780000
+        },
+        {
+          "id": "60aed809-7050-4f65-bf7d-c7c7b129b4a0",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0008",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-01T04:13:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "b56c2aa9-8713-41ff-9966-9835717c0154",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0003",
+          "type": "UNLOAD",
+          "stageId": "cold-room",
+          "from": "COLD ROOM 1",
+          "to": "Vi Room",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Pull sample for inspection",
+          "at": "2026-12-01T03:53:24.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        },
+        {
+          "id": "59d91cab-d676-46cb-9787-c92bb0183be5",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0003",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Corridor staging pending next step",
+          "at": "2026-12-01T03:53:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "08bc0aba-dada-47b7-afbe-94746544cf6b",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0003",
+          "type": "STAGE_EXIT",
+          "stageId": "cold-room",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Held in corridor for scheduling",
+          "at": "2026-12-01T03:53:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          },
+          "durationMs": 2460000
+        },
+        {
+          "id": "a8cba365-d22b-49b5-981a-31b43bc2e82e",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0004",
+          "type": "STAGE_EXIT",
+          "stageId": "filling-complete",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-01T03:44:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 18060000
+        },
+        {
+          "id": "988ca75f-1379-4b5b-9a9c-ca3b5345de06",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0004",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 1",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-01T03:44:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "1d1e8ae0-3114-4ee4-abf8-93d4337503e7",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0004",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Cold room put-away",
+          "at": "2026-12-01T03:44:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        },
+        {
+          "id": "53a539e7-56e0-42c4-9cca-9faeccc95166",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0007",
+          "type": "UNLOAD",
+          "stageId": "cold-room",
+          "from": "COLD ROOM 01",
+          "to": "Vi Room",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Excursion for lab testing",
+          "at": "2026-12-01T03:31:24.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          }
+        },
+        {
+          "id": "e6505826-0b84-48b0-9ea7-0b8f4305a52c",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0007",
+          "type": "STAGE_EXIT",
+          "stageId": "cold-room",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Corridor staging pending next step",
+          "at": "2026-12-01T03:31:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          },
+          "durationMs": 5940000
+        },
+        {
+          "id": "03be62f3-7ca9-43c4-8fcd-c4f60431171a",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0007",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Corridor staging pending next step",
+          "at": "2026-12-01T03:31:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "f1a79efc-4400-4bc0-a2c5-93fbca95626a",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0003",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Cold room put-away",
+          "at": "2026-12-01T03:12:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "9edb167f-aff1-4583-ad7e-a47875835605",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0003",
+          "type": "STAGE_EXIT",
+          "stageId": "filling-complete",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-01T03:12:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          },
+          "durationMs": 15660000
+        },
+        {
+          "id": "07d7dd45-e23c-48ea-8938-e7eabebc02ea",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0003",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 1",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1",
+          "remarks": "Cold room put-away",
+          "at": "2026-12-01T03:12:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "f16b8051-edef-4d53-920b-ca480d6fdc2d",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0007",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-01T01:52:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "b8f45190-b244-4546-97d5-65e9e66d62ef",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0007",
+          "type": "STAGE_EXIT",
+          "stageId": "filling-complete",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-01T01:52:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 14580000
+        },
+        {
+          "id": "0b535fd8-4015-4212-94f7-5a51e730e433",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0007",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 01",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-01T01:52:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "e3963946-bef8-4fe8-91bf-85ba49f95ddd",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0005",
+          "type": "UNLOAD",
+          "stageId": "cold-room",
+          "from": "COLD ROOM 01",
+          "to": "Vi Room",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Excursion for lab testing",
+          "at": "2026-12-01T00:52:24.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        },
+        {
+          "id": "8fca17c5-1a77-424c-85ff-abe1bf8737bd",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0005",
+          "type": "STAGE_ENTER",
+          "stageId": "corridor",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Held in corridor for scheduling",
+          "at": "2026-12-01T00:52:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        },
+        {
+          "id": "0de4353b-f886-4260-be05-538f73e053e7",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0005",
+          "type": "STAGE_EXIT",
+          "stageId": "cold-room",
+          "from": "Cold room storage",
+          "to": "Corridor (outside cold room)",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "remarks": "Corridor staging pending next step",
+          "at": "2026-12-01T00:52:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          },
+          "durationMs": 1800000
+        },
+        {
+          "id": "cda16401-170a-47cf-bd0a-5c7d052df6a3",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0005",
+          "type": "LOAD",
+          "stageId": "cold-room",
+          "from": "Vi Room",
+          "to": "COLD ROOM 01",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-01T00:22:21.429Z",
+          "by": "admin1",
+          "actor": {
+            "fullName": "David Chen"
+          }
+        },
+        {
+          "id": "51aa0b99-e24e-4f0b-ac28-66992727470a",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0005",
+          "type": "STAGE_EXIT",
+          "stageId": "filling-complete",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Rack placement confirmed",
+          "at": "2026-12-01T00:22:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          },
+          "durationMs": 10380000
+        },
+        {
+          "id": "487677c0-5757-4403-ae77-554a9ba3fd18",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0005",
+          "type": "STAGE_ENTER",
+          "stageId": "cold-room",
+          "from": "Filling complete",
+          "to": "Cold room storage",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Load tray into cold room storage",
+          "at": "2026-12-01T00:22:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "fbcd924f-85e9-48d0-9278-d8146bc36aa4",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0006",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Move to cold room staging",
+          "at": "2026-11-30T23:48:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          },
+          "durationMs": 10680000
+        },
+        {
+          "id": "ec862af7-b285-4f42-92eb-2f339400c434",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0006",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-11-30T23:48:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          }
+        },
+        {
+          "id": "9976084e-64fa-4203-831b-d2d8659d6bef",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0003",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Move to cold room staging",
+          "at": "2026-11-30T22:51:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          },
+          "durationMs": 7980000
+        },
+        {
+          "id": "92bd2beb-b7d8-45eb-a06e-cd2eca147798",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0003",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Move to cold room staging",
+          "at": "2026-11-30T22:51:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          }
+        },
+        {
+          "id": "a3c7ff4d-0727-4720-bd71-e38e223d0a28",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0004",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-11-30T22:43:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          },
+          "durationMs": 7560000
+        },
+        {
+          "id": "4daa829b-8543-4ddb-a93b-538aaa69ae7f",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0004",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-11-30T22:43:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          }
+        },
+        {
+          "id": "e2441c95-15c3-4445-b426-fe4ddc1d96a6",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-11-30T22:33:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          },
+          "durationMs": 6540000
+        },
+        {
+          "id": "cf8edd12-0688-4b1c-85d9-00d7f56542b8",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-11-30T22:33:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "fcf1ab14-b083-4db8-978c-5e9e148e29c0",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0008",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-11-30T22:10:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          }
+        },
+        {
+          "id": "e91a2d0f-57db-4b97-9e8d-e35b2895254f",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0008",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-11-30T22:10:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          },
+          "durationMs": 4860000
+        },
+        {
+          "id": "33bd5f53-b801-4b57-8fbf-57e2f4b979b8",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-11-30T22:06:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          }
+        },
+        {
+          "id": "211299bf-47af-4017-b4e7-6bdf99aa762e",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0001",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-11-30T22:06:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 5580000
+        },
+        {
+          "id": "92f34292-2d4a-486e-b045-6ef6f33ec12e",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0007",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling line clearance done",
+          "at": "2026-11-30T21:49:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "6ab57446-604f-4f52-901b-fa8e3995b5f1",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0007",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Move to cold room staging",
+          "at": "2026-11-30T21:49:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 4560000
+        },
+        {
+          "id": "c2c248dd-077d-47f2-a17b-45bfa9af1db1",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0005",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Filling complete — vials capped",
+          "at": "2026-11-30T21:29:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          },
+          "durationMs": 2760000
+        },
+        {
+          "id": "a67f2f15-00ec-4ca6-8137-14c29abfec4b",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0005",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Move to cold room staging",
+          "at": "2026-11-30T21:29:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          }
+        },
+        {
+          "id": "a1f6bd12-28a9-42e9-9a95-ddb15b116255",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0002",
+          "type": "STAGE_ENTER",
+          "stageId": "filling-complete",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Move to cold room staging",
+          "at": "2026-11-30T21:02:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "61b2450f-6c64-4ce0-881f-00a57248f05d",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0002",
+          "type": "STAGE_EXIT",
+          "stageId": "stage-5198",
+          "from": "Received",
+          "to": "Filling complete",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Move to cold room staging",
+          "at": "2026-11-30T21:02:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          },
+          "durationMs": 1200000
+        },
+        {
+          "id": "2ee1536b-7dc9-4841-850f-d470fada69fd",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0006",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-11-30T20:50:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "b6a25a82-3313-4fe5-848c-d3bb7c885644",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0008",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-11-30T20:49:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "f5762689-9624-4e41-b9ee-726d33ad3b79",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0009",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-11-30T20:44:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        },
+        {
+          "id": "986c28b8-a7ee-46ae-831a-43cb7b8f0eb7",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0005",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-11-30T20:43:21.429Z",
+          "by": "hod1",
+          "actor": {
+            "fullName": "Dr. Marcus Vance"
+          }
+        },
+        {
+          "id": "65e62cd2-882c-464e-9191-21db6dbe736f",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0002",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-11-30T20:42:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "ee2eb7ae-a2a1-4920-b66d-efecbcd2666d",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0003",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-11-30T20:38:21.429Z",
+          "by": "init1",
+          "actor": {
+            "fullName": "Anita Shah"
+          }
+        },
+        {
+          "id": "b8ef8d2e-6fae-40f3-8cb5-5aecd144a003",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0004",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-11-30T20:37:21.429Z",
+          "by": "init2",
+          "actor": {
+            "fullName": "Raj Patel"
+          }
+        },
+        {
+          "id": "9d251677-fb0d-40ea-a494-4f68651dceca",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0007",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-11-30T20:33:21.429Z",
+          "by": "multi1",
+          "actor": {
+            "fullName": "Sanjay Mehta"
+          }
+        },
+        {
+          "id": "5f108943-cc1c-4f5c-bd82-f84024596800",
+          "binderId": "bnd-seed-012",
+          "trayId": "bnd-seed-012-tray-0001",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray-level tracking started when tray labels were issued",
+          "at": "2026-11-30T20:33:21.429Z",
+          "by": "qa1",
+          "actor": {
+            "fullName": "Elena Rostova"
+          }
+        },
+        {
+          "id": "aaca7094-716f-4cfd-b68c-899b98d72ed0",
+          "binderId": "bnd-seed-012",
+          "type": "STAGE_ENTER",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Tray labels issued at receipt",
+          "at": "2026-11-30T20:31:23.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        },
+        {
+          "id": "8e773d10-ff65-4658-9300-279e3444e1b3",
+          "binderId": "bnd-seed-012",
+          "type": "RECEIVED",
+          "stageId": "stage-5198",
+          "to": "Received",
+          "locationId": "loc-vr-01",
+          "locationName": "Vi Room",
+          "remarks": "Batch received from filling suite",
+          "at": "2026-11-30T20:31:21.429Z",
+          "by": "newuser1",
+          "actor": {
+            "fullName": "Priya Nair"
+          }
+        }
+      ],
+      "checksum": "616669e9b071eaeb551126141705aaf18ae05b6bd90e159272328b7802fb648e"
+    }
+  },
+  "coldRoomInventory": {
+    "ok": true,
+    "data": {
+      "generatedAt": "2026-12-07T07:31:34.207Z",
+      "filters": {},
+      "totals": {
+        "trays": 6,
+        "quantity": 500,
+        "missingQuantity": 0
+      },
+      "rows": [
+        {
+          "trayId": "bnd-fb2ef22f-f809-4a22-b27d-a8c62c53433e-tray-0002",
+          "productName": "TestMab 100mg",
+          "strength": "100mg",
+          "lotNo": "LOT-EXC-1",
+          "batchNo": "BAT-EXC-1",
+          "departmentId": "dept-packing",
+          "quantity": 0,
+          "stageId": "cold-room",
+          "coldRoomId": "loc-cr-01",
+          "coldRoomCode": "CR-01",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "rackCode": "RACK-EXC1",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1"
+        },
+        {
+          "trayId": "bnd-seed-010-tray-0004",
+          "productName": "Omeprazole",
+          "strength": "20mg",
+          "lotNo": "LOT-OME-1009",
+          "batchNo": "BAT-2026-1009",
+          "departmentId": "dept-packing",
+          "quantity": 100,
+          "stageId": "cold-room",
+          "coldRoomId": "loc-cr-01",
+          "coldRoomCode": "CR-01",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "rackCode": "RACK-EXC1",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1"
+        },
+        {
+          "trayId": "bnd-seed-010-tray-0007",
+          "productName": "Omeprazole",
+          "strength": "20mg",
+          "lotNo": "LOT-OME-1009",
+          "batchNo": "BAT-2026-1009",
+          "departmentId": "dept-packing",
+          "quantity": 100,
+          "stageId": "cold-room",
+          "coldRoomId": "loc-cr-01",
+          "coldRoomCode": "CR-01",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "rackCode": "RACK-EXC1",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1"
+        },
+        {
+          "trayId": "bnd-seed-012-tray-0001",
+          "productName": "TestMab",
+          "strength": "100mg",
+          "lotNo": "LOT-TMB-1011",
+          "batchNo": "BAT-2026-1011",
+          "departmentId": "dept-packing",
+          "quantity": 100,
+          "stageId": "cold-room",
+          "coldRoomId": "loc-cr-02",
+          "coldRoomCode": "CR-02",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "rackCode": "RACK-EXC1",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01"
+        },
+        {
+          "trayId": "bnd-seed-012-tray-0004",
+          "productName": "TestMab",
+          "strength": "100mg",
+          "lotNo": "LOT-TMB-1011",
+          "batchNo": "BAT-2026-1011",
+          "departmentId": "dept-packing",
+          "quantity": 100,
+          "stageId": "cold-room",
+          "coldRoomId": "loc-cr-01",
+          "coldRoomCode": "CR-01",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "rackCode": "RACK-EXC1",
+          "locationId": "loc-cr-01",
+          "locationName": "COLD ROOM 1"
+        },
+        {
+          "trayId": "bnd-seed-012-tray-0008",
+          "productName": "TestMab",
+          "strength": "100mg",
+          "lotNo": "LOT-TMB-1011",
+          "batchNo": "BAT-2026-1011",
+          "departmentId": "dept-packing",
+          "quantity": 100,
+          "stageId": "cold-room",
+          "coldRoomId": "loc-cr-02",
+          "coldRoomCode": "CR-02",
+          "rackId": "rack-f1fb144b-b14b-418b-be55-6a2890eadeba",
+          "rackCode": "RACK-EXC1",
+          "locationId": "loc-cr-02",
+          "locationName": "COLD ROOM 01"
+        }
+      ],
+      "checksum": "b2bca12ebb83e618eb2079abf510bc3b328ae8301521aa6dd146fbe3f9cf1f06"
+    }
+  },
+  "pendingSignatures": {
+    "ok": true,
+    "data": {
+      "items": [
+        {
+          "binderId": "bnd-seed-010",
+          "productName": "Omeprazole",
+          "strength": "20mg",
+          "lotNo": "LOT-OME-1009",
+          "batchNo": "BAT-2026-1009",
+          "stageName": "Packed",
+          "createdAt": "2026-12-04T23:31:21.429Z",
+          "locked": false,
+          "route": {
+            "steps": [
+              {
+                "order": 1,
+                "meaning": "INITIATOR",
+                "role": "INITIATOR",
+                "required": true,
+                "signed": false
+              },
+              {
+                "order": 2,
+                "meaning": "REVIEW",
+                "role": "HOD",
+                "required": true,
+                "signed": false
+              },
+              {
+                "order": 3,
+                "meaning": "APPROVAL",
+                "role": "QA",
+                "required": true,
+                "signed": false
+              }
+            ],
+            "complete": false
+          }
+        },
+        {
+          "binderId": "bnd-seed-011",
+          "productName": "Dexamethasone",
+          "strength": "4mg",
+          "lotNo": "LOT-DEX-1010",
+          "batchNo": "BAT-2026-1010",
+          "stageName": "Packed",
+          "createdAt": "2026-12-02T23:31:21.429Z",
+          "locked": false,
+          "route": {
+            "steps": [
+              {
+                "order": 1,
+                "meaning": "INITIATOR",
+                "role": "INITIATOR",
+                "required": true,
+                "signed": false
+              },
+              {
+                "order": 2,
+                "meaning": "REVIEW",
+                "role": "HOD",
+                "required": true,
+                "signed": false
+              },
+              {
+                "order": 3,
+                "meaning": "APPROVAL",
+                "role": "QA",
+                "required": true,
+                "signed": false
+              }
+            ],
+            "complete": false
+          }
+        },
+        {
+          "binderId": "bnd-seed-012",
+          "productName": "TestMab",
+          "strength": "100mg",
+          "lotNo": "LOT-TMB-1011",
+          "batchNo": "BAT-2026-1011",
+          "stageName": "Packed",
+          "createdAt": "2026-11-30T20:31:21.429Z",
+          "locked": false,
+          "route": {
+            "steps": [
+              {
+                "order": 1,
+                "meaning": "INITIATOR",
+                "role": "INITIATOR",
+                "required": true,
+                "signed": false
+              },
+              {
+                "order": 2,
+                "meaning": "REVIEW",
+                "role": "HOD",
+                "required": true,
+                "signed": false
+              },
+              {
+                "order": 3,
+                "meaning": "APPROVAL",
+                "role": "QA",
+                "required": true,
+                "signed": false
+              }
+            ],
+            "complete": false
+          }
+        }
+      ],
+      "generatedAt": "2026-12-07T07:31:34.250Z"
+    }
+  }
+}

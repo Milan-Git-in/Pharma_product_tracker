@@ -29,6 +29,12 @@ export type DashboardSummary = {
   movementMixToday: { type: string; count: number }[];
   hourlyMovements: { hour: string; count: number }[];
   timeOutsideToday: { excursionCount: number; totalMs: number };
+  rooms: { key: string; label: string; count: number; level: "OK" | "WARNING" | "EXCEEDED" }[];
+  stageHealth: Record<string, "OK" | "WARNING" | "EXCEEDED">;
+  holdClockBuckets: Record<
+    "daily" | "weekly" | "monthly" | "tillDate",
+    { OK: number; WARNING: number; EXCEEDED: number; total: number }
+  >;
   recentEvents: {
     id: string;
     type: string;
@@ -36,6 +42,9 @@ export type DashboardSummary = {
     at: string;
     by: string;
     actorName: string;
+    trayId: string | null;
+    transition: string;
+    locationName: string;
     productName: string;
     lotNo: string;
     batchNo: string;
@@ -43,7 +52,8 @@ export type DashboardSummary = {
 };
 
 export const dashboardClient = {
-  getSummary(): Promise<ApiResponse<DashboardSummary>> {
-    return apiRequest<DashboardSummary>("/api/dashboard/summary", undefined, "DASHBOARD_FAILED");
+  getSummary(actorUserId?: string): Promise<ApiResponse<DashboardSummary>> {
+    const qs = actorUserId ? `?by=${encodeURIComponent(actorUserId)}` : "";
+    return apiRequest<DashboardSummary>(`/api/dashboard/summary${qs}`, undefined, "DASHBOARD_FAILED");
   },
 };
