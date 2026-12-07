@@ -10,6 +10,8 @@ export type AuditFilterParams = {
   product?: string;
   lot?: string;
   batch?: string;
+  role?: string;
+  sort?: "asc" | "desc";
 };
 
 export type AuditVerifyResult = {

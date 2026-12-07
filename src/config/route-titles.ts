@@ -13,7 +13,7 @@ export const ROUTE_TITLES: Record<string, string> = {
   "/reports": "Reports Hub",
   "/reports/batch-print": "Batch Report Print",
   "/audit-trail": "Audit Trail",
-  "/audit": "Audit Trail",
+  "/audit": "Record Audit",
   "/admin/users": "User Management",
   "/admin/groups": "Groups & Access",
   "/admin/masters": "Masters Catalog",

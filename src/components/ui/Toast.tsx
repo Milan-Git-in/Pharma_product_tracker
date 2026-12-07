@@ -101,7 +101,7 @@ export function useToast() {
   if (!context) {
     return {
       showToast: (type: ToastType, title: string, description?: string) => {
-        console.log(`[Toast ${type}]: ${title} - ${description}`);
+        console.error(`[Toast ${type}]: ${title} - ${description}`);
       },
     };
   }

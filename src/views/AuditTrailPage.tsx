@@ -32,6 +32,8 @@ export default function AuditTrailPage() {
   const [lotInput, setLotInput] = useState("");
   const [batchInput, setBatchInput] = useState("");
   const [selectedAction, setSelectedAction] = useState("ALL");
+  const [selectedRole, setSelectedRole] = useState("ALL");
+  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
 
   // Selected row for per-record drawer
   const [drawerEntityId, setDrawerEntityId] = useState<string | null>(null);
@@ -71,6 +73,8 @@ export default function AuditTrailPage() {
         lot: lotInput.trim() || undefined,
         batch: batchInput.trim() || undefined,
         action: selectedAction !== "ALL" ? selectedAction : undefined,
+        role: selectedRole !== "ALL" ? selectedRole : undefined,
+        sort: sortOrder,
       });
 
       if (res.ok && res.data) {
@@ -116,6 +120,8 @@ export default function AuditTrailPage() {
     lotInput,
     batchInput,
     selectedAction,
+    selectedRole,
+    sortOrder,
     hasViewPermission,
   ]);
 
@@ -136,6 +142,8 @@ export default function AuditTrailPage() {
     setLotInput("");
     setBatchInput("");
     setSelectedAction("ALL");
+    setSelectedRole("ALL");
+    setSortOrder("desc");
     setCurrentPage(1);
     showToast("info", "Filters Reset", "Showing complete audit ledger.");
   };
@@ -518,13 +526,42 @@ export default function AuditTrailPage() {
               })}
             </div>
 
-            <button
-              onClick={handleClearFilters}
-              className="px-3 py-1.5 text-xs font-mono text-primary hover:underline flex items-center gap-1 shrink-0 self-end lg:self-auto"
-            >
-              <span className="material-symbols-outlined text-[16px]">clear_all</span>
-              <span>Clear Filters</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0 self-end lg:self-auto">
+              <label className="font-caption text-[10px] uppercase text-on-surface-variant font-bold">Role</label>
+              <select
+                value={selectedRole}
+                onChange={(e) => {
+                  setSelectedRole(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="h-9 px-2 bg-surface-container-lowest border border-outline-variant/60 rounded-lg text-xs font-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+              >
+                <option value="ALL">All Roles</option>
+                <option value="ADMIN">Admin</option>
+                <option value="INITIATOR">Initiator</option>
+                <option value="HOD">HOD</option>
+                <option value="QA">QA</option>
+              </select>
+              <label className="font-caption text-[10px] uppercase text-on-surface-variant font-bold ml-1">Sort</label>
+              <select
+                value={sortOrder}
+                onChange={(e) => {
+                  setSortOrder(e.target.value as "desc" | "asc");
+                  setCurrentPage(1);
+                }}
+                className="h-9 px-2 bg-surface-container-lowest border border-outline-variant/60 rounded-lg text-xs font-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+              >
+                <option value="desc">Newest first</option>
+                <option value="asc">Oldest first</option>
+              </select>
+              <button
+                onClick={handleClearFilters}
+                className="px-3 py-1.5 text-xs font-mono text-primary hover:underline flex items-center gap-1"
+              >
+                <span className="material-symbols-outlined text-[16px]">clear_all</span>
+                <span>Clear Filters</span>
+              </button>
+            </div>
           </div>
         </div>
 

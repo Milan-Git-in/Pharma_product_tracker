@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { AppRole, Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { requireSession } from "../../../../../lib/auth/require-session";
 import { prisma } from "../../../../../lib/prisma";
@@ -22,8 +22,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const product = params.get("product")?.trim();
   const lot = params.get("lot")?.trim();
   const batch = params.get("batch")?.trim();
+  const role = params.get("role")?.trim();
+  const sort = params.get("sort")?.trim();
 
   const where: Prisma.AuditEntryWhereInput = {};
+  const actorConditions: Prisma.AuditEntryWhereInput[] = [];
+  if (user) actorConditions.push({ actorUserId: user });
 
   if (from || to) {
     where.at = {};
@@ -43,7 +47,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     }
   }
 
-  if (user) where.actorUserId = user;
   if (action) where.action = action;
   if (entityType) where.entityType = entityType;
   if (entityId) where.entityId = entityId;
@@ -51,9 +54,37 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (lot) where.lotNoSnapshot = { equals: lot, mode: "insensitive" };
   if (batch) where.batchNoSnapshot = { equals: batch, mode: "insensitive" };
 
+  if (role && Object.values(AppRole).includes(role as AppRole)) {
+    const groups = await prisma.appGroup.findMany({
+      where: { role: role as AppRole, active: true },
+      select: { id: true },
+    });
+    const memberships = groups.length
+      ? await prisma.userGroup.findMany({
+          where: { groupId: { in: groups.map((g) => g.id) } },
+          select: { userId: true },
+        })
+      : [];
+    // Audit rows key actors by login userId; memberships key by directory id.
+    const memberRows = memberships.length
+      ? await prisma.appUser.findMany({
+          where: { id: { in: memberships.map((m) => m.userId) } },
+          select: { userId: true },
+        })
+      : [];
+    const actorIds = Array.from(new Set(memberRows.map((u) => u.userId)));
+    actorConditions.push({ actorUserId: actorIds.length ? { in: actorIds } : { in: ["__no_such_user__"] } });
+  }
+
+  if (actorConditions.length === 1) {
+    where.actorUserId = actorConditions[0].actorUserId;
+  } else if (actorConditions.length > 1) {
+    where.AND = actorConditions;
+  }
+
   const rows = await prisma.auditEntry.findMany({
     where,
-    orderBy: [{ seq: entityId ? "asc" : "desc" }],
+    orderBy: [{ seq: entityId || sort === "asc" ? "asc" : "desc" }],
     take: MAX_AUDIT_ROWS,
   });
 

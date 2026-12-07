@@ -27,6 +27,7 @@ const ScanLookupPage = lazy(() => import("@/app/scan-lookup/page"));
 const ReportsHubPage = lazy(() => import("@/app/reports/page"));
 const BatchReportPrintPage = lazy(() => import("@/app/reports/batch-print/page"));
 const AuditTrailPage = lazy(() => import("@/app/audit-trail/page"));
+const RecordAuditPage = lazy(() => import("@/app/audit/page"));
 const UserManagementPage = lazy(() => import("@/app/admin/users/page"));
 const GroupsAccessPage = lazy(() => import("@/app/admin/groups/page"));
 const MastersPage = lazy(() => import("@/app/admin/masters/page"));
@@ -112,6 +113,7 @@ export const HashRouterApp: React.FC = () => {
         <Route path="/reports" element={<ReportsHubPage />} />
         <Route path="/reports/batch-print" element={<BatchReportPrintPage />} />
         <Route path="/audit-trail" element={<AuditTrailPage />} />
+        <Route path="/audit" element={<RecordAuditPage />} />
 
         {/* Administration */}
         <Route path="/admin/users" element={<UserManagementPage />} />
