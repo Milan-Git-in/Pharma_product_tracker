@@ -497,12 +497,33 @@ function ScanBar({ stages }: { stages: WorkflowStage[] }) {
     return (id?: string) => (id ? map.get(id) ?? id : "—");
   }, [stages]);
 
+  const showTray = async (trayId: string) => {
+    const binderId = trayId.replace(/-tray-\d+$/i, "");
+    const traceRes = await bindersClient.getBinderTrace(binderId);
+    if (!traceRes.ok || !traceRes.data) return false;
+    const tray = traceRes.data.trays.find((t) => t.id === trayId || t.barcode === trayId);
+    if (!tray) return false;
+    setResult({
+      title: `Tray ${tray.trayNumber} · ${traceRes.data.binder.productName}`,
+      lines: [
+        ["Batch", traceRes.data.binder.batchNo],
+        ["Lot", traceRes.data.binder.lotNo],
+        ["Stage", stageName(tray.stageId)],
+        ["Inspection", tray.inspectionStatus ?? "—"],
+        ["Qty", tray.quantity !== undefined ? String(tray.quantity) : "—"],
+      ],
+      href: `/binders/detail?binder=${encodeURIComponent(binderId)}&tray=${encodeURIComponent(tray.id)}`,
+    });
+    return true;
+  };
+
   const scan = async () => {
     const code = value.trim();
     if (!code || busy) return;
     setBusy(true);
     setResult(null);
     setNotFound(false);
+    setOpen(true);
     try {
       // 1) Real barcode allocation
       const resolved = await apiRequest<{ found: boolean; entityType?: string; entity?: Record<string, unknown>; details?: string }>(
@@ -510,39 +531,44 @@ function ScanBar({ stages }: { stages: WorkflowStage[] }) {
       );
       if (resolved.ok && resolved.data?.found) {
         const entity = resolved.data.entity ?? {};
+        const entityType = resolved.data.entityType;
+        // TRAY barcode → show the same tray card as a raw tray id
+        if (entityType === "TRAY" && typeof entity.id === "string" && /-tray-\d+$/i.test(entity.id)) {
+          if (await showTray(entity.id)) return;
+        }
         const binderId = (entity.binderId as string) ?? (entity.binder as { id?: string } | undefined)?.id;
         setResult({
-          title: resolved.data.details ?? resolved.data.entityType ?? "Resolved",
+          title: resolved.data.details ?? entityType ?? "Resolved",
           lines: [
-            ["Type", resolved.data.entityType ?? "—"],
+            ["Type", entityType ?? "—"],
             ["Code", String(entity.barcode ?? entity.code ?? code)],
-            ...(binderId ? [["Batch", String(entity.batchNo ?? "")]] : []),
+            ...(entity.productName ? [["Product", String(entity.productName)]] : []),
+            ...(entity.batchNo ? [["Batch", String(entity.batchNo)]] : []),
           ].filter(([, v]) => v) as Array<[string, string]>,
           href: binderId ? `/binders/detail?binder=${encodeURIComponent(binderId)}` : undefined,
         });
         return;
       }
       // 2) Raw tray id fallback: "<binderId>-tray-NNNN"
-      const trayMatch = code.match(/^(.*-tray-\d+)$/i);
-      if (trayMatch) {
-        const binderId = code.replace(/-tray-\d+$/i, "");
-        const traceRes = await bindersClient.getBinderTrace(binderId);
-        if (traceRes.ok && traceRes.data) {
-          const tray = traceRes.data.trays.find((t) => t.id === code || t.barcode === code);
-          if (tray) {
-            setResult({
-              title: `Tray ${tray.trayNumber} · ${traceRes.data.binder.productName}`,
-              lines: [
-                ["Batch", traceRes.data.binder.batchNo],
-                ["Lot", traceRes.data.binder.lotNo],
-                ["Stage", stageName(tray.stageId)],
-                ["Inspection", tray.inspectionStatus ?? "—"],
-                ["Qty", tray.quantity !== undefined ? String(tray.quantity) : "—"],
-              ],
-              href: `/binders/detail?binder=${encodeURIComponent(binderId)}&tray=${encodeURIComponent(tray.id)}`,
-            });
-            return;
-          }
+      if (/^(.*-tray-\d+)$/i.test(code) && (await showTray(code))) return;
+      // 3) Batch number / binder id
+      const bindersRes = await bindersClient.getBinders();
+      if (bindersRes.ok && bindersRes.data) {
+        const binder = bindersRes.data.find(
+          (b) => b.id === code || b.batchNo?.toLowerCase() === code.toLowerCase(),
+        );
+        if (binder) {
+          setResult({
+            title: `${binder.productName} · ${binder.batchNo}`,
+            lines: [
+              ["Batch", binder.batchNo],
+              ["Lot", binder.lotNo],
+              ["Product", binder.productName],
+              ["Trays", String(binder.trayCount ?? binder.issuedTrayCount ?? "—")],
+            ],
+            href: `/binders/detail?binder=${encodeURIComponent(binder.id)}`,
+          });
+          return;
         }
       }
       setNotFound(true);
