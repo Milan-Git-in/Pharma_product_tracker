@@ -98,6 +98,7 @@ export default function InitiatorDashboardPage() {
   const [now, setNow] = useState(() => Date.now());
   const [eventFilter, setEventFilter] = useState<string>("ALL");
   const [timeframe, setTimeframe] = useState<Timeframe>("daily");
+  const [roomCallout, setRoomCallout] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -289,16 +290,27 @@ export default function InitiatorDashboardPage() {
         {/* ── 0. Quick scan ──────────────────────────────────── */}
         <ScanBar stages={stages} />
 
-        {/* ── 1. 3D room occupancy + hold-clock pie ──────────── */}
-        <section className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
-          <IsoRoomView rooms={rooms} totalTrays={summary?.totals.trays ?? 0} />
+        {/* ── 1. 3D room occupancy ──────────────────────────── */}
+        <IsoRoomView rooms={rooms} totalTrays={summary?.totals.trays ?? 0} onCallout={setRoomCallout} />
+
+        {/* ── 1b. 3D pan status + hold-clock pie ─────────────── */}
+        <div className="flex flex-col gap-4 lg:flex-row">
+          <div className="flex lg:w-80 lg:shrink-0">
+            <div className="flex flex-1 items-center justify-between gap-3 rounded-md border border-outline-variant bg-surface-container-low px-3 py-2">
+              <span className="shrink-0 font-label-lg text-label-lg text-primary">3D PAN</span>
+              <span className="truncate font-body-sm text-body-sm text-on-surface-variant">
+                {roomCallout ?? `${rooms.length} zones · ${summary?.totals.trays ?? 0} trays — click a zone for detail`}
+              </span>
+            </div>
+          </div>
           <HoldClockPie
+            className="lg:flex-1"
             timeframe={timeframe}
             onTimeframe={setTimeframe}
             data={pieData}
             slices={pieSlices}
           />
-        </section>
+        </div>
 
         {/* ── 2. Workflow stage occupancy strip ──────────────── */}
         <section className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-4 shadow-sm">
@@ -645,12 +657,11 @@ function ScanBar({ stages }: { stages: WorkflowStage[] }) {
 
 /* ── 1a. 3D isometric room occupancy ────────────────────────────── */
 
-function IsoRoomView({ rooms, totalTrays }: { rooms: DashboardSummary["rooms"]; totalTrays: number }) {
+function IsoRoomView({ rooms, totalTrays, onCallout }: { rooms: DashboardSummary["rooms"]; totalTrays: number; onCallout: (msg: string) => void }) {
   const floorRef = useRef<HTMLDivElement>(null);
   const [cam, setCam] = useState({ rotX: 42, rotZ: -20, panX: 0, panY: -14, scale: 0.95 });
   const [dragging, setDragging] = useState(false);
   const dragRef = useRef({ x: 0, y: 0 });
-  const [callout, setCallout] = useState<string | null>(null);
 
   const applyCam = (next: Partial<typeof cam>) => setCam((c) => ({ ...c, ...next }));
 
@@ -679,7 +690,7 @@ function IsoRoomView({ rooms, totalTrays }: { rooms: DashboardSummary["rooms"]; 
     }`;
 
   return (
-    <article className="flex flex-col gap-4 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-5 shadow-sm xl:col-span-7">
+    <article className="flex flex-col gap-4 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-5 shadow-sm">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">Live Room Occupancy</h2>
@@ -720,7 +731,7 @@ function IsoRoomView({ rooms, totalTrays }: { rooms: DashboardSummary["rooms"]; 
             <button
               key={room.key}
               type="button"
-              onClick={() => setCallout(`${room.label}: ${room.count} tray${room.count === 1 ? "" : "s"} · ${room.level === "OK" ? "Normal" : room.level === "WARNING" ? "Near limit" : "Over limit"}`)}
+              onClick={() => onCallout(`${room.label}: ${room.count} tray${room.count === 1 ? "" : "s"} · ${room.level === "OK" ? "Normal" : room.level === "WARNING" ? "Near limit" : "Over limit"}`)}
               className={`iso-block relative z-10 flex h-24 flex-col justify-between rounded-md border-2 bg-surface-container-lowest p-3 text-left shadow-md transition-transform duration-200 sm:h-28 ${LEVEL_BORDER[room.level]}`}
               style={{ transform: "translateZ(8px)", transformStyle: "preserve-3d" }}
             >
@@ -744,13 +755,6 @@ function IsoRoomView({ rooms, totalTrays }: { rooms: DashboardSummary["rooms"]; 
           <span className="material-symbols-outlined text-[14px]">open_with</span> drag to pan
         </div>
       </div>
-
-      <div className="flex items-center justify-between rounded-md border border-outline-variant bg-surface-container-low px-3 py-2">
-        <span className="font-label-lg text-label-lg text-label-lg text-primary">3D PAN</span>
-        <span className="font-body-sm text-body-sm text-on-surface-variant">
-          {callout ?? `${rooms.length} zones · ${totalTrays} trays — click a zone for detail`}
-        </span>
-      </div>
     </article>
   );
 }
@@ -758,18 +762,20 @@ function IsoRoomView({ rooms, totalTrays }: { rooms: DashboardSummary["rooms"]; 
 /* ── 1b. Hold clocks exploded pie ──────────────────────────────── */
 
 function HoldClockPie({
+  className = "",
   timeframe,
   onTimeframe,
   data,
   slices,
 }: {
+  className?: string;
   timeframe: Timeframe;
   onTimeframe: (tf: Timeframe) => void;
   data: { total: number; exceeded: number; warning: number; normal: number };
   slices: { paths: React.ReactNode[]; callouts: React.ReactNode[] };
 }) {
   return (
-    <article className="flex flex-col justify-between gap-4 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-5 shadow-sm xl:col-span-5">
+    <article className={`flex h-full flex-col justify-between gap-4 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-5 shadow-sm ${className}`}>
       <header className="flex flex-col gap-2">
         <div className="flex items-start justify-between gap-2">
           <div>
