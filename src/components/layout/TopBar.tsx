@@ -10,7 +10,7 @@ import { fmtDateTimeFull } from "@/services/format";
 
 const appVersion = packageJson.version;
 
-export const TopBar: React.FC = () => {
+export const TopBar: React.FC<{ onMenuClick?: () => void }> = ({ onMenuClick }) => {
   const { currentUser, currentRole, setRole, logout } = useSession();
   const { showToast } = useToast();
   const router = useRouter();
@@ -61,6 +61,16 @@ export const TopBar: React.FC = () => {
     <header className="fixed top-0 left-0 right-0 h-16 bg-surface-container-lowest border-b border-outline-variant/40 z-40 px-margin flex items-center justify-between shadow-xs">
       {/* Brand & System Title */}
       <div className="flex items-center gap-4">
+        {onMenuClick && (
+          <button
+            type="button"
+            onClick={onMenuClick}
+            className="lg:hidden w-10 h-10 rounded-lg hover:bg-surface-container flex items-center justify-center text-on-surface-variant transition-colors"
+            aria-label="Open navigation"
+          >
+            <span className="material-symbols-outlined text-[22px]">menu</span>
+          </button>
+        )}
         <Link href="/" className="flex items-center gap-3 group">
           <div className="w-10 h-10 rounded-lg bg-primary flex items-center justify-center text-on-primary shadow-xs group-hover:bg-primary-container transition-colors">
             <svg className="w-6 h-6" fill="none" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">

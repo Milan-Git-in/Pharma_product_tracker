@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import TopBar from "./TopBar";
 import Sidebar from "./Sidebar";
@@ -16,6 +16,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   hideSidebar = false,
 }) => {
   const pathname = usePathname();
+  const [navOpen, setNavOpen] = useState(false);
 
   // Hash-routed pages manage their own title via HashTitleSync.
   useEffect(() => {
@@ -23,15 +24,29 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
     document.title = titleForPath(pathname ?? "/");
   }, [pathname]);
 
+  // Close the mobile drawer whenever the route changes.
+  useEffect(() => {
+    setNavOpen(false);
+  }, [pathname]);
+
   return (
       <ToastProvider>
         <div className="min-h-screen bg-surface font-body-md text-on-surface antialiased flex flex-col">
-          <TopBar />
+          <TopBar onMenuClick={hideSidebar ? undefined : () => setNavOpen(true)} />
           <div className="flex-1 flex pt-16">
-            {!hideSidebar && <Sidebar />}
+            {!hideSidebar && (
+              <Sidebar open={navOpen} onNavigate={() => setNavOpen(false)} />
+            )}
+            {!hideSidebar && navOpen && (
+              <div
+                className="fixed inset-0 top-16 z-30 bg-inverse-surface/40 lg:hidden"
+                onClick={() => setNavOpen(false)}
+                aria-hidden="true"
+              />
+            )}
             <main
               className={`flex-1 min-h-[calc(100vh-4rem)] bg-surface ${
-                hideSidebar ? "" : "pl-64"
+                hideSidebar ? "" : "lg:pl-64"
               } overflow-x-hidden`}
             >
               <div className="p-gutter max-w-[1600px] mx-auto w-full">

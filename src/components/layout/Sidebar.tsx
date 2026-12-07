@@ -18,7 +18,10 @@ interface NavSection {
   items: NavItem[];
 }
 
-export const Sidebar: React.FC = () => {
+export const Sidebar: React.FC<{ open?: boolean; onNavigate?: () => void }> = ({
+  open = false,
+  onNavigate,
+}) => {
   const pathname = usePathname();
   const { currentRole, currentUser, term } = useSession();
 
@@ -89,7 +92,11 @@ export const Sidebar: React.FC = () => {
   };
 
   return (
-    <aside className="fixed left-0 top-16 bottom-0 w-64 bg-surface-container-lowest border-r border-outline-variant/40 z-30 flex flex-col justify-between overflow-hidden shadow-xs">
+    <aside
+      className={`fixed left-0 top-16 bottom-0 w-64 bg-surface-container-lowest border-r border-outline-variant/40 z-40 flex flex-col justify-between overflow-hidden shadow-xs transition-transform duration-200 ease-out ${
+        open ? "translate-x-0" : "-translate-x-full"
+      } lg:translate-x-0`}
+    >
       {/* Navigation Scrollable Area */}
       <div className="flex-1 overflow-y-auto no-scrollbar py-3 px-3">
         {visibleSections.map((section, idx) => (
@@ -104,6 +111,7 @@ export const Sidebar: React.FC = () => {
                   <Link
                     key={item.href}
                     href={item.href}
+                    onClick={onNavigate}
                     className={`group relative flex items-center px-2.5 py-2 rounded-lg text-xs transition-colors duration-150 min-h-[40px] ${
                       active
                         ? "bg-primary/10 text-primary font-semibold"

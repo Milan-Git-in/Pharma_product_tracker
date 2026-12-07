@@ -290,7 +290,7 @@ export default function InitiatorDashboardPage() {
         <ScanBar stages={stages} />
 
         {/* ── 1. 3D room occupancy + hold-clock pie ──────────── */}
-        <section className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
+        <section className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
           <IsoRoomView rooms={rooms} totalTrays={summary?.totals.trays ?? 0} />
           <HoldClockPie
             timeframe={timeframe}
@@ -310,7 +310,7 @@ export default function InitiatorDashboardPage() {
               {summary?.totals.trays ?? 0} trays total
             </span>
           </header>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
             {sortedStages.map((stage) => {
               const count = occupancy[stage.id] ?? 0;
               const level = stageHealth[stage.id] ?? "OK";
@@ -344,8 +344,8 @@ export default function InitiatorDashboardPage() {
         </section>
 
         {/* ── 3. Hourly movements + movement mix ─────────────── */}
-        <section className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
-          <article className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-4 shadow-sm lg:col-span-7">
+        <section className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+          <article className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-4 shadow-sm xl:col-span-7">
             <header className="mb-3 flex items-center justify-between gap-2">
               <div>
                 <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">Hourly Movements</h2>
@@ -378,7 +378,7 @@ export default function InitiatorDashboardPage() {
             </div>
           </article>
 
-          <article className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-4 shadow-sm lg:col-span-5">
+          <article className="rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-4 shadow-sm xl:col-span-5">
             <header className="mb-3">
               <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">Movement Mix Today</h2>
               <p className="font-body-sm text-body-sm text-on-surface-variant">
@@ -431,7 +431,7 @@ export default function InitiatorDashboardPage() {
             </div>
           </header>
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
+            <table className="w-full min-w-[760px] border-collapse text-left">
               <thead className="border-b border-outline-variant bg-surface-container-low">
                 <tr>
                   {["Time", "Tray / Batch", "Event", "Transition", "Location", "Remarks"].map((h) => (
@@ -569,7 +569,7 @@ function ScanBar({ stages }: { stages: WorkflowStage[] }) {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-2 rounded-md border border-outline-variant bg-surface-container-low px-3 py-2">
+        <div className="flex w-full items-center gap-2 rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 sm:w-auto">
           <span className="material-symbols-outlined text-[18px] text-on-surface-variant">barcode</span>
           <input
             value={value}
@@ -577,7 +577,7 @@ function ScanBar({ stages }: { stages: WorkflowStage[] }) {
             onKeyDown={(e) => e.key === "Enter" && void scan()}
             placeholder="Tray or Batch ID"
             aria-label="Tray or Batch ID"
-            className="w-56 border-0 bg-transparent p-0 font-label-lg text-label-lg text-label-lg text-on-surface placeholder:text-on-surface-variant focus:ring-0"
+            className="w-full border-0 bg-transparent p-0 font-label-lg text-label-lg text-label-lg text-on-surface placeholder:text-on-surface-variant focus:ring-0 sm:w-56"
           />
         </div>
         <button
@@ -679,7 +679,7 @@ function IsoRoomView({ rooms, totalTrays }: { rooms: DashboardSummary["rooms"]; 
     }`;
 
   return (
-    <article className="flex flex-col gap-4 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-5 shadow-sm lg:col-span-7">
+    <article className="flex flex-col gap-4 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-5 shadow-sm xl:col-span-7">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">Live Room Occupancy</h2>
@@ -700,7 +700,7 @@ function IsoRoomView({ rooms, totalTrays }: { rooms: DashboardSummary["rooms"]; 
       </header>
 
       <div
-        className="relative flex h-[420px] items-center justify-center overflow-hidden rounded-md border border-outline-variant bg-surface-container-low"
+        className="relative flex min-h-[400px] items-center justify-center overflow-hidden rounded-md border border-outline-variant bg-surface-container-low sm:min-h-[420px]"
         style={{ perspective: "1200px", cursor: dragging ? "grabbing" : "grab", userSelect: "none", touchAction: "none" }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -709,7 +709,7 @@ function IsoRoomView({ rooms, totalTrays }: { rooms: DashboardSummary["rooms"]; 
       >
         <div
           ref={floorRef}
-          className="relative grid w-[680px] grid-cols-4 gap-6 p-4"
+          className="relative grid w-full max-w-[680px] grid-cols-2 gap-3 p-3 sm:grid-cols-4 sm:gap-6 sm:p-4"
           style={{
             transformStyle: "preserve-3d",
             transition: dragging ? "none" : "transform 180ms cubic-bezier(0.2,0,0,1)",
@@ -721,7 +721,7 @@ function IsoRoomView({ rooms, totalTrays }: { rooms: DashboardSummary["rooms"]; 
               key={room.key}
               type="button"
               onClick={() => setCallout(`${room.label}: ${room.count} tray${room.count === 1 ? "" : "s"} · ${room.level === "OK" ? "Normal" : room.level === "WARNING" ? "Near limit" : "Over limit"}`)}
-              className={`iso-block relative z-10 flex h-28 flex-col justify-between rounded-md border-2 bg-surface-container-lowest p-3 text-left shadow-md transition-transform duration-200 ${LEVEL_BORDER[room.level]}`}
+              className={`iso-block relative z-10 flex h-24 flex-col justify-between rounded-md border-2 bg-surface-container-lowest p-3 text-left shadow-md transition-transform duration-200 sm:h-28 ${LEVEL_BORDER[room.level]}`}
               style={{ transform: "translateZ(8px)", transformStyle: "preserve-3d" }}
             >
               <span className="font-label-sm text-label-sm text-on-surface-variant">
@@ -737,7 +737,7 @@ function IsoRoomView({ rooms, totalTrays }: { rooms: DashboardSummary["rooms"]; 
             </button>
           ))}
           {rooms.length === 0 && (
-            <p className="col-span-4 self-center text-sm text-on-surface-variant">No trays on the floor yet.</p>
+            <p className="col-span-full self-center text-sm text-on-surface-variant">No trays on the floor yet.</p>
           )}
         </div>
         <div className="pointer-events-none absolute bottom-2 left-3 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-widest text-on-surface-variant">
@@ -769,7 +769,7 @@ function HoldClockPie({
   slices: { paths: React.ReactNode[]; callouts: React.ReactNode[] };
 }) {
   return (
-    <article className="flex flex-col justify-between gap-4 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-5 shadow-sm lg:col-span-5">
+    <article className="flex flex-col justify-between gap-4 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-5 shadow-sm xl:col-span-5">
       <header className="flex flex-col gap-2">
         <div className="flex items-start justify-between gap-2">
           <div>
