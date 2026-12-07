@@ -4,13 +4,29 @@ import {
   type ComputedHoldClock,
   type HoldClockBinderInfo,
 } from "../../src/domain/holdtime";
-import type { Alert, HoldLevel, MovementEvent } from "../../src/domain/types";
-import { getHoldRules } from "../config/workflow";
+import type { Alert, HoldLevel, HoldRule, MovementEvent } from "../../src/domain/types";
+import { getHoldRules, getWorkflowStages } from "../config/workflow";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
 const MAX_TRAY_ROWS = 20_000;
 const MAX_EVENT_ROWS = 50_000;
+
+/**
+ * Active hold rules minus any rule that opens a clock on entering a
+ * STORAGE-kind stage. Storage is where trays legitimately dwell, so
+ * time-in-storage is never a hold-clock violation; rules measuring
+ * time until storage or outside it are unaffected.
+ */
+async function effectiveHoldRules(db: DbClient): Promise<HoldRule[]> {
+  const [rules, { stages }] = await Promise.all([getHoldRules(db), getWorkflowStages(db)]);
+  const storageIds = new Set(stages.filter((s) => s.kind === "STORAGE").map((s) => s.id));
+  return rules.filter((rule) => {
+    if (!rule.active || rule.limitMinutes <= 0) return false;
+    const m = /^STAGE_ENTER:(.+)$/.exec(rule.startTrigger);
+    return !(m && storageIds.has(m[1]));
+  });
+}
 
 export interface HoldClockComputation {
   clocks: ComputedHoldClock[];
@@ -26,8 +42,8 @@ export async function computeAllHoldClocks(
   options: { departmentId?: string; now?: Date } = {},
 ): Promise<HoldClockComputation> {
   const nowMs = (options.now ?? new Date()).getTime();
-  const [rules, trayRows] = await Promise.all([
-    getHoldRules(db),
+  const [activeRules, trayRows] = await Promise.all([
+    effectiveHoldRules(db),
     db.productTray.findMany({
       where: options.departmentId
         ? { binder: { departmentId: options.departmentId } }
@@ -47,7 +63,6 @@ export async function computeAllHoldClocks(
 
   const truncated = trayRows.length > MAX_TRAY_ROWS;
   const trays = trayRows.slice(0, MAX_TRAY_ROWS);
-  const activeRules = rules.filter((rule) => rule.active && rule.limitMinutes > 0);
   if (trays.length === 0 || activeRules.length === 0) {
     return { clocks: [], truncated };
   }
@@ -217,7 +232,7 @@ export async function findClockForTray(
         },
       },
     }),
-    getHoldRules(db),
+    effectiveHoldRules(db),
     db.movementEvent.findMany({
       where: { trayId },
       orderBy: [{ at: "asc" }, { id: "asc" }],
@@ -259,7 +274,7 @@ export async function findClockForTray(
   const clocks = computeTrayClocks(
     tray,
     events,
-    rules.filter((rule) => rule.active && rule.limitMinutes > 0),
+    rules,
     binder,
     now.getTime(),
   );
