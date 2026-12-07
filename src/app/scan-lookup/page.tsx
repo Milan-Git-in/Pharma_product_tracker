@@ -1,3 +1,3 @@
 "use client";
 
-export { default } from "@/pages/ScanLookupPage";
+export { default } from "@/views/ScanLookupPage";

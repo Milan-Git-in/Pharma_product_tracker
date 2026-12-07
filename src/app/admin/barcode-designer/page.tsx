@@ -1,6 +1,6 @@
 "use client";
 
-import BarcodeDesignerPage from "@/pages/BarcodeDesignerPage";
+import BarcodeDesignerPage from "@/views/BarcodeDesignerPage";
 
 export default function Page() {
   return <BarcodeDesignerPage />;

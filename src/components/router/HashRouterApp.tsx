@@ -14,14 +14,14 @@ import NetworkFailurePage from "@/app/network-failure/page";
 // Everything else is code-split per route so first paint only pays for the
 // page actually being opened.
 const ElectronicSignaturePage = lazy(() => import("@/app/electronic-signature/page"));
-const InitiatorDashboardPage = lazy(() => import("@/pages/InitiatorDashboardPage"));
+const InitiatorDashboardPage = lazy(() => import("@/views/InitiatorDashboardPage"));
 const HodQaDashboardPage = lazy(() => import("@/app/dashboard/hod-qa/page"));
 const BinderListPage = lazy(() => import("@/app/binders/page"));
 const BinderFormPage = lazy(() => import("@/app/binders/new/page"));
 const BinderDetailPage = lazy(() => import("@/app/binders/detail/page"));
 const MovementDialogsPage = lazy(() => import("@/app/movements/page"));
-const DeliveriesPage = lazy(() => import("@/pages/DeliveriesPage"));
-const AqlInspectionPage = lazy(() => import("@/pages/AqlInspectionPage"));
+const DeliveriesPage = lazy(() => import("@/views/DeliveriesPage"));
+const AqlInspectionPage = lazy(() => import("@/views/AqlInspectionPage"));
 const ColdRoomMapPage = lazy(() => import("@/app/cold-room-map/page"));
 const ScanLookupPage = lazy(() => import("@/app/scan-lookup/page"));
 const ReportsHubPage = lazy(() => import("@/app/reports/page"));
@@ -36,7 +36,7 @@ const WorkflowHoldRulesPage = lazy(() => import("@/app/admin/workflow/hold-time-
 const WorkflowRoutingPage = lazy(() => import("@/app/admin/workflow/signature-routing/page"));
 const WorkflowDesignerPage = lazy(() => import("@/app/admin/workflow/designer/page"));
 const SystemStatusPage = lazy(() => import("@/app/admin/system-status/page"));
-const DevSelfTestPage = lazy(() => import("@/pages/DevSelfTestPage"));
+const DevSelfTestPage = lazy(() => import("@/views/DevSelfTestPage"));
 
 const PUBLIC_PATHS = ["/login"];
 

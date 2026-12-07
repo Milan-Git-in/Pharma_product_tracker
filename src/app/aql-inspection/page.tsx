@@ -1,3 +1,3 @@
 "use client";
 
-export { default } from "@/pages/AqlInspectionPage";
+export { default } from "@/views/AqlInspectionPage";

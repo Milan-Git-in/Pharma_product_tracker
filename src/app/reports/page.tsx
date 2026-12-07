@@ -1,3 +1,3 @@
 "use client";
 
-export { default } from "@/pages/ReportsHubPage";
+export { default } from "@/views/ReportsHubPage";

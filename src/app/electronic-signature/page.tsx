@@ -1,3 +1,3 @@
 "use client";
 
-export { default } from "@/pages/ElectronicSignaturePage";
+export { default } from "@/views/ElectronicSignaturePage";

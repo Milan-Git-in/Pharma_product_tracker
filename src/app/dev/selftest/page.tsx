@@ -1,6 +1,6 @@
 "use client";
 
-import DevSelfTestPage from "@/pages/DevSelfTestPage";
+import DevSelfTestPage from "@/views/DevSelfTestPage";
 
 export default function Page() {
   return <DevSelfTestPage />;

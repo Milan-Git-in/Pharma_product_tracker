@@ -1,3 +1,3 @@
 "use client";
 
-export { default } from "@/pages/InitiatorDashboardPage";
+export { default } from "@/views/InitiatorDashboardPage";

@@ -1,6 +1,6 @@
 "use client";
 
-import ColdRoomMapPage from "@/pages/ColdRoomMapPage";
+import ColdRoomMapPage from "@/views/ColdRoomMapPage";
 
 export default function Page() {
   return <ColdRoomMapPage />;

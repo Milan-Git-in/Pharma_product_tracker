@@ -1,3 +1,3 @@
 "use client";
 
-export { default } from "@/pages/HodQaDashboardPage";
+export { default } from "@/views/HodQaDashboardPage";

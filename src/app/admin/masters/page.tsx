@@ -1,6 +1,6 @@
 "use client";
 
-import MastersPage from "@/pages/MastersPage";
+import MastersPage from "@/views/MastersPage";
 
 export default function Page() {
   return <MastersPage />;

@@ -1,6 +1,6 @@
 "use client";
 
-import AuditTrailPage from "@/pages/AuditTrailPage";
+import AuditTrailPage from "@/views/AuditTrailPage";
 
 export default function Page() {
   return <AuditTrailPage />;

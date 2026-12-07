@@ -1,3 +1,3 @@
 "use client";
 
-export { default } from "@/pages/SessionLockPage";
+export { default } from "@/views/SessionLockPage";

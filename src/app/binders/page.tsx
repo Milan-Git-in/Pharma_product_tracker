@@ -1,3 +1,3 @@
 "use client";
 
-export { default } from "@/pages/BinderListPage";
+export { default } from "@/views/BinderListPage";
