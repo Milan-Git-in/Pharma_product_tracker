@@ -2,6 +2,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { BrowserQRCodeReader, IScannerControls } from "@zxing/browser";
+import { ChecksumException, FormatException, NotFoundException } from "@zxing/library";
 import AppLayout from "@/components/layout/AppLayout";
 import { WorkflowStage } from "@/domain/types";
 import { configClient } from "@/services/config-client";
@@ -517,8 +519,8 @@ function ScanBar({ stages }: { stages: WorkflowStage[] }) {
     return true;
   };
 
-  const scan = async () => {
-    const code = value.trim();
+  const lookup = async (raw: string) => {
+    const code = raw.trim();
     if (!code || busy) return;
     setBusy(true);
     setResult(null);
@@ -579,6 +581,8 @@ function ScanBar({ stages }: { stages: WorkflowStage[] }) {
       setBusy(false);
     }
   };
+
+  const scan = () => void lookup(value);
 
   return (
     <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-4 shadow-sm">
@@ -645,11 +649,12 @@ function ScanBar({ stages }: { stages: WorkflowStage[] }) {
                 No tray or batch found for “{value}”. Check the code and try again.
               </p>
             ) : (
-              <div className="flex h-52 flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-primary bg-surface-container-low p-4 text-center">
-                <span className="material-symbols-outlined text-5xl text-primary">qr_code_scanner</span>
-                <p className="font-headline-sm text-headline-sm text-on-surface">Align tray barcode inside frame</p>
-                <p className="font-body-sm text-body-sm text-on-surface-variant">Instant stage &amp; hold-clock lookup</p>
-              </div>
+              <ScanCamera
+                onCode={(code) => {
+                  setValue(code);
+                  void lookup(code);
+                }}
+              />
             )}
             <div className="flex items-center justify-end gap-2">
               <button type="button" onClick={() => setOpen(false)} className="rounded border border-outline-variant px-4 py-2 font-label-lg text-label-lg text-on-surface hover:bg-surface-container-low">
@@ -665,6 +670,110 @@ function ScanBar({ stages }: { stages: WorkflowStage[] }) {
         </div>
       )}
     </section>
+  );
+}
+
+/* Live camera scanner for the Quick Tray Scan modal — same ZXing reader
+   as the Scan & Lookup page. Stops itself on first decode or unmount. */
+function ScanCamera({ onCode }: { onCode: (code: string) => void }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const controlsRef = useRef<IScannerControls | null>(null);
+  const finishedRef = useRef(false);
+  const [status, setStatus] = useState<"idle" | "starting" | "scanning">("idle");
+  const [error, setError] = useState("");
+
+  const stop = () => {
+    controlsRef.current?.stop();
+    controlsRef.current = null;
+    const stream = videoRef.current?.srcObject as MediaStream | null;
+    stream?.getTracks().forEach((track) => track.stop());
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setStatus("idle");
+  };
+
+  useEffect(() => stop, []);
+
+  const start = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError("Camera scanning requires camera access on HTTPS or localhost. Type the code manually instead.");
+      return;
+    }
+    if (!videoRef.current) return;
+    setError("");
+    finishedRef.current = false;
+    setStatus("starting");
+    try {
+      const reader = new BrowserQRCodeReader();
+      const controls = await reader.decodeFromVideoDevice(
+        undefined,
+        videoRef.current,
+        (result, scanError, callbackControls) => {
+          if (result && !finishedRef.current) {
+            finishedRef.current = true;
+            callbackControls.stop();
+            controlsRef.current = null;
+            const code = result.getText().trim();
+            setStatus("idle");
+            onCode(code);
+            return;
+          }
+          const expected =
+            scanError instanceof NotFoundException ||
+            scanError instanceof ChecksumException ||
+            scanError instanceof FormatException;
+          if (scanError && !expected && !finishedRef.current) {
+            finishedRef.current = true;
+            callbackControls.stop();
+            controlsRef.current = null;
+            setStatus("idle");
+            setError("Camera scanning stopped unexpectedly. Check camera permission and try again.");
+          }
+        },
+      );
+      if (finishedRef.current) {
+        controls.stop();
+      } else {
+        controlsRef.current = controls;
+        setStatus("scanning");
+      }
+    } catch (cameraError) {
+      console.error("Could not start camera scanner:", cameraError);
+      stop();
+      const detail = cameraError instanceof Error ? cameraError.message : "Camera access was denied or unavailable.";
+      setError(`Could not start the camera: ${detail}`);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="relative h-52 overflow-hidden rounded-md border-2 border-dashed border-primary bg-surface-container-low">
+        <video ref={videoRef} className="h-full w-full object-cover" muted playsInline />
+        {status === "idle" && !error && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
+            <span className="material-symbols-outlined text-5xl text-primary">qr_code_scanner</span>
+            <p className="font-headline-sm text-headline-sm text-on-surface">Align tray barcode inside frame</p>
+            <p className="font-body-sm text-body-sm text-on-surface-variant">Instant stage &amp; hold-clock lookup</p>
+          </div>
+        )}
+        {status === "starting" && (
+          <div className="absolute inset-0 flex items-center justify-center bg-surface-container-low/80">
+            <p className="font-body-sm text-body-sm text-on-surface-variant">Starting camera…</p>
+          </div>
+        )}
+      </div>
+      {error ? (
+        <p className="rounded-md border border-error-container bg-error-container/40 p-3 text-sm text-on-error-container">{error}</p>
+      ) : (
+        <button
+          type="button"
+          onClick={status === "scanning" ? stop : start}
+          className="inline-flex items-center justify-center gap-2 self-center rounded-md border border-outline-variant bg-surface-container-lowest px-4 py-2 font-label-lg text-label-lg text-on-surface transition-colors hover:bg-surface-container-low"
+        >
+          <span className="material-symbols-outlined text-[18px]">{status === "scanning" ? "stop_circle" : "photo_camera"}</span>
+          {status === "scanning" ? "Stop camera" : "Start camera"}
+        </button>
+      )}
+    </div>
   );
 }
 
