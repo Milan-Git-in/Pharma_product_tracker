@@ -27,6 +27,8 @@ export type DashboardSummary = {
   };
   openExcursions: DashboardOpenExcursion[];
   movementMixToday: { type: string; count: number }[];
+  hourlyMovements: { hour: string; count: number }[];
+  timeOutsideToday: { excursionCount: number; totalMs: number };
   recentEvents: {
     id: string;
     type: string;

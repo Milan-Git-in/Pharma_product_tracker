@@ -468,6 +468,7 @@ model MovementEvent {
   startedExcursions ColdRoomExcursion[] @relation("ExcursionStartEvent")
   endedExcursions   ColdRoomExcursion[] @relation("ExcursionEndEvent")
 
+  @@index([at])
   @@index([binderId, at(sort: Desc), id])
   @@index([trayId, at(sort: Desc), id])
   @@index([stageId, at(sort: Desc)])

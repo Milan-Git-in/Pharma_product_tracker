@@ -338,6 +338,51 @@ export default function InitiatorDashboardPage() {
           </div>
         </section>
 
+        {/* ── 2b. Today's pulse — charts ────────────────────── */}
+        <section className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-12">
+          {/* Movement mix donut */}
+          <div className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4 shadow-sm md:col-span-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="font-headline-sm text-body-md font-semibold text-on-surface">Movement mix today</h3>
+              <span className="font-mono text-[11px] tabular-nums text-on-surface-variant">
+                {totals?.movementsToday ?? 0} events
+              </span>
+            </div>
+            <MixDonut mix={summary?.movementMixToday ?? []} total={totals?.movementsToday ?? 0} />
+          </div>
+
+          {/* Hourly movements area */}
+          <div className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4 shadow-sm md:col-span-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="font-headline-sm text-body-md font-semibold text-on-surface">Movements by hour</h3>
+              <span className="font-mono text-[11px] tabular-nums text-on-surface-variant">today, server time</span>
+            </div>
+            <HourlyArea hours={summary?.hourlyMovements ?? []} now={now} />
+          </div>
+
+          {/* Time outside cold room today */}
+          <div className="flex flex-col justify-between rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4 shadow-sm md:col-span-3">
+            <div className="flex items-center justify-between">
+              <h3 className="font-headline-sm text-body-md font-semibold text-on-surface">Outside cold room</h3>
+              <span className="material-symbols-outlined text-[18px] text-teal-600">ac_unit</span>
+            </div>
+            <div className="my-3">
+              <p className="font-mono text-3xl font-bold tabular-nums leading-none text-on-surface">
+                {fmtHms(
+                  (summary?.timeOutsideToday.totalMs ?? 0) +
+                    openExcursions.length * Math.max(0, now - fetchedAt),
+                )}
+              </p>
+              <p className="mt-1.5 text-[11px] text-on-surface-variant">
+                total time outside today · {summary?.timeOutsideToday.excursionCount ?? 0} excursion{(summary?.timeOutsideToday.excursionCount ?? 0) === 1 ? "" : "s"}
+              </p>
+            </div>
+            <Link href="/reports/inspection-record" className="text-xs font-semibold text-primary hover:underline">
+              Inspection record →
+            </Link>
+          </div>
+        </section>
+
         {/* ── 3. Attention + live boards ─────────────────────── */}
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
           {/* Left: hold-clock attention list */}
@@ -532,6 +577,131 @@ export default function InitiatorDashboardPage() {
         </div>
       </div>
     </AppLayout>
+  );
+}
+
+const MIX_COLORS: Record<string, string> = {
+  STAGE_ENTER: "#38bdf8",
+  STAGE_EXIT: "#94a3b8",
+  LOAD: "#22d3ee",
+  UNLOAD: "#fbbf24",
+  RECEIVED: "#a78bfa",
+};
+const MIX_FALLBACK = "#64748b";
+
+function MixDonut({ mix, total }: { mix: { type: string; count: number }[]; total: number }) {
+  const segments = mix.filter((row) => row.count > 0);
+  const grand = total > 0 ? total : segments.reduce((sum, row) => sum + row.count, 0);
+  if (grand === 0) {
+    return <p className="py-6 text-center text-sm text-on-surface-variant">No movements recorded yet today.</p>;
+  }
+  let cursor = 0;
+  const stops = segments.map((row) => {
+    const color = MIX_COLORS[row.type] ?? MIX_FALLBACK;
+    const start = cursor;
+    cursor += (row.count / grand) * 100;
+    return `${color} ${start}% ${cursor}%`;
+  });
+  return (
+    <div className="flex items-center gap-4">
+      <div className="relative h-28 w-28 shrink-0">
+        <div
+          className="h-full w-full rounded-full"
+          style={{ background: `conic-gradient(${stops.join(", ")})` }}
+          role="img"
+          aria-label={`Movement mix: ${segments.map((row) => `${row.type} ${row.count}`).join(", ")}`}
+        />
+        <div className="absolute inset-[26%] flex flex-col items-center justify-center rounded-full bg-surface-container-lowest">
+          <span className="font-mono text-lg font-bold tabular-nums leading-none text-on-surface">{grand}</span>
+          <span className="text-[9px] uppercase tracking-wide text-on-surface-variant">events</span>
+        </div>
+      </div>
+      <ul className="flex min-w-0 flex-1 flex-col gap-1">
+        {segments.slice(0, 5).map((row) => (
+          <li key={row.type} className="flex items-center gap-1.5 text-[11px]">
+            <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: MIX_COLORS[row.type] ?? MIX_FALLBACK }} />
+            <span className="truncate text-on-surface-variant">{row.type.replace(/_/g, " ")}</span>
+            <span className="ml-auto shrink-0 font-mono font-semibold tabular-nums text-on-surface">{row.count}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const CHART_W = 560;
+const CHART_H = 140;
+const CHART_PAD = 4;
+
+function HourlyArea({ hours, now }: { hours: { hour: string; count: number }[]; now: number }) {
+  const buckets = useMemo(() => {
+    const counts = new Array(24).fill(0) as number[];
+    for (const row of hours) {
+      const hour = new Date(row.hour).getUTCHours();
+      counts[hour] = (counts[hour] ?? 0) + row.count;
+    }
+    return counts;
+  }, [hours]);
+
+  const max = Math.max(1, ...buckets);
+  const slot = (CHART_W - CHART_PAD * 2) / 24;
+  const points = buckets.map((count, hour) => {
+    const x = CHART_PAD + slot * hour + slot / 2;
+    const y = CHART_H - CHART_PAD - (count / max) * (CHART_H - CHART_PAD * 2 - 14);
+    return { x, y, count, hour };
+  });
+  const linePath = points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  const areaPath = `${linePath} L${points[points.length - 1].x.toFixed(1)},${CHART_H - CHART_PAD} L${points[0].x.toFixed(1)},${CHART_H - CHART_PAD} Z`;
+  const currentHour = new Date(now).getUTCHours();
+  const currentPoint = points[currentHour];
+
+  return (
+    <div>
+      <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} className="h-36 w-full" preserveAspectRatio="none" role="img" aria-label="Movements per hour today">
+        <defs>
+          <linearGradient id="hourly-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.35" />
+            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+        {[0.25, 0.5, 0.75].map((f) => (
+          <line
+            key={f}
+            x1={CHART_PAD}
+            x2={CHART_W - CHART_PAD}
+            y1={CHART_PAD + (CHART_H - CHART_PAD * 2) * f}
+            y2={CHART_PAD + (CHART_H - CHART_PAD * 2) * f}
+            stroke="#e2e8f0"
+            strokeWidth="1"
+            strokeDasharray="3 5"
+          />
+        ))}
+        <path d={areaPath} fill="url(#hourly-fill)" />
+        <path d={linePath} fill="none" stroke="#0284c7" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        {currentPoint && (
+          <>
+            <circle cx={currentPoint.x} cy={currentPoint.y} r="7" fill="#0284c7" opacity="0.2" />
+            <circle cx={currentPoint.x} cy={currentPoint.y} r="3.5" fill="#0284c7" />
+          </>
+        )}
+        {[0, 6, 12, 18, 23].map((hour) => (
+          <text
+            key={hour}
+            x={CHART_PAD + slot * hour + slot / 2}
+            y={CHART_H - 2}
+            textAnchor="middle"
+            className="fill-slate-400"
+            fontSize="9"
+            fontFamily="monospace"
+          >
+            {pad2(hour)}
+          </text>
+        ))}
+      </svg>
+      <p className="mt-1 text-center font-mono text-[10px] tabular-nums text-on-surface-variant">
+        peak {max} events/hr{currentPoint && currentPoint.count > 0 ? ` · now ${currentPoint.count}` : ""}
+      </p>
+    </div>
   );
 }
 

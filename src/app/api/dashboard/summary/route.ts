@@ -28,6 +28,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     movementsToday,
     movementMix,
     recentEvents,
+    hourlyMovements,
+    outsideTodayRows,
   ] = await Promise.all([
     prisma.binder.count(),
     prisma.productTray.count(),
@@ -75,6 +77,22 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         binder: { select: { productName: true, lotNo: true, batchNo: true } },
       },
     }),
+    prisma.$queryRaw<{ hour: Date; count: bigint }[]>`
+      SELECT date_trunc('hour', "at") AS hour, COUNT(*)::bigint AS count
+      FROM "MovementEvent"
+      WHERE "at" >= ${dayStart}
+      GROUP BY 1
+      ORDER BY 1
+    `,
+    prisma.$queryRaw<{ excursion_count: bigint; outside_ms: number | null }[]>`
+      SELECT COUNT(*)::bigint AS excursion_count,
+             COALESCE(SUM(EXTRACT(EPOCH FROM (
+               LEAST(COALESCE("endedAt", now()), now()) - GREATEST("startedAt", ${dayStart})
+             )) * 1000), 0)::float AS outside_ms
+      FROM "ColdRoomExcursion"
+      WHERE "startedAt" < now()
+        AND COALESCE("endedAt", now()) > ${dayStart}
+    `,
   ]);
 
   return NextResponse.json(
@@ -107,6 +125,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           type: row.type,
           count: row._count._all,
         })),
+        hourlyMovements: hourlyMovements.map((row) => ({
+          hour: row.hour.toISOString(),
+          count: Number(row.count),
+        })),
+        timeOutsideToday: {
+          excursionCount: Number(outsideTodayRows[0]?.excursion_count ?? 0),
+          totalMs: Number(outsideTodayRows[0]?.outside_ms ?? 0),
+        },
         recentEvents: recentEvents.map((event) => ({
           id: event.id,
           type: event.type,
